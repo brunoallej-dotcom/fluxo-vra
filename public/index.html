@@ -1288,6 +1288,7 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .cm-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .cm-card-head .mini-av { flex-shrink:0; }
 .cm-card-detail { display:block; margin-top:5px; }
+.cm-next { font-size:13px; }
 .cm-empty { padding:12px 4px; text-align:center; }
 .cm-late, .cm-error, .cm-delete { color:var(--urgent); }
 .cm-error:empty { display:none; }
@@ -3273,12 +3274,12 @@ function cmCardHtml(deal, today) {
   const late = !closed && deal.nextStepDate && deal.nextStepDate < today;
   const nextDate = deal.nextStepDate === today ? 'hoje' : hsFmtDate(deal.nextStepDate);
   const days = deal.stageChangedAt ? Math.max(0, hsDaysBetween(deal.stageChangedAt, today)) : null;
-  const stageAge = days === 0 ? 'hoje' : days === 1 ? 'há 1 dia nesta etapa' : `há ${days} dias nesta etapa`;
+  const stageAge = days === 0 ? 'Nesta etapa desde hoje' : days === 1 ? 'Nesta etapa há 1 dia' : `Nesta etapa há ${days} dias`;
   return `<div class="kb-card cm-card" role="button" tabindex="0" data-testid="cm-card" data-deal-id="${escHtml(deal.id)}">
     <span class="cm-card-head"><strong class="kb-title">${escHtml(deal.company)}</strong>${deal.owner ? avatarHtml(deal.owner) : ''}</span>
     ${deal.contactName ? `<span class="cm-card-detail cm-meta">${escHtml(deal.contactName)}</span>` : ''}
     ${deal.value !== null ? `<strong class="cm-card-detail">${escHtml(cmFormatBRL(deal.value))}</strong>` : ''}
-    ${deal.nextStep ? `<span class="cm-card-detail">${escHtml(deal.nextStep)}</span>` : ''}
+    ${deal.nextStep ? `<span class="cm-card-detail cm-next">${escHtml(deal.nextStep)}</span>` : ''}
     ${deal.nextStepDate ? `<span class="cm-card-detail cm-meta${late ? ' cm-late' : ''}">${escHtml(nextDate)}${late ? ' · atrasado' : ''}</span>` : ''}
     ${days !== null ? `<span class="cm-card-detail cm-meta">${escHtml(stageAge)}</span>` : ''}
     ${closed && deal.closedAt ? `<span class="cm-card-detail cm-meta">Fechamento: ${escHtml(hsFmtDate(deal.closedAt))}</span>` : ''}
