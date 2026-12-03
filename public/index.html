@@ -1274,6 +1274,21 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sidebar .vra-logo { width:92px; }
 .vra-logo.sm { width:46px; }
 .vra-logo.login { width:150px; margin:0 auto 22px; }
+@media (min-width:769px) {
+  .sidebar { overflow-x:hidden; overflow-y:auto; }
+  .sidebar > * { flex-shrink:0; }
+  .sidebar-bottom { z-index:1; }
+}
+@media (min-width:769px) and (max-height:820px) {
+  .sidebar-logo { padding-top:12px; padding-bottom:10px; }
+  .sidebar .vra-logo { width:76px; }
+  .logo-sub { margin-top:4px; }
+  .sidebar-section { padding-top:5px; padding-bottom:4px; }
+  .sidebar-label { padding-top:6px; padding-bottom:4px; }
+  .sidebar .nav-item { padding-top:6px; padding-bottom:6px; }
+  .sidebar-bottom { padding-top:8px; padding-bottom:10px; }
+  .sidebar-bottom .user-menu { bottom:70px; }
+}
 /* ===== KANBAN COMERCIAL ===== */
 .cm-summary { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
 .cm-summary-item { flex:1 1 145px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
@@ -1281,14 +1296,14 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .cm-summary-number { display:block; margin-top:4px; font-size:16px; }
 .cm-owner-filter { max-width:100%; overflow-x:auto; }
 /* Sem rolagem horizontal no computador: as colunas dividem a largura (spec RNC-03). */
-.cm-board.kanban-board { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:12px; overflow:visible; align-items:start; }
-.cm-col.kanban-col { width:auto; min-width:0; }
-@media (max-width:1439px) { .cm-board.kanban-board { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
-@media (max-width:1023px) { .cm-board.kanban-board { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+:is(.cm-board, .sm-board).kanban-board { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:12px; overflow:visible; align-items:start; }
+:is(.cm-col, .sm-col).kanban-col { width:auto; min-width:0; }
+@media (max-width:1439px) { :is(.cm-board, .sm-board).kanban-board { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+@media (max-width:1023px) { :is(.cm-board, .sm-board).kanban-board { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 /* Celular: o quadro desliza na horizontal com o dedo. */
 @media (max-width:768px) {
-  .cm-board.kanban-board { display:flex; overflow-x:auto; scroll-snap-type:x proximity; }
-  .cm-col.kanban-col { flex:0 0 78%; scroll-snap-align:start; }
+  :is(.cm-board, .sm-board).kanban-board { display:flex; overflow-x:auto; scroll-snap-type:x proximity; }
+  :is(.cm-col, .sm-col).kanban-col { flex:0 0 78%; scroll-snap-align:start; }
 }
 .cm-col-total { padding:0 12px 8px; color:var(--text2); font-size:12px; }
 .cm-card.kb-card { flex:none; display:block; width:100%; text-align:left; font:inherit; color:var(--text); overflow-wrap:break-word; }
@@ -1303,6 +1318,71 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .cm-delete { margin-right:auto; }
 .cm-delete[hidden] { display:none; }
 .cm-notes { resize:vertical; }
+
+/* ===== SOCIAL MEDIA ===== */
+.sm-tabs { width:max-content; margin-bottom:16px; }
+.sm-filter-owner { max-width:100%; overflow-x:auto; }
+.sm-cal-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.sm-cal-controls { display:flex; gap:6px; }
+.sm-cal-weekdays, .sm-cal-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+.sm-cal-weekdays { text-align:center; color:var(--text2); font-size:12px; font-weight:600; }
+.sm-cal-week { margin-top:8px; }
+.sm-cal-week-info { display:flex; flex-wrap:wrap; gap:10px; padding:4px 0; color:var(--text2); font-size:12px; }
+.sm-cal-week-empty { color:var(--accent-text); }
+.sm-cal-day { min-width:0; min-height:100px; padding:6px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
+.sm-cal-day.other { color:var(--text3); background:var(--bg); }
+.sm-cal-day.today { box-shadow:inset 0 0 0 2px var(--accent); }
+.sm-cal-add:focus-visible, .sm-cal-post:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.sm-cal-day-head { display:flex; align-items:center; justify-content:space-between; }
+.sm-cal-add { display:grid; place-items:center; min-width:20px; min-height:24px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--text3); cursor:pointer; }
+.sm-cal-add svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
+.sm-cal-add:hover { background:var(--accent-soft); }
+.sm-cal-add:is(:hover, :focus-visible) { color:var(--accent-text); }
+.sm-cal-number { display:block; font-size:12px; font-weight:700; }
+.sm-cal-post { display:flex; align-items:center; gap:4px; width:100%; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+.sm-cal-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--text2); }
+.sm-cal-post[data-column="review"] .sm-cal-dot { background:var(--medium); }
+.sm-cal-post:is([data-column="approved"], [data-column="scheduled"]) .sm-cal-dot { background:var(--calm); }
+.sm-cal-post[data-column="published"] .sm-cal-dot { background:var(--text3); }
+.sm-cal-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:768px) { .sm-cal-day { min-height:70px; padding:3px; } .sm-cal-post { font-size:10px; } .sm-cal-add { display:none; } }
+.sm-card.kb-card { flex:none; display:block; width:100%; color:var(--text); overflow-wrap:anywhere; }
+.sm-card:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.sm-card-meta { display:block; margin-top:5px; color:var(--text2); font-size:12px; }
+.sm-card-owner { display:flex; align-items:center; gap:6px; margin-top:6px; }
+.sm-due { font-weight:600; }
+.sm-due.late, .sm-badge.late, .sm-timeline .late, .sm-error, .sm-delete { color:var(--urgent); }
+.sm-due.soon { color:var(--medium); }
+.sm-badge { display:block; margin-top:5px; color:var(--accent-text); font-size:12px; font-weight:600; }
+.sm-empty { padding:12px 4px; text-align:center; }
+.sm-board[hidden], .sm-delete[hidden], .sm-send-review[hidden], .sm-copy-brand[hidden] { display:none; }
+.sm-support { color:var(--text2); font-size:12px; }
+.sm-text { resize:vertical; white-space:pre-wrap; }
+.sm-file-link { color:var(--accent-text); font-size:13px; }
+.sm-networks { display:flex; flex-wrap:wrap; gap:8px 12px; }
+.sm-networks label { display:flex; align-items:center; gap:4px; font-size:13px; }
+.sm-timeline { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:6px; list-style:none; margin:0; padding:0; }
+.sm-timeline li { border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px; font-size:12px; }
+.sm-timeline li[aria-current="step"] { border-color:var(--accent); background:var(--accent-soft); font-weight:700; }
+.sm-materials { display:grid; gap:6px; margin:8px 0; }
+.sm-material { display:flex; flex-wrap:wrap; align-items:center; gap:6px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px; }
+.sm-material-info { flex:1 1 180px; overflow-wrap:anywhere; }
+.sm-material-info strong, .sm-material-info s { display:block; white-space:pre-wrap; }
+.sm-actions { flex-wrap:wrap; }
+.sm-delete { margin-right:auto; }
+.sm-error:empty { display:none; }
+.sm-approval-nav[hidden], .sm-approval-badge[hidden] { display:none; }
+.sm-approval-badge { margin-left:auto; padding:2px 7px; border-radius:99px; background:var(--accent-soft); color:var(--accent-text); font-size:11px; }
+.sm-queue { display:grid; gap:12px; }
+.sm-queue-item { display:grid; gap:10px; min-width:0; }
+.sm-queue-title { appearance:none; padding:0; border:0; background:none; color:var(--text); font:inherit; font-size:16px; font-weight:700; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+.sm-queue-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; color:var(--text2); font-size:13px; }
+.sm-queue-meta .sm-due { margin-top:0; }
+.sm-review-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.sm-review-status { margin-bottom:10px; }
+.sm-review-status:empty { display:none; }
+.sm-decision-actions { display:contents; }
+body[data-role="staff"] .sm-decision-actions { display:none; }
 </style>
 </head>
 <body>
@@ -1344,6 +1424,13 @@ body[data-role="staff"] .dash-avatars { display:none; }
     </div>
     <div class="nav-item" data-page="comercial" data-testid="nav-comercial" onclick="showPage('comercial',this)">
       <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v5l-4 2v-7z"/><path d="M7 9h10"/></svg></span> Kanban Comercial
+    </div>
+    <div class="nav-item" data-page="social" data-testid="nav-social" onclick="showPage('social',this)">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m10 8 6 4-6 4z"/></svg></span> Social Media
+    </div>
+    <div class="nav-item sm-approval-nav" id="smApprovalNav" data-page="smapproval" data-testid="nav-sm-approval" onclick="showPage('smapproval',this)" hidden>
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m8 12 3 3 5-6"/></svg></span> Aprovação - Social Media
+      <span class="sm-approval-badge" id="smApprovalBadge" data-testid="sm-approval-badge" hidden></span>
     </div>
   </div>
   <div class="sidebar-section">
@@ -1539,6 +1626,32 @@ body[data-role="staff"] .dash-avatars { display:none; }
       <button type="button" class="btn btn-primary" data-testid="cm-new" onclick="cmOpenDealModal()">＋ Nova oportunidade</button>
     </div>
     <div class="kanban-board cm-board" id="cmBoard" data-testid="cm-board" onclick="cmOpenDealCard(event)" onkeydown="cmOpenDealCard(event)"></div>
+  </div>
+
+  <!-- SOCIAL MEDIA PAGE -->
+  <div class="page" id="page-social">
+    <div class="dash-head"><h1 class="dash-h1">Social Media</h1></div>
+    <div class="seg sm-tabs" role="group" aria-label="Visão de Social Media">
+      <button type="button" id="smTabProduction" class="active" aria-pressed="true" aria-controls="smBoard" data-testid="sm-tab-production" onclick="smSetTab('production')">Produção</button>
+      <button type="button" id="smTabCalendar" aria-pressed="false" aria-controls="smCalendar" data-testid="sm-tab-calendar" onclick="smSetTab('calendar')">Calendário</button>
+    </div>
+    <div class="tk-toolbar">
+      <select class="tb-btn" id="smFilterBrand" data-testid="sm-filter-brand" aria-label="Marca" onchange="renderSocial()"><option value="">Todas</option></select>
+      <div class="seg sm-filter-owner" id="smFilterOwner" data-testid="sm-filter-owner" role="group" aria-label="Responsável" onclick="smSetOwnerFilter(event)"></div>
+      <label class="srch grow">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="smSearch" data-testid="sm-search" aria-label="Pesquisar posts" placeholder="Pesquisar posts" oninput="renderSocial()">
+      </label>
+      <button type="button" class="btn btn-primary" data-testid="sm-new" onclick="smOpenPostModal()">＋ Novo post</button>
+      <button type="button" class="btn btn-ghost sm-copy-brand" id="smBrandCopy" data-testid="sm-copy-brand-request" onclick="smCopyBrandRequest()" hidden></button>
+    </div>
+    <div class="kanban-board sm-board" id="smBoard" data-testid="sm-board" onclick="smOpenPostCard(event)" onkeydown="smOpenPostCard(event)"></div>
+    <div id="smCalendar" data-testid="sm-calendar" onclick="smCalendarAction(event)" hidden></div>
+  </div>
+
+  <div class="page" id="page-smapproval">
+    <div class="dash-head"><h1 class="dash-h1" id="smApprovalTitle" tabindex="-1">Aprovação - Social Media</h1></div>
+    <div class="sm-queue" id="smQueue" data-testid="sm-queue" onclick="smQueueAction(event)"></div>
   </div>
 
   <!-- TAREFAS PAGE -->
@@ -1847,6 +1960,83 @@ body[data-role="staff"] .dash-avatars { display:none; }
     </div>
   </form>
 </div>
+<!-- SOCIAL MEDIA MODAL -->
+<div class="modal-overlay" id="smPostModal" data-testid="sm-modal" onclick="if(event.target===this)smDismissPostModal()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="smModalTitle" id="smPostForm" novalidate onsubmit="event.preventDefault();smSavePost()">
+    <div class="modal-title" id="smModalTitle">Novo post</div>
+    <div class="form-group"><label class="form-label" for="smTitle">Título *</label><input class="form-input" id="smTitle" name="title" type="text" maxlength="120" data-testid="sm-title" required></div>
+    <div class="form-group"><label class="form-label" for="smBrand">Marca *</label><select class="form-input" id="smBrand" name="brand" data-testid="sm-brand" required></select></div>
+    <div class="form-group">
+      <span class="form-label" id="smNetworksLabel">Redes *</span>
+      <div class="sm-networks" id="smNetworks" data-testid="sm-networks" role="group" aria-labelledby="smNetworksLabel"></div>
+    </div>
+    <div class="form-group"><label class="form-label" for="smFormat">Formato</label><select class="form-input" id="smFormat" name="format" data-testid="sm-format" onchange="smUpdateDates()"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label" for="smPublishDate">Data de publicação *</label><input class="form-input" id="smPublishDate" name="publishDate" type="date" data-testid="sm-publish-date" oninput="smUpdateDates()" required></div>
+      <div class="form-group"><label class="form-label" for="smPublishTime">Horário</label><input class="form-input" id="smPublishTime" name="publishTime" type="time" data-testid="sm-publish-time"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label" for="smOwner">Responsável</label><select class="form-input" id="smOwner" name="owner" data-testid="sm-owner"></select></div>
+      <div class="form-group" id="smStageGroup">
+        <label class="form-label" for="smStage">Etapa</label>
+        <select class="form-input" id="smStage" name="stage" data-testid="sm-stage" onchange="smUpdateDates()"></select>
+        <span id="smStageLabel" hidden></span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="smScript">Roteiro / briefing</label>
+      <textarea class="form-input sm-text" id="smScript" name="script" maxlength="5000" rows="3" aria-describedby="smPrivacy" data-testid="sm-script"></textarea>
+      <p class="sm-support" id="smPrivacy">Não registre dados pessoais sensíveis de clientes ou do público.</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="smCaption">Legenda</label>
+      <textarea class="form-input sm-text" id="smCaption" name="caption" maxlength="2200" rows="4" data-testid="sm-caption" aria-describedby="smCaptionCount" oninput="smUpdateCaptionCount()"></textarea>
+      <p id="smCaptionCount" class="sm-support"></p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="smFileUrl">Link do arquivo (Drive)</label>
+      <input class="form-input" id="smFileUrl" name="fileUrl" type="url" maxlength="500" data-testid="sm-file-url" oninput="smUpdateFileLink()">
+      <a class="sm-file-link" id="smFileLink" target="_blank" rel="noopener noreferrer" hidden>Abrir arquivo</a>
+    </div>
+    <div class="form-group">
+      <div class="form-label" id="smTimelineLabel">Prazos por etapa</div>
+      <ol class="sm-timeline" id="smTimeline" data-testid="sm-timeline" aria-labelledby="smTimelineLabel"></ol>
+    </div>
+    <section class="form-group" aria-labelledby="smMaterialsLabel">
+      <div class="form-label" id="smMaterialsLabel">Material do cliente</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label" for="smMaterialWhat">O que falta</label><input class="form-input" id="smMaterialWhat" type="text" maxlength="200" data-testid="sm-material-what" onkeydown="smMaterialKeydown(event)"></div>
+        <div class="form-group"><label class="form-label" for="smMaterialDate">Até quando precisa</label><input class="form-input" id="smMaterialDate" type="date" data-testid="sm-material-date" oninput="smMaterialDateEdited=true" onkeydown="smMaterialKeydown(event)"></div>
+      </div>
+      <button type="button" class="btn btn-ghost" data-testid="sm-material-add" onclick="smAddMaterial()">Adicionar material</button>
+      <div class="sm-materials" id="smMaterials" onclick="smChangeMaterial(event)"></div>
+      <button type="button" class="btn btn-ghost" id="smCopyRequest" data-testid="sm-copy-request" onclick="smCopyPostRequest()" disabled>Copiar cobrança</button>
+    </section>
+    <p id="smReviewStatus" class="sm-review-status sm-review-text" data-testid="sm-review-status"></p>
+    <p id="smError" class="sm-error" data-testid="sm-error" role="alert"></p>
+    <div class="modal-actions sm-actions">
+      <button type="button" class="btn btn-ghost sm-delete" id="smDelete" data-testid="sm-delete" onclick="smDeletePost()" hidden>Excluir</button>
+      <button type="button" class="btn btn-ghost" onclick="smDismissPostModal()">Cancelar</button>
+      <button type="button" class="btn btn-outline sm-send-review" id="smSendReview" data-testid="sm-send-review" onclick="smSavePost(true)">Enviar para aprovação</button>
+      <div id="smDecisionActions" class="sm-decision-actions"></div>
+      <button type="submit" class="btn btn-primary" data-testid="sm-save">Salvar</button>
+    </div>
+  </form>
+</div>
+<div class="modal-overlay" id="smChangesModal" data-testid="sm-changes-modal">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="smChangesTitle" novalidate onsubmit="event.preventDefault();smConfirmChanges()">
+    <div class="modal-title" id="smChangesTitle">Pedir ajuste</div>
+    <div class="form-group">
+      <label class="form-label" for="smChangesComment">O que precisa ser ajustado</label>
+      <textarea class="form-input sm-text" id="smChangesComment" data-testid="sm-changes-comment" maxlength="1000" rows="4" required></textarea>
+    </div>
+    <p id="smChangesError" class="sm-error" data-testid="sm-changes-error" role="alert"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" onclick="smCloseChangesModal()">Cancelar</button>
+      <button type="submit" class="btn btn-primary" data-testid="sm-changes-confirm">Pedir ajuste</button>
+    </div>
+  </form>
+</div>
 <!-- HEALTH SCORE MODALS -->
 <div class="modal-overlay" id="hsClientModal">
   <div class="modal" style="width:440px;">
@@ -2029,6 +2219,11 @@ function stopSession() {
   Object.values(charts).forEach(chart => chart.destroy()); charts = {};
   tasks = []; meetings = []; clients = []; routineData = emptyRoutine(); activeTimers = {};
   deals = []; cmOwnerFilter = 'all'; cmEditingId = null; cmDragging = false;
+  posts = []; smReviews.clear(); smTab = 'production'; smOwnerFilter = 'all'; smCalendarOffset = 0;
+  smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false; smInitialPostDraft = null;
+  smChangesId = null;
+  document.getElementById('smApprovalNav').hidden = true;
+  smRenderApprovalBadge();
   nextId = 1; nextMid = 1; _tasksLoaded = false; _clientsLoaded = false;
   stateRev = 0; stateSavedRev = 0; setPeople([]);
   editingTaskId = null; editingMeetingId = null; editingRoutineBlock = null; addingRoutineDay = null;
@@ -2280,6 +2475,11 @@ function loadCachedArray(key, fallback) {
     return Array.isArray(value) && value.every(item => item && typeof item === 'object') ? value : fallback;
   } catch (e) { return fallback; }
 }
+function persistCachedData(key, value) {
+  if (!window._session) return;
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { console.error(e.name); }
+}
 function loadState() { return loadCachedArray('fluxo_tasks', getDefaultTasks()); }
 
 // ─── INDICADOR DE SINCRONIZAÇÃO ──────────────────────────────────────────────
@@ -2445,9 +2645,11 @@ function syncFromFirebase() {
     const remote = snap.docs.map(d => parseStored(d, v => v && typeof v === 'object' && !Array.isArray(v))).filter(Boolean);
     if (snap.metadata.fromCache && remote.length === 0) return; // não apaga o local por causa de um cache vazio
     clients = remote;
+    _clientsLoaded = true;
     hsPersist();
     hsRefreshIfVisible();
-    if (!snap.metadata.fromCache || remote.length) { _clientsLoaded = true; hsMigrateWhenReady(); }
+    smRefreshViews();
+    hsMigrateWhenReady();
   }, onError));
 
   // Oportunidades — um documento por cartão, com confirmação do snapshot vazio pelo servidor.
@@ -2463,6 +2665,40 @@ function syncFromFirebase() {
     deals = remote;
     cmPersist();
     renderCommercial();
+  }, onError));
+
+  // Posts — um documento por ficha, com confirmação do snapshot vazio pelo servidor.
+  syncUnsubscribers.push(onSnapshot(collection(db, 'fluxo_sm_posts'), { includeMetadataChanges: true }, snap => {
+    if (session !== window._session) return;
+    syncSnapshotOk(snap);
+    const remote = snap.docs.map(d => {
+      const post = parseStored(d, isSocialPostData);
+      return post?.id === d.id ? smReadPost(post) : null;
+    }).filter(Boolean);
+    if (snap.metadata.fromCache && remote.length === 0) return;
+    if (JSON.stringify(remote) === JSON.stringify(posts)) return;
+    posts = remote;
+    smPersist();
+    smRefreshOpenPostDecision();
+    smRefreshViews();
+  }, onError));
+
+  // Decisões — leitores autenticados veem a última decisão e seu histórico.
+  syncUnsubscribers.push(onSnapshot(collection(db, 'fluxo_sm_reviews'), { includeMetadataChanges: true }, snap => {
+    if (session !== window._session) return;
+    syncSnapshotOk(snap);
+    const remote = snap.docs.map(d => {
+      const review = parseStored(d, isSocialReviewData);
+      return review?.postId === d.id ? smReadReview(review) : null;
+    }).filter(Boolean);
+    if (snap.metadata.fromCache && remote.length === 0) return;
+    if (remote.length === smReviews.size
+      && remote.every(review => JSON.stringify(review) === JSON.stringify(smReviews.get(review.postId)))) return;
+    smReviews.clear();
+    remote.forEach(review => smReviews.set(review.postId, review));
+    smPersistReviews();
+    smRefreshOpenPostDecision();
+    smRefreshViews();
   }, onError));
 
   // Rotina (uma por perfil: o routineId do perfil; Bruno e Júlia compartilham `routine`)
@@ -2553,6 +2789,11 @@ function renderPeopleUI(){
   if (cmOwnerFilter !== 'all' && !activePerson(cmOwnerFilter)) cmOwnerFilter = 'all';
   set('cmOwnerFilter', segHtml(cmOwnerFilter, null, 'Todos', 'all', activePeople()));
   cmRenderOwners(document.getElementById('cmOwner').value);
+  if (smOwnerFilter !== 'all' && !activePerson(smOwnerFilter)) smOwnerFilter = 'all';
+  if (!smRenderPaused()) {
+    set('smFilterOwner', segHtml(smOwnerFilter, null, 'Todos', 'all', activePeople()));
+    smRenderOwners(document.getElementById('smOwner').value);
+  }
   set('reportSeg',    segHtml(currentReportTab, v => `setReportTab('${v}',this)`, 'Geral', 'geral'));
   set('ceoPeople', PEOPLE.map(p => `<button class="ceo-person${ceoSelected===p.id?' sel':''}" id="ceo-btn-${p.id}" data-id="${p.id}" onclick="selectCEO('${p.id}')">${avatarHtml(p.id)}${escHtml(p.name)}${p.active ? '' : ' (inativo)'} · ${escHtml(p.title)}</button>`).join(''));
   set('ownerGroup', activePeople().map(p => `<button class="owner-btn sel-${avKey(p.id)}${selectedOwner===p.id?' selected':''}" id="ob-${p.id}" onclick="selectOwner('${p.id}',this)">${avatarHtml(p.id)}${escHtml(p.name)}</button>`).join(''));
@@ -2568,6 +2809,8 @@ function applyIdentity(){
   const mav = document.getElementById('mobAvatar'); if(mav){ mav.textContent = m.initial; }
   const sideCeo = document.querySelector('.sidebar .nav-item[data-page="ceo"]');
   if(sideCeo) sideCeo.style.display = ceo ? '' : 'none';
+  document.getElementById('smApprovalNav').hidden = !ceo;
+  smRenderApprovalBadge();
   // barra inferior: Vinicius troca "CEO" por "Kanban"
   const mb = document.getElementById('mobnav-ceo') || document.getElementById('mobnav-kanban');
   if(mb){
@@ -2585,24 +2828,26 @@ function applyIdentity(){
   if(!ceo && ceoSelected === null) ceoSelected = 'Bruno';
   renderPeopleUI();
   const active = document.querySelector('.page.active');
-  if(!ceo && active && active.id === 'page-ceo') showPage('dashboard', document.querySelector('.sidebar .nav-item[data-page="dashboard"]'));
+  if(!ceo && active && (active.id === 'page-ceo' || active.id === 'page-smapproval')) showPage('dashboard', document.querySelector('.sidebar .nav-item[data-page="dashboard"]'));
   else if(typeof renderCurrentPage === 'function') renderCurrentPage();
 }
 // ─── NAVIGATION ──────────────────────────────────────────────────────────────
 function showPage(page, el) {
   if (!window._session) return;
-  if(page === 'ceo' && !iAmCeo()){ page = 'dashboard'; el = document.querySelector('.sidebar .nav-item[data-page="dashboard"]'); }
+  if((page === 'ceo' || page === 'smapproval') && !iAmCeo()){ page = 'dashboard'; el = document.querySelector('.sidebar .nav-item[data-page="dashboard"]'); }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
   if(el) el.classList.add('active');
   else document.querySelector('[data-page="'+page+'"]')?.classList.add('active');
-  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
+  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',social:'Social Media',smapproval:'Aprovação - Social Media',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
   document.getElementById('pageTitle').textContent = titles[page] || page;
   if(typeof closeMonthPopup === 'function') closeMonthPopup();
   if(page === 'semanal') renderWeek();
   if(page === 'mensal') renderMonth();
   if(page === 'comercial') renderCommercial();
+  if(page === 'social') renderSocial();
+  if(page === 'smapproval') smRenderApproval();
   if(page === 'tarefas') renderTasks();
   if(page === 'kanban') renderKanban();
   if(page === 'health') renderHealth();
@@ -2622,12 +2867,17 @@ function updateTopbarAction(){
   if(!btn) return;
   const page = (document.querySelector('.page.active')||{id:''}).id.replace('page-','');
   const inDetail = page==='health' && typeof hsOpenClientId!=='undefined' && hsOpenClientId!=null && typeof hsCur==='function' && hsCur();
-  if(page==='health' && inDetail){
+  btn.style.display = page === 'smapproval' ? 'none' : '';
+  if(page==='smapproval'){
+    btn.textContent = ''; btn.onclick = null;
+  } else if(page==='health' && inDetail){
     btn.textContent = 'Editar cliente'; btn.className = 'btn btn-outline'; btn.onclick = () => hsOpenClientModal(hsOpenClientId);
   } else if(page==='health'){
     btn.textContent = '＋ Novo cliente'; btn.className = 'btn btn-primary'; btn.onclick = () => hsOpenClientModal();
   } else if(page==='comercial'){
     btn.textContent = '＋ Nova oportunidade'; btn.className = 'btn btn-primary'; btn.onclick = () => cmOpenDealModal();
+  } else if(page==='social'){
+    btn.textContent = '＋ Novo post'; btn.className = 'btn btn-primary'; btn.onclick = () => smOpenPostModal();
   } else if(page==='ceo'){
     btn.textContent = '＋ Nova tarefa'; btn.className = 'btn btn-primary'; btn.onclick = () => openModalOwnerDate(ceoSelected || meId(), ceoViewDate());
   } else if(page==='relatorios'){
@@ -2639,7 +2889,7 @@ function updateTopbarAction(){
   }
   if(sub) sub.innerHTML = inDetail ? '<span class="crumb-sep">/</span><span class="crumb-cur">'+escHtml(hsCur().name)+'</span>' : '';
   const bar = document.querySelector('.topbar-title'); if(bar) bar.classList.toggle('has-sub', !!inDetail);
-  document.body.dataset.fab = (inDetail || page==='relatorios') ? 'off' : 'on';
+  document.body.dataset.fab = (inDetail || page==='relatorios' || page==='smapproval') ? 'off' : 'on';
 }
 
 // ─── DATE UTILS ──────────────────────────────────────────────────────────────
@@ -3344,6 +3594,876 @@ function renderCommercial() {
       }
     });
   });
+}
+
+// ─── SOCIAL MEDIA ──────────────────────────────────────────────────────────
+const SM_COLUMNS = [
+  ['script', 'Roteiro'], ['production', 'Produção'], ['editing', 'Edição'],
+  ['review', 'Em aprovação'], ['approved', 'Aprovado'], ['scheduled', 'Agendado'], ['published', 'Publicado']
+];
+const SM_PRODUCTION_STAGES = SM_COLUMNS.slice(0, 3);
+const SM_FORMATS = [
+  ['reels', 'Reels'], ['video', 'Vídeo longo'], ['carousel', 'Carrossel'],
+  ['feed', 'Post (imagem)'], ['stories', 'Stories'], ['other', 'Outro']
+];
+const SM_LEAD_DAYS = {
+  reels: [7, 5, 2], video: [10, 7, 3], carousel: [6, 3, 2],
+  feed: [5, 3, 2], stories: [3, 2, 1], other: [5, 3, 2]
+};
+const SM_NETWORKS = [
+  ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['linkedin', 'LinkedIn'],
+  ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['other', 'Outra']
+];
+const SM_MATERIAL_LIMIT = 20;
+let posts = [];
+const smReviews = new Map();
+let smTab = 'production';
+let smCalendarOffset = 0;
+let smOwnerFilter = 'all';
+let smEditingId = null;
+let smChangesId = null;
+let smDragging = false;
+let smDraftMaterials = [];
+let smMaterialDateEdited = false;
+let smInitialPostDraft = null;
+
+function smIsProductionStage(stage) { return SM_PRODUCTION_STAGES.some(([id]) => id === stage); }
+function smHasApproval(post, review) { return review?.status === 'approved' && review.revision === post.revision; }
+function smColumn(post, review = smReviews.get(post.id)) {
+  return post.stage === 'review' && smHasApproval(post, review) ? 'approved' : post.stage;
+}
+function isSocialPostData(post) {
+  return post && typeof post === 'object' && !Array.isArray(post)
+    && typeof post.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(post.id)
+    && typeof post.title === 'string' && post.title.trim() !== ''
+    && typeof post.brand === 'string' && post.brand.trim() !== ''
+    && post.stage !== 'approved' && SM_COLUMNS.some(([id]) => id === post.stage);
+}
+function smReadText(value, limit) { return typeof value === 'string' ? value.trim().slice(0, limit) : ''; }
+function smReadMaterials(materials) {
+  if (!Array.isArray(materials)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of materials.slice(0, SM_MATERIAL_LIMIT)) {
+    if (!item || typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) continue;
+    const what = smReadText(item.what, 200);
+    const requestedAt = cmReadDate(item.requestedAt);
+    if (!what || !requestedAt) continue;
+    seen.add(item.id);
+    result.push({ id:item.id, what, neededBy:cmReadDate(item.neededBy), requestedAt, receivedAt:cmReadDate(item.receivedAt) });
+  }
+  return result;
+}
+function smReadPost(post) {
+  const createdAt = cmReadDate(post.createdAt);
+  const networks = Array.isArray(post.networks) ? SM_NETWORKS.map(([id]) => id).filter(id => post.networks.includes(id)) : [];
+  return {
+    id: post.id,
+    title: smReadText(post.title, 120),
+    brand: post.brand.trim(),
+    networks: networks.length ? networks : ['instagram'],
+    format: SM_FORMATS.some(([id]) => id === post.format) ? post.format : 'other',
+    publishDate: cmReadDate(post.publishDate),
+    publishTime: typeof post.publishTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(post.publishTime) ? post.publishTime : '',
+    owner: smReadText(post.owner),
+    stage: post.stage,
+    revision: Number.isSafeInteger(post.revision) && post.revision >= 1 ? post.revision : 1,
+    needsChanges: post.needsChanges === true,
+    script: smReadText(post.script, 5000),
+    caption: smReadText(post.caption, 2200),
+    fileUrl: smReadText(post.fileUrl, 500),
+    materials: smReadMaterials(post.materials),
+    createdAt,
+    createdBy: smReadText(post.createdBy),
+    stageChangedAt: cmReadDate(post.stageChangedAt) || createdAt,
+    publishedAt: cmReadDate(post.publishedAt)
+  };
+}
+function smIsReviewDecision(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && (value.status === 'approved' || value.status === 'changes_requested')
+    && Number.isSafeInteger(value.revision) && value.revision >= 1;
+}
+function isSocialReviewData(value) {
+  return smIsReviewDecision(value) && typeof value.postId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value.postId);
+}
+function smReadDecision(value) {
+  return {
+    status:value.status, revision:value.revision, decidedBy:smReadText(value.decidedBy),
+    decidedAt:cmReadDate(value.decidedAt), comment:smReadText(value.comment, 1000)
+  };
+}
+function smReadReview(review) {
+  return {
+    postId:review.postId, ...smReadDecision(review),
+    history:Array.isArray(review.history) ? review.history.filter(smIsReviewDecision).slice(0, 50).map(smReadDecision) : []
+  };
+}
+function smPersist() {
+  persistCachedData('fluxo_sm_posts', posts);
+}
+function smPersistReviews() {
+  persistCachedData('fluxo_sm_reviews', [...smReviews.values()]);
+}
+function saveSocialPost(post) {
+  if (!window._session) return;
+  const index = posts.findIndex(item => item.id === post.id);
+  if (index < 0) posts.push(post);
+  else posts[index] = post;
+  smPersist();
+  if (window._fbReady) fbWrite(['fluxo_sm_posts', post.id], post);
+}
+function saveSocialReview(review) {
+  if (!window._session || !iAmCeo()) return;
+  smReviews.set(review.postId, review);
+  smPersistReviews();
+  if (window._fbReady) return fbWrite(['fluxo_sm_reviews', review.postId], review);
+}
+function smRemovePost(id) {
+  if (!window._session) return;
+  posts = posts.filter(post => post.id !== id);
+  smPersist();
+  const ceo = iAmCeo();
+  if (ceo && smReviews.delete(id)) smPersistReviews();
+  if (window._fbReady) {
+    const { db, doc, deleteDoc } = window._fb;
+    syncTrack(deleteDoc(doc(db, 'fluxo_sm_posts', id)));
+    if (ceo) syncTrack(deleteDoc(doc(db, 'fluxo_sm_reviews', id)));
+  }
+}
+
+function smShiftDate(value, days) {
+  if (!value) return null;
+  const date = new Date(value + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function smDeadlines(publishDate, format) {
+  const [script, production, editing] = SM_LEAD_DAYS[format] || SM_LEAD_DAYS.other;
+  return {
+    script: smShiftDate(publishDate, -script),
+    production: smShiftDate(publishDate, -production),
+    editing: smShiftDate(publishDate, -editing),
+    review: smShiftDate(publishDate, 1 - editing),
+    publish: publishDate
+  };
+}
+function smShortDate(value) { return hsFmtDate(value).slice(0, 5); }
+function smPostDateOrder(a, b) {
+  return (a.publishDate || '9999-99-99').localeCompare(b.publishDate || '9999-99-99')
+    || a.publishTime.localeCompare(b.publishTime) || a.id.localeCompare(b.id);
+}
+function smBrands() {
+  const options = clients.filter(client => (typeof client.id === 'string' || typeof client.id === 'number')
+    && String(client.id) !== '' && String(client.id) !== 'vra' && typeof client.name === 'string')
+    .map(client => [String(client.id), client.name]);
+  options.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  return [['vra', 'VRA'], ...options];
+}
+function smBrandName(brand, brands = new Map(smBrands())) {
+  return brands.get(brand) || (_clientsLoaded ? '(cliente removido)' : '—');
+}
+function smRenderOwners(owner) {
+  const select = document.getElementById('smOwner');
+  const options = activePeople().map(p => [p.id, p.name]);
+  if (owner && !activePerson(owner)) options.push([owner, ownerName(owner) + ' (inativo)']);
+  if (!owner) options.unshift(['', '—']);
+  select.innerHTML = cmOptionsHtml(options);
+  select.value = owner;
+}
+function smSetOwnerFilter(event) {
+  const button = event.target.closest('button[data-owner]');
+  if (!button) return;
+  smOwnerFilter = button.dataset.owner;
+  event.currentTarget.querySelectorAll('button[data-owner]').forEach(item => {
+    const selected = item === button;
+    item.classList.toggle('active', selected);
+    item.setAttribute('aria-pressed', String(selected));
+  });
+  renderSocial();
+}
+function smFilteredPosts() {
+  const brand = document.getElementById('smFilterBrand').value;
+  const query = cmSearchKey(document.getElementById('smSearch').value.trim());
+  return posts.filter(post => (!brand || post.brand === brand)
+    && (smOwnerFilter === 'all' || post.owner === smOwnerFilter)
+    && (!query || cmSearchKey(post.title).includes(query) || cmSearchKey(post.caption).includes(query)));
+}
+function smSetTab(tab) {
+  if (!window._session || (tab !== 'production' && tab !== 'calendar')) return;
+  smTab = tab;
+  renderSocial();
+}
+function smModalOpen() { return document.getElementById('smPostModal').classList.contains('open'); }
+function smChangesOpen() { return document.getElementById('smChangesModal').classList.contains('open'); }
+function smRenderPaused() { return smDragging || smModalOpen() || smChangesOpen(); }
+function smOpenPostCard(event) {
+  const card = event.target.closest('[data-post-id]');
+  if (!card) return;
+  if (event.type === 'keydown') {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+  }
+  smOpenPostModal(card.dataset.postId);
+}
+
+function smPendingMaterials(post) { return post.materials.filter(item => !item.receivedAt); }
+function smRequestText(brand, selectedPosts) {
+  const pending = selectedPosts.flatMap(post => smPendingMaterials(post).map(item => ({ item, post })));
+  if (!pending.length) return '';
+  pending.sort((a, b) => (a.item.neededBy || '9999-99-99').localeCompare(b.item.neededBy || '9999-99-99'));
+  const lines = pending.map(({ item, post }) => {
+    const deadline = item.neededBy ? ` — até ${smShortDate(item.neededBy)}` : '';
+    return `• ${item.what}${deadline} (post "${post.title}", publicação em ${smShortDate(post.publishDate)})`;
+  });
+  return [`Olá! Tudo bem? Para seguirmos com os conteúdos de ${brand}, precisamos de:`, ...lines, 'Obrigado!'].join('\n');
+}
+async function smCopyRequestText(text) {
+  const session = window._session;
+  if (!session || !text) return;
+  try {
+    await hsCopyText(text);
+    if (window._session === session) toast('Cobrança copiada', 'success');
+  } catch {
+    if (window._session === session) toast('Não foi possível copiar.', 'warning');
+  }
+}
+function smCopyPostRequest() {
+  if (!smModalOpen()) return;
+  const { title, brand, publishDate } = document.getElementById('smPostForm').elements;
+  const post = { title:title.value.trim(), publishDate:cmReadDate(publishDate.value), materials:smDraftMaterials };
+  const error = !post.title ? 'Informe o título do post.' : !brand.value ? 'Escolha a marca.'
+    : !post.publishDate ? 'Informe a data de publicação.' : '';
+  document.getElementById('smError').textContent = error;
+  if (!error) smCopyRequestText(smRequestText(smBrandName(brand.value), [post]));
+}
+function smCopyBrandRequest() {
+  const brand = document.getElementById('smFilterBrand').value;
+  if (!brand || brand === 'vra') return;
+  smCopyRequestText(smRequestText(smBrandName(brand), posts.filter(post => post.brand === brand)));
+}
+
+function smDueHtml(post, column, today) {
+  if (column === 'published' || !post.publishDate) return '';
+  const deadlines = smDeadlines(post.publishDate, post.format);
+  const labels = { script:'Roteiro até', production:'Produção até', editing:'Edição até', review:'Aprovação até' };
+  const date = deadlines[column] || deadlines.publish;
+  const late = date < today;
+  const soon = !late && date <= smShiftDate(today, 1);
+  return `<span class="sm-card-meta sm-due${late ? ' late' : soon ? ' soon' : ''}" data-testid="sm-due">${labels[column] || 'Publicar em'} ${escHtml(smShortDate(date))}${late ? ' · atrasado' : ''}</span>`;
+}
+function smWaitingHtml(post, today) {
+  const pending = smPendingMaterials(post);
+  if (!pending.length) return '';
+  const days = Math.max(0, ...pending.map(item => hsDaysBetween(item.requestedAt, today)));
+  const late = pending.some(item => item.neededBy && item.neededBy < today);
+  const age = days === 0 ? 'pedido hoje' : `há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+  return `<span class="sm-badge${late ? ' late' : ''}" data-testid="sm-badge-waiting">Aguardando cliente (${pending.length}) · ${age}</span>`;
+}
+function smNetworkLabels(post) {
+  return SM_NETWORKS.filter(([id]) => post.networks.includes(id)).map(([, label]) => label).join(', ');
+}
+function smCardHtml(post, column, today, brands) {
+  const format = SM_FORMATS.find(([id]) => id === post.format)[1];
+  const networks = smNetworkLabels(post);
+  const owner = column === 'review' ? '<span class="sm-support">Esperando CEO</span>' : post.owner ? avatarHtml(post.owner) : '';
+  return `<div class="kb-card sm-card" role="button" tabindex="0" data-testid="sm-card" data-post-id="${escHtml(post.id)}">
+    <strong class="kb-title">${escHtml(post.title)}</strong>
+    <span class="sm-card-meta">${escHtml(smBrandName(post.brand, brands))} · ${escHtml(format)}</span>
+    <span class="sm-card-meta">${escHtml(networks)}</span>
+    ${post.publishDate ? `<span class="sm-card-meta">Publicação ${escHtml(smShortDate(post.publishDate))}${post.publishTime ? ' · ' + escHtml(post.publishTime) : ''}</span>` : ''}
+    ${smDueHtml(post, column, today)}
+    ${owner ? `<span class="sm-card-owner">${owner}</span>` : ''}
+    ${post.needsChanges ? '<span class="sm-badge" data-testid="sm-badge-changes">Ajustar</span>' : ''}
+    ${smWaitingHtml(post, today)}
+  </div>`;
+}
+function renderSocial() {
+  if (!window._session || smRenderPaused() || !document.getElementById('page-social').classList.contains('active')) return;
+  const board = document.getElementById('smBoard');
+  const production = smTab === 'production';
+  board.hidden = !production;
+  document.getElementById('smCalendar').hidden = production;
+  [['smTabProduction', production], ['smTabCalendar', !production]].forEach(([id, active]) => {
+    const tab = document.getElementById(id);
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', String(active));
+  });
+  const ownerFilter = document.getElementById('smFilterOwner');
+  if (!ownerFilter.contains(document.activeElement)) {
+    ownerFilter.innerHTML = segHtml(smOwnerFilter, null, 'Todos', 'all', activePeople());
+  }
+  const brands = new Map(smBrands());
+  const filter = document.getElementById('smFilterBrand');
+  const selectedBrand = !_clientsLoaded || brands.has(filter.value) ? filter.value : '';
+  const options = [['', 'Todas'], ...brands];
+  if (selectedBrand && !brands.has(selectedBrand)) options.push([selectedBrand, smBrandName(selectedBrand, brands)]);
+  filter.innerHTML = cmOptionsHtml(options);
+  filter.value = selectedBrand;
+  const copy = document.getElementById('smBrandCopy');
+  copy.hidden = !selectedBrand || selectedBrand === 'vra';
+  copy.textContent = copy.hidden ? '' : 'Copiar cobrança de ' + smBrandName(selectedBrand, brands);
+  copy.disabled = copy.hidden || !posts.some(post => post.brand === selectedBrand && smPendingMaterials(post).length);
+  if (production) smRenderBoard(board, smFilteredPosts(), brands);
+  else smRenderCalendar(document.getElementById('smCalendar'), smFilteredPosts());
+}
+function smCalendarWeeks(year, month) {
+  const first = new Date(year, month, 1, 12);
+  const lead = first.getDay();
+  const count = Math.ceil((lead + new Date(year, month + 1, 0).getDate()) / 7);
+  return Array.from({ length:count }, (_, week) => Array.from({ length:7 }, (_, day) =>
+    new Date(year, month, 1 - lead + week * 7 + day, 12)));
+}
+function smRenderCalendar(calendar, filtered) {
+  const now = new Date();
+  const ref = new Date(now.getFullYear(), now.getMonth() + smCalendarOffset, 1, 12);
+  const year = ref.getFullYear(), month = ref.getMonth(), today = hsToday();
+  const byDate = new Map();
+  for (const post of filtered) {
+    if (!post.publishDate) continue;
+    if (!byDate.has(post.publishDate)) byDate.set(post.publishDate, []);
+    byDate.get(post.publishDate).push(post);
+  }
+  const weeks = smCalendarWeeks(year, month).map(week => {
+    const dates = week.map(date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
+    const count = dates.reduce((sum, date) => sum + (byDate.get(date)?.length || 0), 0);
+    const empty = count === 0 && dates[6] >= today;
+    const days = week.map((date, i) => {
+      const ds = dates[i];
+      const items = (byDate.get(ds) || []).map(post => {
+        const column = smColumn(post);
+        const label = escHtml(`${post.title} · ${SM_COLUMNS.find(([id]) => id === column)[1]}`);
+        return `<button type="button" class="sm-cal-post" data-testid="sm-cal-post" data-post-id="${escHtml(post.id)}" data-column="${escHtml(column)}" title="${label}" aria-label="${label}"><span class="sm-cal-dot"></span><span class="sm-cal-title">${escHtml(post.title)}</span></button>`;
+      }).join('');
+      const addLabel = escHtml(`Novo post em ${date.getDate()} de ${MESES[date.getMonth()].toLowerCase()}`);
+      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" data-testid="sm-cal-day" data-date="${escHtml(ds)}"><div class="sm-cal-day-head"><span class="sm-cal-number">${date.getDate()}</span><button type="button" class="sm-cal-add" aria-label="${addLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${items}</div>`;
+    }).join('');
+    return `<div class="sm-cal-week"><div class="sm-cal-week-info"><span>${count} ${count === 1 ? 'post' : 'posts'}</span>${empty ? '<span class="sm-cal-week-empty" data-testid="sm-cal-week-empty">Semana sem posts</span>' : ''}</div><div class="sm-cal-days">${days}</div></div>`;
+  }).join('');
+  calendar.innerHTML = `<div class="sm-cal-toolbar"><strong>${escHtml(MESES[month])} ${year}</strong><div class="sm-cal-controls"><button type="button" class="btn btn-ghost" data-testid="sm-cal-prev" data-cal-action="prev" aria-label="Mês anterior">‹</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-today" data-cal-action="today">Hoje</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-next" data-cal-action="next" aria-label="Próximo mês">›</button></div></div><div class="sm-cal-weekdays">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(day => `<span>${day}</span>`).join('')}</div>${weeks}`;
+}
+function smCalendarAction(event) {
+  const post = event.target.closest('[data-testid="sm-cal-post"]');
+  const action = event.target.closest('[data-cal-action]')?.dataset.calAction;
+  const day = event.target.closest('[data-testid="sm-cal-day"]');
+  if (post) { smOpenPostModal(post.dataset.postId); return; }
+  if (action) {
+    smCalendarOffset = action === 'today' ? 0 : smCalendarOffset + (action === 'prev' ? -1 : 1);
+    renderSocial();
+    event.currentTarget.querySelector(`[data-cal-action="${CSS.escape(action)}"]`)?.focus();
+  } else if (day) smOpenPostModal(null, day.dataset.date);
+}
+function smRenderBoard(board, filtered, brands) {
+  const today = hsToday();
+  const publishedSince = smShiftDate(today, -13);
+  const groups = new Map(SM_COLUMNS.map(([id]) => [id, []]));
+  for (const post of filtered) {
+    const column = smColumn(post);
+    if (column === 'published' && (!post.publishedAt || post.publishedAt < publishedSince || post.publishedAt > today)) continue;
+    groups.get(column).push(post);
+  }
+  const columns = () => board.querySelectorAll('[data-column]');
+  columns().forEach(column => window.Sortable?.get(column)?.destroy());
+  board.innerHTML = SM_COLUMNS.map(([id, label]) => {
+    const cards = groups.get(id).sort(smPostDateOrder);
+    return `<div class="kanban-col sm-col">
+      <div class="kanban-col-header"><span class="kanban-col-title">${escHtml(label)}</span><span class="kanban-col-count">${cards.length}</span></div>
+      <div class="kanban-col-body" data-testid="sm-col-${escHtml(id)}" data-column="${escHtml(id)}" role="group" aria-label="${escHtml(label)}">
+        ${cards.length ? cards.map(post => smCardHtml(post, id, today, brands)).join('') : '<p class="sm-empty sm-support">Sem posts</p>'}
+      </div>
+    </div>`;
+  }).join('');
+  if (!window.Sortable) return;
+  columns().forEach(column => {
+    new Sortable(column, {
+      group:'social', animation:150, draggable:'.sm-card', sort:false,
+      delayOnTouchOnly:true, delay:150, touchStartThreshold:4,
+      onStart() { smDragging = true; },
+      onEnd({ item, from, to }) {
+        smDragging = false;
+        if (from !== to) smMovePost(item.dataset.postId, to.dataset.column);
+        queueMicrotask(smRefreshViews);
+      }
+    });
+  });
+}
+
+function smRenderApprovalBadge() {
+  if (window._session && smRenderPaused()) return;
+  const badge = document.getElementById('smApprovalBadge');
+  const count = window._session && iAmCeo() ? posts.filter(post => smColumn(post) === 'review').length : 0;
+  badge.hidden = !count;
+  badge.textContent = count ? String(count) : '';
+  badge.setAttribute('aria-label', `${count} ${count === 1 ? 'post esperando aprovação' : 'posts esperando aprovação'}`);
+}
+function smRefreshViews() {
+  if (!window._session || smRenderPaused()) return;
+  smRenderApprovalBadge();
+  renderSocial();
+  smRenderApproval();
+}
+function smQueueItem(post, today, brands) {
+  const format = SM_FORMATS.find(([id]) => id === post.format)[1];
+  const file = hsSafeUrl(post.fileUrl);
+  const review = smReviews.get(post.id);
+  const revised = review?.status === 'approved' && review.revision !== post.revision;
+  return `<article class="card sm-queue-item" data-testid="sm-queue-item" data-post-id="${escHtml(post.id)}">
+    <h2><button type="button" class="sm-queue-title" data-sm-action="open">${escHtml(post.title)}</button></h2>
+    <div class="sm-queue-meta">
+      <span>${escHtml(smBrandName(post.brand, brands))}</span>
+      <span>${escHtml(format)} · ${escHtml(smNetworkLabels(post))}</span>
+      ${post.owner ? `<span>${escHtml(ownerName(post.owner))}</span>` : ''}
+      <span>Publicação ${escHtml(hsFmtDate(post.publishDate))}</span>
+      ${smDueHtml(post, 'review', today)}
+    </div>
+    ${revised ? '<span class="sm-badge">Alterado depois da aprovação</span>' : ''}
+    ${post.caption ? `<p class="sm-review-text">${escHtml(post.caption)}</p>` : ''}
+    ${post.script ? `<details><summary>Roteiro / briefing</summary><p class="sm-review-text">${escHtml(post.script)}</p></details>` : ''}
+    ${file ? `<a class="sm-file-link" href="${escHtml(file)}" target="_blank" rel="noopener noreferrer">Abrir arquivo</a>` : ''}
+    <div class="modal-actions sm-actions">
+      <button type="button" class="btn btn-outline" data-sm-action="changes" data-testid="sm-queue-changes">Pedir ajuste</button>
+      <button type="button" class="btn btn-primary" data-sm-action="approve" data-testid="sm-queue-approve">Aprovar</button>
+    </div>
+  </article>`;
+}
+function smRenderApproval() {
+  if (!window._session || !iAmCeo() || smRenderPaused()
+    || !document.getElementById('page-smapproval').classList.contains('active')) return;
+  const pending = posts.filter(post => smColumn(post) === 'review').sort(smPostDateOrder);
+  const today = hsToday();
+  const brands = new Map(smBrands());
+  document.getElementById('smQueue').innerHTML = pending.length
+    ? pending.map(post => smQueueItem(post, today, brands)).join('')
+    : '<p class="sm-support">Nada esperando aprovação.</p>';
+}
+function smQueueAction(event) {
+  if (!window._session || !iAmCeo()) return;
+  const button = event.target.closest('[data-sm-action]');
+  const item = button?.closest('[data-post-id]');
+  const id = item?.dataset.postId;
+  if (!id) return;
+  if (button.dataset.smAction === 'open') smOpenPostModal(id);
+  else if (button.dataset.smAction === 'changes') smOpenChangesModal(id);
+  else if (button.dataset.smAction === 'approve' && smApprovePost(id, 'review')) {
+    const next = item.nextElementSibling || item.previousElementSibling;
+    smRefreshViews();
+    if (next) smFocusPost(next.dataset.postId);
+    else document.getElementById('smApprovalTitle').focus();
+  }
+}
+
+const SM_SEND_ERROR = 'Preencha a legenda ou o link do arquivo antes de enviar para aprovação.';
+const SM_APPROVE_ERROR = 'Preencha a legenda ou o link do arquivo antes de aprovar.';
+const SM_POST_REMOVED = 'Esse post foi excluído por outra pessoa.';
+function smHasContent(post) { return Boolean(post.caption || hsSafeUrl(post.fileUrl)); }
+function smValidatePost(post, sendForReview = false) {
+  if (!post.title.trim()) return 'Informe o título do post.';
+  if (!post.brand) return 'Escolha a marca.';
+  if (!post.networks.length) return 'Escolha pelo menos uma rede.';
+  if (!post.publishDate) return 'Informe a data de publicação.';
+  if (post.fileUrl && !hsSafeUrl(post.fileUrl)) return 'O link do arquivo precisa começar com http:// ou https://.';
+  if (sendForReview && !smHasContent(post)) return SM_SEND_ERROR;
+  return '';
+}
+function smContentChanged(post, initial) {
+  const fields = ['title', 'caption', 'script', 'fileUrl', 'format'];
+  return fields.some(field => post[field] !== initial[field]) || post.networks.join() !== initial.networks.join();
+}
+function smApplyStage(post, stage, today) {
+  if (post.stage === stage) return;
+  post.stage = stage;
+  post.stageChangedAt = today;
+  post.publishedAt = stage === 'published' ? today : null;
+  if (stage === 'review') post.needsChanges = false;
+}
+function smCanApprove(column) { return smIsProductionStage(column) || column === 'review'; }
+function smCanRequestChanges(column) { return column === 'review' || column === 'approved'; }
+function smDecisionPost(id) {
+  const post = posts.find(item => item.id === id);
+  if (post) return post;
+  toast(SM_POST_REMOVED, 'warning');
+  if (smChangesId === id) smCloseChangesModal(false);
+  if (smEditingId === id) smClosePostModal();
+  else smRefreshViews();
+  return null;
+}
+function smWriteDecision(post, previous, status, comment = '') {
+  if (!window._session || !iAmCeo()) return;
+  const today = hsToday();
+  const approved = status === 'approved';
+  const updated = { ...post };
+  smApplyStage(updated, approved ? 'review' : 'editing', today);
+  updated.needsChanges = !approved;
+  const prior = smReviews.get(post.id);
+  const review = {
+    postId:post.id, status, revision:post.revision, decidedBy:meId(), decidedAt:today, comment,
+    history:prior ? [smReadDecision(prior), ...prior.history].slice(0, 50) : []
+  };
+  saveSocialReview(review);
+  if (JSON.stringify(updated) !== JSON.stringify(previous)) {
+    saveSocialPost({ ...updated, createdAt:updated.createdAt ?? today });
+  }
+  toast(approved ? 'Post aprovado' : 'Ajuste pedido', 'success');
+}
+function smApprovePost(id, requiredColumn) {
+  if (!window._session || !iAmCeo()) return;
+  const post = smDecisionPost(id);
+  if (!post) return;
+  const column = smColumn(post);
+  if (!smCanApprove(column) || (requiredColumn && column !== requiredColumn)) {
+    toast('Esse post já mudou de etapa.', 'warning');
+    return;
+  }
+  if (!smHasContent(post)) { toast(SM_APPROVE_ERROR, 'warning'); return; }
+  smWriteDecision(post, post, 'approved');
+  return true;
+}
+function smOpenChangesModal(id = smEditingId) {
+  if (!window._session || !iAmCeo() || !id) return;
+  const post = smDecisionPost(id);
+  if (!post) return;
+  if (!smCanRequestChanges(smColumn(post))) { toast('Esse post já mudou de etapa.', 'warning'); return; }
+  if (smEditingId === id && smModalOpen() && !smConfirmDiscardPost()) return;
+  smChangesId = id;
+  const comment = document.getElementById('smChangesComment');
+  comment.value = '';
+  document.getElementById('smChangesError').textContent = '';
+  document.getElementById('smChangesModal').classList.add('open');
+  comment.focus();
+}
+function smCloseChangesModal(refresh = true) {
+  const id = smChangesId;
+  smChangesId = null;
+  document.getElementById('smChangesModal').classList.remove('open');
+  if (!refresh) return;
+  smRefreshViews();
+  if (smModalOpen()) document.querySelector('[data-testid="sm-request-changes"]')?.focus();
+  else smFocusPost(id, '[data-sm-action="changes"]');
+}
+function smConfirmChanges() {
+  if (!window._session || !iAmCeo() || !smChangesOpen() || !smChangesId) return;
+  const post = smDecisionPost(smChangesId);
+  if (!post) return;
+  if (!smCanRequestChanges(smColumn(post))) {
+    toast('Esse post já mudou de etapa.', 'warning');
+    smCloseChangesModal();
+    return;
+  }
+  const comment = smReadText(document.getElementById('smChangesComment').value, 1000);
+  if (!comment) {
+    document.getElementById('smChangesError').textContent = 'Escreva o que precisa ser ajustado.';
+    return;
+  }
+  smWriteDecision(post, post, 'changes_requested', comment);
+  smCloseChangesModal(false);
+  if (smEditingId === post.id) smClosePostModal();
+  else smRefreshViews();
+}
+function smMovePost(id, target) {
+  if (!window._session) return;
+  const previous = posts.find(post => post.id === id);
+  if (!previous) { toast(SM_POST_REMOVED, 'warning'); return; }
+  const review = smReviews.get(id);
+  const from = smColumn(previous, review);
+  if (from === target) return;
+  let stage = target;
+  if (target === 'approved') {
+    if (from === 'scheduled' || from === 'published') {
+      if (!smHasApproval(previous, review)) { toast('Esse post ainda não foi aprovado.', 'warning'); return; }
+      stage = 'review';
+    } else {
+      if (!iAmCeo()) { toast('Só um CEO aprova posts.', 'warning'); return; }
+      smApprovePost(id);
+      return;
+    }
+  } else if (target === 'scheduled' || target === 'published') {
+    const canSchedule = from === 'approved' || (smHasApproval(previous, review)
+      && (from === 'scheduled' || (from === 'published' && target === 'scheduled')));
+    if (!canSchedule) { toast('Esse post ainda não foi aprovado.', 'warning'); return; }
+  } else if (target === 'review') {
+    if (!smIsProductionStage(from)) { toast('Essa mudança de etapa não é permitida.', 'warning'); return; }
+    if (!smHasContent(previous)) { toast(SM_SEND_ERROR, 'warning'); return; }
+  } else if (!smIsProductionStage(target) || from === 'published') {
+    toast('Essa mudança de etapa não é permitida.', 'warning');
+    return;
+  }
+
+  const today = hsToday();
+  const post = { ...previous, createdAt:previous.createdAt ?? today };
+  smApplyStage(post, stage, today);
+  saveSocialPost(post);
+  if (target === 'review') toast('Enviado para aprovação', 'success');
+}
+
+function smOpenPostModal(id, publishDate = null) {
+  if (!window._session) return;
+  const post = posts.find(item => item.id === id);
+  if (id != null && !post) return;
+  smEditingId = post?.id ?? null;
+  smDraftMaterials = post?.materials.map(item => ({ ...item })) ?? [];
+  smMaterialDateEdited = false;
+  const form = document.getElementById('smPostForm');
+  form.reset();
+  const fields = form.elements;
+  const brands = smBrands();
+  if (post && !brands.some(([brand]) => brand === post.brand)) brands.push([post.brand, smBrandName(post.brand)]);
+  fields.brand.innerHTML = cmOptionsHtml([['', 'Selecione a marca'], ...brands]);
+  fields.format.innerHTML = cmOptionsHtml(SM_FORMATS);
+  fields.stage.innerHTML = cmOptionsHtml(SM_PRODUCTION_STAGES);
+  const defaults = { format:'reels', stage:'script', publishDate:cmReadDate(publishDate) };
+  for (const key of ['title','brand','format','publishDate','publishTime','stage','script','caption','fileUrl']) {
+    fields[key].value = post?.[key] ?? defaults[key] ?? '';
+  }
+  const column = post ? smColumn(post) : 'script';
+  const inProduction = smIsProductionStage(column);
+  fields.stage.hidden = !inProduction;
+  const stageLabel = document.getElementById('smStageLabel');
+  stageLabel.hidden = inProduction;
+  stageLabel.textContent = SM_COLUMNS.find(([key]) => key === column)[1];
+  smRenderOwners(post ? post.owner : meId());
+
+  const selectedNetworks = post?.networks ?? ['instagram'];
+  document.getElementById('smNetworks').innerHTML = SM_NETWORKS.map(([key, label]) =>
+    `<label><input type="checkbox" name="network" value="${escHtml(key)}"${selectedNetworks.includes(key) ? ' checked' : ''}>${escHtml(label)}</label>`
+  ).join('');
+  document.getElementById('smModalTitle').textContent = post ? 'Editar post' : 'Novo post';
+  document.getElementById('smDelete').hidden = !post;
+  document.getElementById('smSendReview').hidden = !inProduction;
+  smRenderPostDecision(post, column);
+  document.getElementById('smError').textContent = '';
+  smUpdateDates();
+  smUpdateCaptionCount();
+  smUpdateFileLink();
+  smRenderMaterials();
+  smInitialPostDraft = { fields:smReadPostDraft(), materialDate:document.getElementById('smMaterialDate').value };
+  document.getElementById('smPostModal').classList.add('open');
+  fields.title.focus();
+}
+function smRefreshOpenPostDecision() {
+  if (!smModalOpen() || smEditingId === null) return;
+  const post = posts.find(item => item.id === smEditingId);
+  if (post) smRenderPostDecision(post, smColumn(post));
+}
+function smRenderPostDecision(post, column) {
+  const review = post && smReviews.get(post.id);
+  let status = '';
+  if (review) {
+    const person = ownerName(review.decidedBy);
+    const date = hsFmtDate(review.decidedAt);
+    const oldVersion = review.revision !== post.revision ? ' (versão anterior)' : '';
+    status = review.status === 'approved' ? `Aprovado por ${person} em ${date}${oldVersion}`
+      : `Ajuste pedido por ${person} em ${date}: ${review.comment}`;
+  }
+  const statusEl = document.getElementById('smReviewStatus');
+  if (statusEl.textContent !== status) statusEl.textContent = status;
+  const buttons = [];
+  if (iAmCeo() && smCanApprove(column)) {
+    buttons.push('<button type="button" class="btn btn-outline" data-testid="sm-approve" onclick="smSavePost(false,true)">Aprovar</button>');
+  }
+  if (iAmCeo() && post && smCanRequestChanges(column)) {
+    buttons.push('<button type="button" class="btn btn-outline" data-testid="sm-request-changes" onclick="smOpenChangesModal()">Pedir ajuste</button>');
+  }
+  const actions = document.getElementById('smDecisionActions');
+  const markup = buttons.join('');
+  if (actions.innerHTML !== markup) actions.innerHTML = markup;
+}
+function smFocusPost(id, action = '[data-sm-action="open"]') {
+  if (id === null) return;
+  const card = document.querySelector(`.page.active [data-post-id="${CSS.escape(id)}"]`);
+  (card?.querySelector(action) || card)?.focus();
+}
+function smReadPostDraft() {
+  const fields = document.getElementById('smPostForm').elements;
+  return {
+    title:fields.title.value.trim(),
+    brand:fields.brand.value,
+    networks:Array.from(document.querySelectorAll('#smNetworks input:checked'), field => field.value),
+    format:fields.format.value,
+    publishDate:cmReadDate(fields.publishDate.value),
+    publishTime:fields.publishTime.value,
+    owner:fields.owner.value,
+    stage:fields.stage.value,
+    script:fields.script.value.trim(),
+    caption:fields.caption.value.trim(),
+    fileUrl:fields.fileUrl.value.trim(),
+    materials:smDraftMaterials.map(item => ({ ...item }))
+  };
+}
+function smConfirmDiscardPost() {
+  if (!smInitialPostDraft) return true;
+  const pendingMaterial = document.getElementById('smMaterialWhat').value.trim();
+  const dateEdited = smMaterialDateEdited && document.getElementById('smMaterialDate').value !== smInitialPostDraft.materialDate;
+  const changed = JSON.stringify(smReadPostDraft()) !== JSON.stringify(smInitialPostDraft.fields);
+  return (!pendingMaterial && !dateEdited && !changed) || confirm('Descartar as alterações deste post?');
+}
+function smDismissPostModal() {
+  if (smModalOpen() && smConfirmDiscardPost()) smClosePostModal();
+}
+function smClosePostModal() {
+  document.getElementById('smPostModal').classList.remove('open');
+  const id = smEditingId;
+  smEditingId = null;
+  smInitialPostDraft = null;
+  smDraftMaterials = [];
+  smRefreshViews();
+  smFocusPost(id);
+}
+function smCheckEditedPost() {
+  const post = posts.find(item => item.id === smEditingId);
+  if (smEditingId !== null && !post) {
+    toast(SM_POST_REMOVED, 'warning');
+    smClosePostModal();
+  }
+  return post;
+}
+function smSavePost(sendForReview = false, approve = false) {
+  if (!window._session || !smModalOpen() || (approve && !iAmCeo())) return;
+  const editing = smEditingId !== null;
+  const previous = smCheckEditedPost();
+  if (editing && !previous) return;
+  if (document.getElementById('smMaterialWhat').value.trim() && !smAddMaterial()) return;
+  const draft = smReadPostDraft();
+  const initial = smInitialPostDraft.fields;
+  const changed = previous && smContentChanged(draft, initial);
+  const currentStage = previous?.stage ?? 'script';
+  const column = previous ? smColumn(previous) : 'script';
+  const stage = draft.stage !== initial.stage && smIsProductionStage(draft.stage) && smIsProductionStage(currentStage)
+    ? draft.stage : currentStage;
+  // Campos não editados localmente mantêm o valor recebido desde a abertura da ficha.
+  if (previous) {
+    for (const key of Object.keys(draft)) {
+      if (JSON.stringify(draft[key]) === JSON.stringify(initial[key])) draft[key] = previous[key];
+    }
+  }
+  const today = hsToday();
+  const post = {
+    id: previous?.id ?? crypto.randomUUID(),
+    ...draft,
+    stage: currentStage,
+    revision: previous?.revision ?? 1,
+    needsChanges: previous?.needsChanges ?? false,
+    createdAt: previous?.createdAt ?? today,
+    createdBy: previous?.createdBy ?? meId(),
+    stageChangedAt: previous?.stageChangedAt ?? today,
+    publishedAt: previous?.publishedAt ?? null
+  };
+  const error = smValidatePost(post, sendForReview) || (approve && !smHasContent(post) ? SM_APPROVE_ERROR : '');
+  document.getElementById('smError').textContent = error;
+  if (error) return;
+  if (sendForReview && !smIsProductionStage(currentStage)) {
+    toast('Esse post já mudou de etapa.', 'warning');
+    return;
+  }
+  if (changed && column !== 'published') post.revision++;
+  if (approve) {
+    if (!smCanApprove(column)) { toast('Esse post já mudou de etapa.', 'warning'); return; }
+    smWriteDecision(post, previous, 'approved');
+    smClosePostModal();
+    return;
+  }
+  const needsReview = changed && (column === 'approved' || column === 'scheduled');
+  if (needsReview) {
+    if (!confirm('Este post já foi aprovado. Salvar a alteração envia para nova aprovação.')) return;
+    post.needsChanges = false;
+    post.stageChangedAt = today;
+  }
+  smApplyStage(post, sendForReview || needsReview ? 'review' : stage, today);
+  saveSocialPost(post);
+  smClosePostModal();
+  if (sendForReview) toast('Enviado para aprovação', 'success');
+}
+function smDeletePost() {
+  if (!window._session || !smModalOpen()) return;
+  const post = smCheckEditedPost();
+  if (!post || !confirm(`Excluir o post "${post.title}"? Não dá para desfazer.`)) return;
+  smRemovePost(post.id);
+  smClosePostModal();
+}
+
+function smUpdateCaptionCount() {
+  const count = document.getElementById('smCaption').value.length;
+  document.getElementById('smCaptionCount').textContent = `${count}/2200`;
+}
+function smUpdateFileLink() {
+  const href = hsSafeUrl(document.getElementById('smFileUrl').value);
+  const link = document.getElementById('smFileLink');
+  link.hidden = !href;
+  if (href) link.href = href;
+  else link.removeAttribute('href');
+}
+function smUpdateDates() {
+  const fields = document.getElementById('smPostForm').elements;
+  const deadlines = smDeadlines(cmReadDate(fields.publishDate.value), fields.format.value);
+  const existing = posts.find(post => post.id === smEditingId);
+  const stage = fields.stage.hidden && existing ? smColumn(existing) : fields.stage.value;
+  const steps = [
+    ['Roteiro até', deadlines.script], ['Produção até', deadlines.production],
+    ['Pronto para aprovar até', deadlines.editing], ['Aprovação até', deadlines.review],
+    ['Publicação', deadlines.publish]
+  ];
+  const active = Math.min(SM_COLUMNS.findIndex(([key]) => key === stage), 4);
+  const today = hsToday();
+  document.getElementById('smTimeline').innerHTML = steps.map(([label, date], index) => {
+    const late = date && date < today && index >= active && stage !== 'published';
+    return `<li${late ? ' class="late"' : ''}${index === active ? ' aria-current="step"' : ''}>${label} <strong>${escHtml(smShortDate(date))}</strong>${late ? ' · atrasado' : ''}</li>`;
+  }).join('');
+  if (!smMaterialDateEdited) {
+    document.getElementById('smMaterialDate').value = smShiftDate(deadlines.production, -2) || '';
+  }
+}
+function smRenderMaterials() {
+  const today = hsToday();
+  document.getElementById('smMaterials').innerHTML = smDraftMaterials.map(item => {
+    const days = Math.max(0, hsDaysBetween(item.requestedAt, today));
+    const status = item.receivedAt ? 'Recebido em ' + smShortDate(item.receivedAt)
+      : days === 0 ? 'pedido hoje' : `Aguardando há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+    return `<div class="sm-material" data-testid="sm-material" data-material-id="${escHtml(item.id)}">
+      <div class="sm-material-info">
+        ${item.receivedAt ? `<s>${escHtml(item.what)}</s>` : `<strong>${escHtml(item.what)}</strong>`}
+        <span class="sm-support">${escHtml(status)}${item.neededBy ? ' · até ' + escHtml(smShortDate(item.neededBy)) : ''}</span>
+      </div>
+      ${item.receivedAt ? '' : '<button type="button" class="btn btn-ghost" data-material-action="receive" data-testid="sm-material-received">Recebido</button>'}
+      <button type="button" class="btn btn-ghost" data-material-action="remove" data-testid="sm-material-remove" aria-label="Remover ${escHtml(item.what)}">Remover</button>
+    </div>`;
+  }).join('');
+  document.getElementById('smCopyRequest').disabled = !smDraftMaterials.some(item => !item.receivedAt);
+}
+function smMaterialKeydown(event) {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  smAddMaterial();
+}
+function smAddMaterial() {
+  if (!window._session || !smModalOpen()) return;
+  const input = document.getElementById('smMaterialWhat');
+  const what = smReadText(input.value, 200);
+  const error = document.getElementById('smError');
+  if (!what) { error.textContent = 'Informe o material que falta.'; input.focus(); return; }
+  if (smDraftMaterials.length >= SM_MATERIAL_LIMIT) {
+    error.textContent = 'O post pode ter até 20 pedidos de material.';
+    return;
+  }
+  smDraftMaterials.push({
+    id:crypto.randomUUID(), what, neededBy:cmReadDate(document.getElementById('smMaterialDate').value),
+    requestedAt:hsToday(), receivedAt:null
+  });
+  error.textContent = '';
+  input.value = '';
+  smMaterialDateEdited = false;
+  smUpdateDates();
+  smRenderMaterials();
+  return true;
+}
+function smChangeMaterial(event) {
+  if (!window._session || !smModalOpen()) return;
+  const button = event.target.closest('button[data-material-action]');
+  if (!button) return;
+  const id = button.closest('[data-material-id]').dataset.materialId;
+  const item = smDraftMaterials.find(material => material.id === id);
+  if (!item) return;
+  if (button.dataset.materialAction === 'receive' && !item.receivedAt) item.receivedAt = hsToday();
+  if (button.dataset.materialAction === 'remove') smDraftMaterials = smDraftMaterials.filter(material => material.id !== id);
+  smRenderMaterials();
 }
 
 // --- MONTH POPUP + CEO ---
@@ -4528,6 +5648,8 @@ function renderCurrentPage(){
   else if(id==='semanal') renderWeek();
   else if(id==='mensal') renderMonth();
   else if(id==='comercial') renderCommercial();
+  else if(id==='social') renderSocial();
+  else if(id==='smapproval') smRenderApproval();
   else if(id==='tarefas') renderTasks();
   else if(id==='kanban') renderKanban();
   else if(id==='health') renderHealth();
@@ -4542,6 +5664,16 @@ document.addEventListener('keydown', e=>{
   const taskShortcut = (e.ctrlKey || e.metaKey) && e.key === 'k';
   if (document.getElementById('cmDealModal').classList.contains('open')) {
     if (e.key === 'Escape') cmCloseDealModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
+  if (smChangesOpen()) {
+    if (e.key === 'Escape') smCloseChangesModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
+  if (smModalOpen()) {
+    if (e.key === 'Escape') smDismissPostModal();
     if (e.key === 'Escape' || taskShortcut) e.preventDefault();
     return;
   }
@@ -4809,7 +5941,7 @@ function hsCopyText(text) {
 }
 
 // ── persistência (um documento do Firestore por cliente) ──
-function hsPersist() { if (window._session) localStorage.setItem('fluxo_clients', JSON.stringify(clients)); }
+function hsPersist() { persistCachedData('fluxo_clients', clients); }
 function saveClient(c) {
   if (!window._session) return;
   hsPersist();
@@ -5517,6 +6649,10 @@ function startSessionUi() {
   nextMid = meetings.length ? Math.max(...meetings.map(m=>m.id||0))+1 : 1;
   clients = loadCachedArray('fluxo_clients', []);
   deals = loadCachedArray('fluxo_deals', []).filter(isDealData).map(cmReadDeal);
+  posts = loadCachedArray('fluxo_sm_posts', []).filter(isSocialPostData).map(smReadPost);
+  loadCachedArray('fluxo_sm_reviews', []).filter(isSocialReviewData).forEach(review => {
+    smReviews.set(review.postId, smReadReview(review));
+  });
   routineData = loadRoutine();
   sessionAbort = new AbortController();
   restoreActiveTimers();

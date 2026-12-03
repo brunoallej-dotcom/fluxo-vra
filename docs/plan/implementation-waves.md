@@ -328,13 +328,13 @@ E2E o manager garante que a 5500 está livre ou servindo a worktree certa.
 
 | Onda | Entrega | Executor | Depende de | Paralela com | Status |
 |------|---------|----------|------------|--------------|--------|
-| SM0 | Fundação: spec, contrato 1.2.0 (`SocialPost*`, `SocialReview*`), plano, `NOTES.md` | Manager | — | — | ⬜ |
-| SM1 | Regras `fluxo_sm_posts` e `fluxo_sm_reviews` (`isCeo()`) + testes SM01–SM10 (`firestore.rules`, `tests/rules/`) | `wk2` | SM0 | SM2, SM5 | ⬜ |
-| SM2 | Tela Social Media — Produção: menu, sub-abas, quadro de 7 colunas, ficha do post, prazos por etapa, pedido de material e cobrança, "Enviar para aprovação", tempo real, sessão (`public/index.html`) | `wk1` | SM0 | SM1, SM5 | ⬜ |
-| SM4 | Aprovação: aba dos CEOs, fila, contador, Aprovar / Pedir ajuste (fila e ficha), CEO aprova direto, coluna Aprovado derivada, "mexeu, aprova de novo", Agendado/Publicado só aprovado (`public/index.html`) | `wk1` | SM2 | SM1, SM5 | ⬜ |
-| SM3 | Calendário (sub-aba): mês, posts por dia, criar clicando no dia, "Semana sem posts" (`public/index.html`) | `wk2` | SM4 | — | ⬜ |
-| SM5 | E2E SE01–SE15, escritos antes da tela (`tests/e2e/social.spec.ts`, `tests/e2e/support/`) | `wk2` | SM0 | SM1, SM2, SM4 | ⬜ |
-| SM6 | Integração: E2E SE01–SE15 + KE01–KE10 + E01–E09 verdes, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk3` (ajustes pequenos) | SM1–SM5 | — | ⬜ |
+| SM0 | Fundação: spec, contrato 1.2.0 (`SocialPost*`, `SocialReview*`), plano, `NOTES.md` | Manager | — | — | ✅ (PR #34) |
+| SM1 | Regras `fluxo_sm_posts` e `fluxo_sm_reviews` (`isCeo()`) + testes SM01–SM10 (`firestore.rules`, `tests/rules/`) | `wk2` (+ `wk3`: casos da auditoria) | SM0 | SM2, SM5 | ✅ (PR #35; 46/46; auditoria sem bloqueantes) |
+| SM2 | Tela Social Media — Produção: menu, sub-abas, quadro de 7 colunas, ficha do post, prazos por etapa, pedido de material e cobrança, "Enviar para aprovação", tempo real, sessão (`public/index.html`) | `wk1` | SM0 | SM1, SM5 | ✅ |
+| SM4 | Aprovação: aba dos CEOs, fila, contador, Aprovar / Pedir ajuste (fila e ficha), CEO aprova direto, coluna Aprovado derivada, "mexeu, aprova de novo", Agendado/Publicado só aprovado (`public/index.html`) | `wk1` | SM2 | SM1, SM5 | ✅ |
+| SM3 | Calendário (sub-aba): mês, posts por dia, criar clicando no dia, "Semana sem posts" (`public/index.html`) | `wk2` | SM4 | — | ✅ |
+| SM5 | E2E SE01–SE15, escritos antes da tela (`tests/e2e/social.spec.ts`, `tests/e2e/support/`) | `wk2` | SM0 | SM1, SM2, SM4 | ✅ |
+| SM6 | Integração: E2E SE01–SE15 + KE01–KE10 + E01–E09 verdes, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | SM1–SM5 | — | ✅ (E2E 34/34, regras 46/46) |
 | SM7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | SM6 | — | ⬜ |
 
 ### Levas 2 e 3 — só depois da Leva 1 em uso (detalhar a spec antes)
@@ -403,9 +403,9 @@ garante a 5500 livre ou servindo a worktree certa.
 - **Objetivo**: entregar RS-01, RS-03 a RS-24, RS-35 a RS-37 e RNS-01 a RNS-07
   (sem a aba de aprovação, o calendário, as ações de CEO e as travas de
   Agendado/Publicado da RS-15/RS-31, que são da SM4).
-- **Escopo**: só `public/index.html`, nos pontos da spec §3.2. Inclui o item de
-  menu da aprovação **oculto** (só aparece na SM4) e a sub-aba Calendário com um
-  contêiner vazio (preenchido na SM3). Lê só `fluxo_sm_posts`; a coluna
+- **Escopo**: só `public/index.html`, nos pontos da spec §3.2. O item de menu e
+  a página da aprovação ficaram inteiros para a SM4; a sub-aba Calendário nasce
+  com um contêiner vazio (preenchido na SM3). Lê só `fluxo_sm_posts`; a coluna
   Aprovado fica vazia até a SM4.
 - **Depende de / paralela com**: SM0 / paralela com SM1 e SM5.
 - **Critérios de aceite**: `npm run check` verde; todos os `data-testid` da §4.7

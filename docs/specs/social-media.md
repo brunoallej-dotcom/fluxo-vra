@@ -79,7 +79,7 @@ Mudou numa visão, mudou em todas.
 |---|---|
 | RS-05 | **Criar**: botão **"＋ Novo post"** na página (e no botão de ação do topo e no FAB do celular quando a página está aberta) abre a ficha vazia: etapa Roteiro, responsável = quem está logado, formato Reels, rede Instagram. Campos e limites na §4.1 e §4.5. |
 | RS-06 | **Validar** ao salvar, com as mensagens exatas: sem título → **"Informe o título do post."**; sem marca → **"Escolha a marca."**; nenhuma rede → **"Escolha pelo menos uma rede."**; sem data de publicação → **"Informe a data de publicação."**; link que não começa com `http://` ou `https://` → **"O link do arquivo precisa começar com http:// ou https://."** Nada é gravado enquanto houver erro. |
-| RS-07 | **Editar**: clicar no cartão (no quadro, no calendário ou na fila) abre a ficha preenchida. Salvar grava o documento inteiro do post. |
+| RS-07 | **Editar**: clicar no cartão (no quadro, no calendário ou na fila) abre a ficha preenchida. Salvar grava o documento inteiro do post. Fechar a ficha (Cancelar, Esc, clique fora) com alterações não salvas pergunta **"Descartar as alterações deste post?"**. |
 | RS-08 | **Excluir**: botão "Excluir" na ficha de um post existente, com `confirm`: **"Excluir o post "<título>"? Não dá para desfazer."** Se quem exclui é CEO, a decisão ligada ao post também é apagada; se é `staff`, ela fica órfã e é ignorada (§3.4). |
 | RS-09 | **Marca**: a lista mostra **"VRA"** primeiro e depois os clientes do Health Score (`fluxo_clients`) em ordem alfabética. Post de cliente que foi excluído do Health Score continua aparecendo como "(cliente removido)". |
 | RS-10 | **Link do arquivo**: aparece como link clicável **só** se passar por `hsSafeUrl` (http/https), abrindo em nova aba com `rel="noopener noreferrer"`. |
@@ -108,7 +108,7 @@ Mudou numa visão, mudou em todas.
 | ID | Requisito |
 |---|---|
 | RS-20 | Na ficha, seção **"Material do cliente"**: adicionar um item com **o que falta** (até 200 caracteres) e **até quando precisa** (data sugerida: 2 dias antes do prazo da Produção, editável). O pedido registra o dia em que foi criado. Até 20 itens por post. |
-| RS-21 | Cada item pendente mostra **"Aguardando há N dias"** ("pedido hoje" quando N = 0) e um botão **"Recebido"**, que registra o dia do recebimento. Item recebido aparece riscado com a data; pode ser removido. |
+| RS-21 | Cada item pendente mostra **"Aguardando há N dias"** ("pedido hoje" quando N = 0) e um botão **"Recebido"**, que registra o dia do recebimento. Item recebido aparece riscado com a data; pode ser removido. Os materiais fazem parte da ficha e são gravados ao salvar; Enter no campo do material adiciona o item (não salva a ficha) e um item digitado e não adicionado entra ao salvar. |
 | RS-22 | Botão **"Copiar cobrança"** na ficha: copia para a área de transferência um texto pronto para o WhatsApp com os materiais pendentes daquele post (modelo na §4.6) e avisa **"Cobrança copiada"**. Sem material pendente, o botão fica desabilitado. |
 | RS-23 | Com uma marca de **cliente** escolhida no filtro, aparece o botão **"Copiar cobrança de <Cliente>"**, que junta numa mensagem só todos os materiais pendentes dos posts dessa marca. |
 
@@ -130,7 +130,7 @@ Mudou numa visão, mudou em todas.
 | ID | Requisito |
 |---|---|
 | RS-32 | Grade do mês (mesma convenção de primeiro dia da semana da Agenda Mensal), com setas de mês anterior/seguinte e "Hoje". Cada dia lista os posts com publicação nele (cor da etapa, título curto); clicar abre a ficha. Respeita os filtros. |
-| RS-33 | Clicar numa área vazia de um dia abre a ficha de **novo post com aquela data** (planejamento do mês). |
+| RS-33 | Clicar numa área vazia de um dia abre a ficha de **novo post com aquela data** (planejamento do mês). No computador, cada dia tem também um botão "+" com nome acessível ("Novo post em <d> de <mês>"); no celular ele some e vale o toque no dia. |
 | RS-34 | **Buracos**: cada semana mostra quantos posts tem; semana de hoje em diante **sem nenhum post** (com os filtros atuais) ganha o aviso **"Semana sem posts"**. |
 
 **Tempo real e sessão**
@@ -263,7 +263,7 @@ O app **sempre grava todos os campos** (texto vazio `""`, data vazia `null`).
 | `publishTime` | TimeString | `HH:MM` ou `""` | `""` |
 | `owner` | string | `personId` | `""` |
 | `stage` | enum | `script`, `production`, `editing`, `review`, `scheduled`, `published` (`idea` só na Leva 3) | — (obrigatório) |
-| `revision` | integer | ≥ 1; sobe 1 a cada mudança de conteúdo (RS-30) | `1` |
+| `revision` | integer | ≥ 1; sobe 1 a cada mudança de conteúdo (RS-30), exceto em post Publicado; a mudança é medida contra a ficha como estava ao abrir | `1` |
 | `needsChanges` | boolean | `true` depois de "Pedir ajuste", `false` ao reenviar ou aprovar | `false` |
 | `script` | string | 0–5 000 (roteiro / briefing) | `""` |
 | `caption` | string | 0–2 200 (limite de legenda do Instagram) | `""` |
