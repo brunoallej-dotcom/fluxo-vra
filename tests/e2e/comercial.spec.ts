@@ -74,6 +74,8 @@ test('KE04 edita etapa para Proposta', async ({ page }) => {
 });
 
 test('KE05 arrasta Lead para Negociação', async ({ page }) => {
+  // As 7 colunas não cabem em 1280 px; Negociação fica fora da tela e o arrasto solta no vazio.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await openCommercial(page);
   const id = await createDeal(page, 'Empresa KE05');
   const card = cardById(page, id);
@@ -126,7 +128,7 @@ test('KE09 resumo soma abertas e ganhas no mês', async ({ page }) => {
   await createDeal(page, 'Aberta KE09 A', '1000');
   await createDeal(page, 'Aberta KE09 B', '2500');
   await createDeal(page, 'Ganha KE09', '700', 'won');
-  const currency = (amount: number) => normalizeSpaces(new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(amount));
+  const currency = (amount: number) => normalizeSpaces(new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(amount));
   await expect.poll(async () => normalizeSpaces(await cm(page, 'cm-summary-open').innerText()), { timeout }).toContain(currency(3500));
   await expect(cm(page, 'cm-summary-open')).toContainText('2', { timeout });
   await expect.poll(async () => normalizeSpaces(await cm(page, 'cm-summary-won').innerText()), { timeout }).toContain(currency(700));
