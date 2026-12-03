@@ -62,8 +62,10 @@ Leia antes de começar; atualize antes de encerrar.
   pelo manager, com delegação total do usuário por 8 h. K0–K4 ✅ em
   2026-12-03: spec (#27), regras (#29), E2E (#30) e tela mergeados; E2E
   **19/19** (KE01–KE10 + E01–E09), regras 37/37, revisão independente e
-  auditoria das regras sem bloqueantes. **Falta a K5 — publicar: regras
-  primeiro, depois o Hosting** (spec §3.3), só com confirmação do usuário.
+  auditoria das regras sem bloqueantes. **No ar desde 2026-12-03 (K5)**, da
+  `main` `64f3d40`, com confirmação do usuário: regras primeiro, depois o
+  Hosting; quadro sem rolagem horizontal no computador (#32). Falta o
+  usuário entrar em produção e criar/apagar uma oportunidade de teste.
   Pendente: o usuário pediu **duas** abas e só descreveu esta (Q-K1).
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
@@ -107,7 +109,7 @@ Kanban Comercial ([spec](docs/specs/kanban-comercial.md)):
 | K2 | Tela Kanban Comercial (`public/index.html`) | `wk1` | ✅ |
 | K3 | E2E KE01–KE10 (test-first) | `wk2` | ✅ (#30) |
 | K4 | Integração, revisão, PRs e merge | Manager + `wk1`/`wk2`/`wk3` | ✅ (E2E 19/19) |
-| K5 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
+| K5 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ✅ (2026-12-03, `64f3d40`) |
 | K6 | Proposta: oportunidade ganha vira cliente no Health Score | `wk1`, só com OK | ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
@@ -237,6 +239,18 @@ Detalhes e propostas na spec, §8.
   centavos). Integração: **19/19**.
 - Servidor local da 5500 (pedido pelo usuário no começo da sessão) desligado
   para os E2E: ele servia a pasta principal, que está numa `main` antiga.
+- Prévia para o usuário com os emuladores (`?emulator=1`, contas da fixture,
+  8 oportunidades fictícias). Pedido dele: tirar a barra de rolagem
+  horizontal do quadro → colunas dividem a largura (7 a partir de 1440 px, 4
+  de 1024 a 1439, 2 de 769 a 1023; celular desliza), feito pelo `wk3`, medido
+  em 5 larguras, RNC-03 da spec ajustada (#32). E2E 19/19.
+- K5 com o "sim" do usuário: regras de produção lidas antes pelo MCP (iguais
+  às da `b71dd70`; diferença = só o bloco `fluxo_deals`), `firebase deploy
+  --only firestore:rules --project prod` e depois `--only hosting`, da `main`
+  `64f3d40` com CI verde. Conferido: regras no ar com `fluxo_deals`; sem login,
+  leitura de `fluxo_deals`, `fluxo/tasks`, `fluxo_clients`, `fluxo_users` e
+  escrita anônima → 403; `crm.somosvra.com.br` e `web.app` com o mesmo sha256
+  do `public/index.html` da `main`; cabeçalhos de segurança intactos.
 
 ### 2026-11-18 (tarde) — identidade visual VRA (manager + juninhos)
 
