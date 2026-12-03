@@ -1334,8 +1334,10 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sm-cal-day.today { box-shadow:inset 0 0 0 2px var(--accent); }
 .sm-cal-add:focus-visible, .sm-cal-post:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 .sm-cal-day-head { display:flex; align-items:center; justify-content:space-between; }
-.sm-cal-add { min-width:20px; min-height:24px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--accent-text); font:inherit; cursor:pointer; }
+.sm-cal-add { display:grid; place-items:center; min-width:20px; min-height:24px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--text3); cursor:pointer; }
+.sm-cal-add svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
 .sm-cal-add:hover { background:var(--accent-soft); }
+.sm-cal-add:is(:hover, :focus-visible) { color:var(--accent-text); }
 .sm-cal-number { display:block; font-size:12px; font-weight:700; }
 .sm-cal-post { display:flex; align-items:center; gap:4px; width:100%; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; text-align:left; cursor:pointer; }
 .sm-cal-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--text2); }
@@ -1343,7 +1345,7 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sm-cal-post:is([data-column="approved"], [data-column="scheduled"]) .sm-cal-dot { background:var(--calm); }
 .sm-cal-post[data-column="published"] .sm-cal-dot { background:var(--text3); }
 .sm-cal-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-@media (max-width:768px) { .sm-cal-day { min-height:70px; padding:3px; } .sm-cal-post { font-size:10px; } }
+@media (max-width:768px) { .sm-cal-day { min-height:70px; padding:3px; } .sm-cal-post { font-size:10px; } .sm-cal-add { display:none; } }
 .sm-card.kb-card { flex:none; display:block; width:100%; color:var(--text); overflow-wrap:anywhere; }
 .sm-card:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 .sm-card-meta { display:block; margin-top:5px; color:var(--text2); font-size:12px; }
@@ -3934,7 +3936,7 @@ function smRenderCalendar(calendar, filtered) {
         return `<button type="button" class="sm-cal-post" data-testid="sm-cal-post" data-post-id="${escHtml(post.id)}" data-column="${escHtml(column)}" title="${label}" aria-label="${label}"><span class="sm-cal-dot"></span><span class="sm-cal-title">${escHtml(post.title)}</span></button>`;
       }).join('');
       const addLabel = escHtml(`Novo post em ${date.getDate()} de ${MESES[date.getMonth()].toLowerCase()}`);
-      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" data-testid="sm-cal-day" data-date="${escHtml(ds)}"><div class="sm-cal-day-head"><span class="sm-cal-number">${date.getDate()}</span><button type="button" class="sm-cal-add" aria-label="${addLabel}">＋</button></div>${items}</div>`;
+      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" data-testid="sm-cal-day" data-date="${escHtml(ds)}"><div class="sm-cal-day-head"><span class="sm-cal-number">${date.getDate()}</span><button type="button" class="sm-cal-add" aria-label="${addLabel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${items}</div>`;
     }).join('');
     return `<div class="sm-cal-week"><div class="sm-cal-week-info"><span>${count} ${count === 1 ? 'post' : 'posts'}</span>${empty ? '<span class="sm-cal-week-empty" data-testid="sm-cal-week-empty">Semana sem posts</span>' : ''}</div><div class="sm-cal-days">${days}</div></div>`;
   }).join('');
