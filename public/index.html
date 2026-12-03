@@ -1307,6 +1307,25 @@ body[data-role="staff"] .dash-avatars { display:none; }
 /* ===== SOCIAL MEDIA ===== */
 .sm-tabs { width:max-content; margin-bottom:16px; }
 .sm-filter-owner { max-width:100%; overflow-x:auto; }
+.sm-cal-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.sm-cal-controls { display:flex; gap:6px; }
+.sm-cal-weekdays, .sm-cal-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+.sm-cal-weekdays { text-align:center; color:var(--text2); font-size:12px; font-weight:600; }
+.sm-cal-week { margin-top:8px; }
+.sm-cal-week-info { display:flex; flex-wrap:wrap; gap:10px; padding:4px 0; color:var(--text2); font-size:12px; }
+.sm-cal-week-empty { color:var(--accent-text); }
+.sm-cal-day { min-width:0; min-height:100px; padding:6px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
+.sm-cal-day.other { color:var(--text3); background:var(--bg); }
+.sm-cal-day.today { box-shadow:inset 0 0 0 2px var(--accent); }
+.sm-cal-day:focus-visible, .sm-cal-post:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.sm-cal-number { display:block; font-size:12px; font-weight:700; }
+.sm-cal-post { display:flex; align-items:center; gap:4px; width:100%; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+.sm-cal-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--text2); }
+.sm-cal-post[data-column="review"] .sm-cal-dot { background:var(--medium); }
+.sm-cal-post:is([data-column="approved"], [data-column="scheduled"]) .sm-cal-dot { background:var(--calm); }
+.sm-cal-post[data-column="published"] .sm-cal-dot { background:var(--text3); }
+.sm-cal-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:768px) { .sm-cal-day { min-height:70px; padding:3px; } .sm-cal-post { font-size:10px; } }
 .sm-card.kb-card { flex:none; display:block; width:100%; color:var(--text); overflow-wrap:anywhere; }
 .sm-card:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 .sm-card-meta { display:block; margin-top:5px; color:var(--text2); font-size:12px; }
@@ -1607,7 +1626,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
       <button type="button" class="btn btn-ghost sm-copy-brand" id="smBrandCopy" data-testid="sm-copy-brand-request" onclick="smCopyBrandRequest()" hidden></button>
     </div>
     <div class="kanban-board sm-board" id="smBoard" data-testid="sm-board" onclick="smOpenPostCard(event)" onkeydown="smOpenPostCard(event)"></div>
-    <div id="smCalendar" data-testid="sm-calendar" hidden></div>
+    <div id="smCalendar" data-testid="sm-calendar" onclick="smCalendarAction(event)" onkeydown="smCalendarAction(event)" hidden></div>
   </div>
 
   <div class="page" id="page-smapproval">
@@ -2180,7 +2199,7 @@ function stopSession() {
   Object.values(charts).forEach(chart => chart.destroy()); charts = {};
   tasks = []; meetings = []; clients = []; routineData = emptyRoutine(); activeTimers = {};
   deals = []; cmOwnerFilter = 'all'; cmEditingId = null; cmDragging = false;
-  posts = []; smReviews.clear(); smTab = 'production'; smOwnerFilter = 'all';
+  posts = []; smReviews.clear(); smTab = 'production'; smOwnerFilter = 'all'; smCalendarOffset = 0;
   smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false;
   smChangesId = null;
   document.getElementById('smApprovalNav').hidden = true;
@@ -3571,6 +3590,7 @@ const SM_MATERIAL_LIMIT = 20;
 let posts = [];
 const smReviews = new Map();
 let smTab = 'production';
+let smCalendarOffset = 0;
 let smOwnerFilter = 'all';
 let smEditingId = null;
 let smChangesId = null;
@@ -3853,6 +3873,49 @@ function renderSocial() {
   copy.textContent = copy.hidden ? '' : 'Copiar cobrança de ' + smBrandName(selectedBrand, brands);
   copy.disabled = copy.hidden || !posts.some(post => post.brand === selectedBrand && smPendingMaterials(post).length);
   if (production) smRenderBoard(board, smFilteredPosts(), brands);
+  else smRenderCalendar(document.getElementById('smCalendar'), smFilteredPosts());
+}
+function smCalendarWeeks(year, month) {
+  const first = new Date(year, month, 1, 12);
+  const lead = first.getDay();
+  const count = Math.ceil((lead + new Date(year, month + 1, 0).getDate()) / 7);
+  return Array.from({ length:count }, (_, week) => Array.from({ length:7 }, (_, day) =>
+    new Date(year, month, 1 - lead + week * 7 + day, 12)));
+}
+function smRenderCalendar(calendar, filtered) {
+  const now = new Date();
+  const ref = new Date(now.getFullYear(), now.getMonth() + smCalendarOffset, 1, 12);
+  const year = ref.getFullYear(), month = ref.getMonth(), today = hsToday();
+  const byDate = new Map();
+  for (const post of filtered) {
+    if (!post.publishDate) continue;
+    if (!byDate.has(post.publishDate)) byDate.set(post.publishDate, []);
+    byDate.get(post.publishDate).push(post);
+  }
+  const weeks = smCalendarWeeks(year, month).map(week => {
+    const dates = week.map(date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
+    const count = dates.reduce((sum, date) => sum + (byDate.get(date)?.length || 0), 0);
+    const empty = count === 0 && dates[6] >= today;
+    const days = week.map((date, i) => {
+      const ds = dates[i];
+      const items = (byDate.get(ds) || []).map(post => `<button type="button" class="sm-cal-post" data-testid="sm-cal-post" data-post-id="${escHtml(post.id)}" data-column="${escHtml(smColumn(post))}"><span class="sm-cal-dot"></span><span class="sm-cal-title">${escHtml(post.title)}</span></button>`).join('');
+      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" role="button" tabindex="0" data-testid="sm-cal-day" data-date="${escHtml(ds)}" aria-label="${escHtml(ds)}"><span class="sm-cal-number">${date.getDate()}</span>${items}</div>`;
+    }).join('');
+    return `<div class="sm-cal-week"><div class="sm-cal-week-info"><span>${count} ${count === 1 ? 'post' : 'posts'}</span>${empty ? '<span class="sm-cal-week-empty" data-testid="sm-cal-week-empty">Semana sem posts</span>' : ''}</div><div class="sm-cal-days">${days}</div></div>`;
+  }).join('');
+  calendar.innerHTML = `<div class="sm-cal-toolbar"><strong>${escHtml(MESES[month])} ${year}</strong><div class="sm-cal-controls"><button type="button" class="btn btn-ghost" data-testid="sm-cal-prev" data-cal-action="prev" aria-label="Mês anterior">‹</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-today" data-cal-action="today">Hoje</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-next" data-cal-action="next" aria-label="Próximo mês">›</button></div></div><div class="sm-cal-weekdays">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(day => `<span>${day}</span>`).join('')}</div>${weeks}`;
+}
+function smCalendarAction(event) {
+  if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+  const post = event.target.closest('[data-testid="sm-cal-post"]');
+  const action = event.target.closest('[data-cal-action]');
+  const day = event.target.closest('[data-testid="sm-cal-day"]');
+  if (event.type === 'keydown' && (post || day)) event.preventDefault();
+  if (post) { smOpenPostModal(post.dataset.postId); return; }
+  if (action && event.type === 'click') {
+    smCalendarOffset = action.dataset.calAction === 'today' ? 0 : smCalendarOffset + (action.dataset.calAction === 'prev' ? -1 : 1);
+    renderSocial();
+  } else if (day) smOpenPostModal(null, day.dataset.date);
 }
 function smRenderBoard(board, filtered, brands) {
   const today = hsToday();
