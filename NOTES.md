@@ -59,8 +59,11 @@ Leia antes de começar; atualize antes de encerrar.
   abaixo de "Agenda Mensal" ([spec](docs/specs/kanban-comercial.md)); uma
   oportunidade por documento em `fluxo_deals/{dealId}`. Ondas K0–K6 no plano;
   execução pelos workers Codex `wk1`, `wk2` e `wk3`; spec, contrato e ondas
-  pelo manager, com delegação total do usuário por 8 h. **Publicar: regras
-  primeiro, depois o Hosting** (spec §3.3), com confirmação do usuário.
+  pelo manager, com delegação total do usuário por 8 h. K0–K4 ✅ em
+  2026-12-03: spec (#27), regras (#29), E2E (#30) e tela mergeados; E2E
+  **19/19** (KE01–KE10 + E01–E09), regras 37/37, revisão independente e
+  auditoria das regras sem bloqueantes. **Falta a K5 — publicar: regras
+  primeiro, depois o Hosting** (spec §3.3), só com confirmação do usuário.
   Pendente: o usuário pediu **duas** abas e só descreveu esta (Q-K1).
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
@@ -99,11 +102,11 @@ Kanban Comercial ([spec](docs/specs/kanban-comercial.md)):
 
 | Onda | Entrega | Executor | Status |
 |------|---------|----------|--------|
-| K0 | Spec, contrato `Deal` (v1.1.0), plano | Manager | ⬜ |
-| K1 | Regras `fluxo_deals` + testes K01–K08 | `wk2` | ⬜ |
-| K2 | Tela Kanban Comercial (`public/index.html`) | `wk1` | ⬜ |
-| K3 | E2E KE01–KE10 (test-first) | `wk2` | ⬜ |
-| K4 | Integração, revisão, PRs e merge | Manager + `wk3` | ⬜ |
+| K0 | Spec, contrato `Deal` (v1.1.0), plano | Manager | ✅ (#27) |
+| K1 | Regras `fluxo_deals` + testes K01–K08 | `wk2` | ✅ (#29) |
+| K2 | Tela Kanban Comercial (`public/index.html`) | `wk1` | ✅ |
+| K3 | E2E KE01–KE10 (test-first) | `wk2` | ✅ (#30) |
+| K4 | Integração, revisão, PRs e merge | Manager + `wk1`/`wk2`/`wk3` | ✅ (E2E 19/19) |
 | K5 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
 | K6 | Proposta: oportunidade ganha vira cliente no Health Score | `wk1`, só com OK | ⏸ |
 
@@ -215,6 +218,25 @@ Detalhes e propostas na spec, §8.
   Terra medium: tarefa mastigada; `wk3` GPT-6-Luna high: só ajustes pequenos).
 - Escritos: `docs/specs/kanban-comercial.md`, contrato 1.1.0 (`Deal`,
   `DealDocument`), ondas K0–K6 no plano.
+- CI travado por alertas novos em dependências só de teste (`cross-spawn`,
+  `websocket-driver`, `tar`): corrigidos no lockfile e `tar` forçado para
+  8.1.0 via `overrides` (#28). Uma exceção datada no gate de SCA foi
+  **bloqueada pelo classificador do Claude Code** (afrouxar checagem de
+  segurança é decisão do usuário); a correção real dispensou a exceção.
+- K1 (`wk2`): regra de `fluxo_deals` igual à §5.2 e K01–K07; auditoria
+  (`firestore-rules-auditor`) sem bloqueantes; `wk3` acrescentou os casos que
+  ela sugeriu (update por não membro, id no limite). 37/37.
+- K2 (`wk1`): tela inteira num passe; revisão independente (`code-reviewer`)
+  sem bloqueantes; correções pelo `wk1`: cartão `div role=button` (arrasto
+  HTML5 não começa em `<button>` no Firefox), sem redesenho no meio do arrasto
+  nem com snapshot igual, Esc global, `aria-pressed`, foco de volta ao cartão,
+  `closedAt` de reserva (spec §4.1 ajustada) e `disableWarnings` no emulador
+  do Auth (o aviso do SDK cobria o "Sair" e quebrava o E06).
+- K3 (`wk2`): KE01–KE10 test-first (falharam pelo motivo certo); `wk3`
+  ajustou o KE05 (coluna fora da tela em 1280 px) e o KE09 (moeda sem
+  centavos). Integração: **19/19**.
+- Servidor local da 5500 (pedido pelo usuário no começo da sessão) desligado
+  para os E2E: ele servia a pasta principal, que está numa `main` antiga.
 
 ### 2026-11-18 (tarde) — identidade visual VRA (manager + juninhos)
 

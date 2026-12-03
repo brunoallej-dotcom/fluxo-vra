@@ -56,7 +56,7 @@ todas as oportunidades — o mesmo modelo de Tarefas e Health Score (§8, Q-K2).
 | RC-06 | **Mudar de etapa** de dois jeitos: arrastando o cartão para outra coluna, ou trocando o campo "Etapa" no modal. Ao mudar de etapa: `stageChangedAt` = hoje; ao entrar em Ganho ou Perdido, `closedAt` = hoje; ao voltar para uma etapa aberta, `closedAt` = `null` e `lostReason` = `""`. Arrastar para a mesma coluna não grava nada. Ao arrastar, um aviso confirma: "Movida para <Etapa>". |
 | RC-07 | **Perdido.** O campo **"Motivo da perda"** só aparece no modal quando a etapa é Perdido; é opcional. Arrastar para Perdido mostra o aviso "Movida para Perdido. Abra o cartão para registrar o motivo." |
 | RC-08 | **Excluir.** No modal de uma oportunidade existente, botão **"Excluir"** pede confirmação (`confirm`, padrão do app): **"Excluir a oportunidade "<Empresa>"? Não dá para desfazer."** Confirmado, o cartão some e o documento é apagado. |
-| RC-09 | **Cartão** mostra: empresa (destaque), nome do contato, valor em R$, avatar do responsável, próximo passo com a data, e "há N dias nesta etapa" (de `stageChangedAt`; "hoje" quando N = 0). Data do próximo passo **antes de hoje** numa etapa aberta: marcada como **atrasada** (cor de urgente + texto "atrasado"); igual a hoje: "hoje". Em Ganho e Perdido o cartão mostra a data de fechamento e, em Perdido, o motivo (se houver). |
+| RC-09 | **Cartão** mostra: empresa (destaque), nome do contato, valor em R$, avatar do responsável, próximo passo com a data, e "Nesta etapa há N dias" (de `stageChangedAt`; "Nesta etapa desde hoje" quando N = 0, para não confundir com a data do próximo passo). Data do próximo passo **antes de hoje** numa etapa aberta: marcada como **atrasada** (cor de urgente + texto "atrasado"); igual a hoje: "hoje". Em Ganho e Perdido o cartão mostra a data de fechamento e, em Perdido, o motivo (se houver). |
 | RC-10 | **Filtros**: busca por texto (empresa, contato, próximo passo; sem diferenciar maiúsculas nem acentos) e Responsável (Todos + pessoas ativas). Os filtros valem só durante a sessão e voltam ao padrão ao sair. |
 | RC-11 | **Resumo** acima do quadro, respeitando os filtros: **Em aberto** (quantidade e soma das etapas Lead a Negociação), **Ganhos no mês** (quantidade e soma com `closedAt` no mês corrente) e **Perdidos no mês** (quantidade com `closedAt` no mês corrente). |
 | RC-12 | **Ordem dentro da coluna.** Etapas abertas: data do próximo passo mais próxima primeiro (sem data por último); empate pela criação mais recente. Ganho e Perdido: fechamento mais recente primeiro. |
@@ -173,7 +173,7 @@ vazio = `null`); na leitura, campo ausente recebe o padrão abaixo.
 | `createdAt` | DateString | dia da criação | `null` |
 | `createdBy` | string | `personId` de quem criou | `""` |
 | `stageChangedAt` | DateString | dia da última mudança de etapa | `createdAt` |
-| `closedAt` | DateString \| null | dia em que entrou em `won`/`lost`; `null` nas abertas | `null` |
+| `closedAt` | DateString \| null | dia em que entrou em `won`/`lost`; `null` nas abertas | em `won`/`lost`: `stageChangedAt`; nas abertas: `null` |
 
 Exemplo:
 
