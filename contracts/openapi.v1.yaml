@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.1.0
+  version: 1.2.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
@@ -145,6 +145,26 @@ components:
         mudança só aditiva). Spec: docs/specs/kanban-comercial.md.
       x-decoded-schema:
         $ref: '#/components/schemas/Deal'
+
+    SocialPostDocument:
+      allOf:
+        - $ref: '#/components/schemas/StoredDocument'
+      x-firestore-path: fluxo_sm_posts/{postId}
+      description: |
+        Um post da aba Social Media por documento (desde a v1.2.0, só
+        aditivo). Todo membro ativo grava. Spec: docs/specs/social-media.md.
+      x-decoded-schema:
+        $ref: '#/components/schemas/SocialPost'
+
+    SocialReviewDocument:
+      allOf:
+        - $ref: '#/components/schemas/StoredDocument'
+      x-firestore-path: fluxo_sm_reviews/{postId}
+      description: |
+        Decisão de aprovação de um post (mesmo id do post), com histórico.
+        Só CEO ativo grava ou apaga (regra isCeo()). Desde a v1.2.0.
+      x-decoded-schema:
+        $ref: '#/components/schemas/SocialReview'
 
     DateString:
       type: string
@@ -477,3 +497,157 @@ components:
             - $ref: '#/components/schemas/DateString'
             - type: 'null'
           description: Dia em que entrou em won/lost; null nas etapas abertas.
+
+    SocialStage:
+      type: string
+      enum: [script, production, editing, review, scheduled, published, idea]
+      description: |
+        Etapa gravada no post: Roteiro, Produção, Edição, Em aprovação,
+        Agendado, Publicado; `idea` só a partir da Leva 3. A coluna "Aprovado"
+        não é gravada: é derivada de `review` + decisão `approved` da mesma
+        `revision` (spec §4.2).
+
+    SocialFormat:
+      type: string
+      enum: [reels, video, carousel, feed, stories, other]
+      description: Reels, Vídeo longo, Carrossel, Post (imagem), Stories, Outro.
+
+    SocialNetwork:
+      type: string
+      enum: [instagram, tiktok, linkedin, facebook, youtube, other]
+
+    SocialMaterial:
+      type: object
+      description: Material que o cliente precisa mandar (pedido de material).
+      required: [id, what, neededBy, requestedAt, receivedAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+        what:
+          type: string
+          minLength: 1
+          maxLength: 200
+        neededBy:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+        requestedAt:
+          $ref: '#/components/schemas/DateString'
+        receivedAt:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+          description: null = pendente.
+
+    SocialPost:
+      type: object
+      description: |
+        Post da aba Social Media. O app grava sempre todos os campos (texto
+        vazio = "", data vazia = null). Leitor tolerante: exige id, title,
+        brand e stage válidos; o resto recebe o padrão da spec (§4.1).
+      required: [id, title, brand, networks, format, publishDate, publishTime, owner,
+                 stage, revision, needsChanges, script, caption, fileUrl, materials,
+                 createdAt, createdBy, stageChangedAt, publishedAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Igual ao {postId} do documento; crypto.randomUUID().
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        brand:
+          type: string
+          description: '"vra" ou String(Client.id) de fluxo_clients.'
+        networks:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/SocialNetwork'
+        format:
+          $ref: '#/components/schemas/SocialFormat'
+        publishDate:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+          description: Obrigatória na Leva 1; null só para ideia (Leva 3).
+        publishTime:
+          $ref: '#/components/schemas/TimeString'
+        owner:
+          type: string
+          description: personId do responsável.
+        stage:
+          $ref: '#/components/schemas/SocialStage'
+        revision:
+          type: integer
+          minimum: 1
+          description: Sobe 1 a cada mudança de conteúdo; a aprovação vale só para a revision aprovada.
+        needsChanges:
+          type: boolean
+          description: true depois de "Pedir ajuste"; false ao reenviar ou aprovar.
+        script:
+          type: string
+          maxLength: 5000
+        caption:
+          type: string
+          maxLength: 2200
+        fileUrl:
+          type: string
+          maxLength: 500
+          description: Vazio ou http(s):// (link do Google Drive). Exibido só via hsSafeUrl.
+        materials:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SocialMaterial'
+        createdAt:
+          $ref: '#/components/schemas/DateString'
+        createdBy:
+          type: string
+        stageChangedAt:
+          $ref: '#/components/schemas/DateString'
+        publishedAt:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+
+    SocialReviewDecision:
+      type: object
+      required: [status, revision, decidedBy, decidedAt, comment]
+      properties:
+        status:
+          type: string
+          enum: [approved, changes_requested]
+        revision:
+          type: integer
+          minimum: 1
+        decidedBy:
+          type: string
+          description: personId do CEO.
+        decidedAt:
+          $ref: '#/components/schemas/DateString'
+        comment:
+          type: string
+          maxLength: 1000
+          description: Obrigatório (1+) em changes_requested.
+
+    SocialReview:
+      description: Última decisão sobre o post e o histórico das anteriores.
+      allOf:
+        - $ref: '#/components/schemas/SocialReviewDecision'
+        - type: object
+          required: [postId, history]
+          properties:
+            postId:
+              type: string
+              pattern: '^[A-Za-z0-9_-]{1,64}$'
+              description: Igual ao {postId} do documento e ao id do post.
+            history:
+              type: array
+              maxItems: 50
+              description: Decisões anteriores, mais recente primeiro.
+              items:
+                $ref: '#/components/schemas/SocialReviewDecision'
