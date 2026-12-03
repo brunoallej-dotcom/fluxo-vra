@@ -75,7 +75,12 @@ Leia antes de começar; atualize antes de encerrar.
   produção (começo tardio e espera do cliente) → prazos por etapa calculados da
   data de publicação e pedido de material com cobrança pronta. Ondas SM0–SM10
   no plano; Leva 1 = SM0–SM7. Spec e ondas pelo manager; execução pelos
-  workers `wk1`/`wk2`/`wk3` conforme o perfil de cada um.
+  workers `wk1`/`wk2`/`wk3` conforme o perfil de cada um. **SM0–SM6 ✅ em
+  2026-12-03**: regras na `main` (#35), E2E **34/34** (SE01–SE15, KE01–KE10,
+  E01–E09), regras 46/46, auditoria e revisão independente sem bloqueantes,
+  prints conferidos. Falta a **SM7 — publicar: regras primeiro, depois o
+  Hosting**, com confirmação do usuário (perfis de produção dos CEOs já
+  conferidos: `role: ceo`).
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -125,13 +130,13 @@ Social Media ([spec](docs/specs/social-media.md)) — Leva 1:
 
 | Onda | Entrega | Executor | Status |
 |------|---------|----------|--------|
-| SM0 | Spec, contrato 1.2.0, plano | Manager | ⬜ |
-| SM1 | Regras `fluxo_sm_posts` / `fluxo_sm_reviews` (`isCeo()`) + SM01–SM10 | `wk2` | ⬜ |
-| SM2 | Tela Social Media — Produção (quadro, ficha, prazos, material, cobrança) | `wk1` | ⬜ |
-| SM4 | Aprovação (aba dos CEOs, fila, decisões, "mexeu, aprova de novo") | `wk1` | ⬜ |
-| SM3 | Calendário | `wk2` | ⬜ |
-| SM5 | E2E SE01–SE15 (test-first) | `wk2` | ⬜ |
-| SM6 | Integração, revisão, prints, PRs e merge | Manager + `wk3` | ⬜ |
+| SM0 | Spec, contrato 1.2.0, plano | Manager | ✅ (#34) |
+| SM1 | Regras `fluxo_sm_posts` / `fluxo_sm_reviews` (`isCeo()`) + SM01–SM10 | `wk2` | ✅ (#35) |
+| SM2 | Tela Social Media — Produção (quadro, ficha, prazos, material, cobrança) | `wk1` | ✅ |
+| SM4 | Aprovação (aba dos CEOs, fila, decisões, "mexeu, aprova de novo") | `wk1` | ✅ |
+| SM3 | Calendário | `wk2` | ✅ |
+| SM5 | E2E SE01–SE15 (test-first) | `wk2` | ✅ |
+| SM6 | Integração, revisão, prints, PRs e merge | Manager + `wk1`/`wk3` | ✅ (E2E 34/34) |
 | SM7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
 | SM8–SM10 | Levas 2 e 3: Hoje + Dashboard + comentários; Clientes + meta; Ideias | — | ⏸ |
 
@@ -249,6 +254,24 @@ Detalhes e propostas na spec, §8.
 - Escritos pelo manager: `docs/specs/social-media.md` (RS-01–RS-37, regras com
   `isCeo()`, testes SM01–SM10 e SE01–SE15), contrato 1.2.0 e ondas SM0–SM10
   (nome com "SM" para não confundir com os pré-requisitos S1–S5 da Fase 1).
+- Execução: SM1 (`wk2`) com auditoria sem bloqueantes e casos extras do `wk3`
+  (CEO desativado apagando, `role` ausente/array/maiúsculo; cabeçalho do
+  `firestore.rules` atualizado); SM2 e SM4 (`wk1`); SM3 calendário e SM5 E2E
+  test-first (`wk2`).
+- Aprovações: comandos `python3 - <<'PY'` e scripts `node` longos são "opacos"
+  e vão sempre para o terminal do usuário, mesmo com delegação — travaram os
+  workers duas vezes. A partir da SM4, as tarefas pedem edição pela ferramenta
+  normal (apply_patch), que chega legível ao manager.
+- Integração achou: (1) com os 2 itens novos, o menu de CEO não cabia em
+  1280×720 e o "Sair" ficava inalcançável (E06) → barra lateral rola no
+  computador e fica compacta até 820 px de altura (876 → 676 px); (2) corrida
+  no pedido de ajuste (post gravado antes da decisão) → decisão primeiro e
+  status atualizado com a ficha aberta (SE08). Revisão independente sem
+  bloqueantes; corrigidos Enter no material salvando a ficha, material digitado
+  perdido, descarte sem perguntar, revisão medida contra a ficha ao abrir,
+  Publicado sem subir `revision`, acessibilidade do calendário e detalhes.
+- Perfis de produção conferidos pelo MCP (só leitura): Bruno e Júlia `ceo`
+  ativos; Luiza e Vinicius `staff`.
 
 ### 2026-12-03 — Kanban Comercial: spec e ondas (manager + wk1/wk2/wk3)
 
