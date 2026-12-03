@@ -1274,6 +1274,21 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sidebar .vra-logo { width:92px; }
 .vra-logo.sm { width:46px; }
 .vra-logo.login { width:150px; margin:0 auto 22px; }
+@media (min-width:769px) {
+  .sidebar { overflow-x:hidden; overflow-y:auto; }
+  .sidebar > * { flex-shrink:0; }
+  .sidebar-bottom { z-index:1; }
+}
+@media (min-width:769px) and (max-height:820px) {
+  .sidebar-logo { padding-top:12px; padding-bottom:10px; }
+  .sidebar .vra-logo { width:76px; }
+  .logo-sub { margin-top:4px; }
+  .sidebar-section { padding-top:5px; padding-bottom:4px; }
+  .sidebar-label { padding-top:6px; padding-bottom:4px; }
+  .sidebar .nav-item { padding-top:6px; padding-bottom:6px; }
+  .sidebar-bottom { padding-top:8px; padding-bottom:10px; }
+  .sidebar-bottom .user-menu { bottom:70px; }
+}
 /* ===== KANBAN COMERCIAL ===== */
 .cm-summary { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
 .cm-summary-item { flex:1 1 145px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
@@ -2653,6 +2668,7 @@ function syncFromFirebase() {
     if (JSON.stringify(remote) === JSON.stringify(posts)) return;
     posts = remote;
     smPersist();
+    smRefreshOpenPostDecision();
     smRefreshViews();
   }, onError));
 
@@ -2670,6 +2686,7 @@ function syncFromFirebase() {
     smReviews.clear();
     remote.forEach(review => smReviews.set(review.postId, review));
     smPersistReviews();
+    smRefreshOpenPostDecision();
     smRefreshViews();
   }, onError));
 
@@ -4056,10 +4073,10 @@ function smWriteDecision(post, previous, status, comment = '') {
     postId:post.id, status, revision:post.revision, decidedBy:meId(), decidedAt:today, comment,
     history:prior ? [smReadDecision(prior), ...prior.history].slice(0, 50) : []
   };
+  saveSocialReview(review);
   if (JSON.stringify(updated) !== JSON.stringify(previous)) {
     saveSocialPost({ ...updated, createdAt:updated.createdAt ?? today });
   }
-  saveSocialReview(review);
   toast(approved ? 'Post aprovado' : 'Ajuste pedido', 'success');
 }
 function smApprovePost(id, requiredColumn) {
@@ -4195,6 +4212,11 @@ function smOpenPostModal(id, publishDate = null) {
   document.getElementById('smPostModal').classList.add('open');
   fields.title.focus();
 }
+function smRefreshOpenPostDecision() {
+  if (!smModalOpen() || smEditingId === null) return;
+  const post = posts.find(item => item.id === smEditingId);
+  if (post) smRenderPostDecision(post, smColumn(post));
+}
 function smRenderPostDecision(post, column) {
   const review = post && smReviews.get(post.id);
   let status = '';
@@ -4204,7 +4226,8 @@ function smRenderPostDecision(post, column) {
     status = review.status === 'approved' ? `Aprovado por ${person} em ${date}`
       : `Ajuste pedido por ${person} em ${date}: ${review.comment}`;
   }
-  document.getElementById('smReviewStatus').innerHTML = escHtml(status);
+  const statusEl = document.getElementById('smReviewStatus');
+  if (statusEl.textContent !== status) statusEl.textContent = status;
   const buttons = [];
   if (iAmCeo() && smCanApprove(column)) {
     buttons.push('<button type="button" class="btn btn-outline" data-testid="sm-approve" onclick="smSavePost(false,true)">Aprovar</button>');
@@ -4212,7 +4235,9 @@ function smRenderPostDecision(post, column) {
   if (iAmCeo() && post && smCanRequestChanges(column)) {
     buttons.push('<button type="button" class="btn btn-outline" data-testid="sm-request-changes" onclick="smOpenChangesModal()">Pedir ajuste</button>');
   }
-  document.getElementById('smDecisionActions').innerHTML = buttons.join('');
+  const actions = document.getElementById('smDecisionActions');
+  const markup = buttons.join('');
+  if (actions.innerHTML !== markup) actions.innerHTML = markup;
 }
 function smFocusPost(id, action = '[data-sm-action="open"]') {
   if (id === null) return;
