@@ -223,7 +223,7 @@ Depois de S1–S5, três frentes rodam ao mesmo tempo, cada uma em sua worktree:
 | K2 | Tela Kanban Comercial: navegação, quadro, modal, arrastar, tempo real, sessão (`public/index.html`) | `wk1` | K0 | K1, K3 | ✅ (PR da tela, com as correções da K4) |
 | K3 | E2E KE01–KE10, escritos antes da tela (`tests/e2e/comercial.spec.ts`, `tests/e2e/support/`) | `wk2` (+ `wk3`: ajuste do KE05 e do KE09) | K0 | K2 | ✅ (PR #30) |
 | K4 | Integração: E2E KE01–KE10 + E01–E09 verdes com K1+K2+K3, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk1` (correções da tela) + `wk3` (ajustes pequenos) + `wk2` (prints) | K1, K2, K3 | — | ✅ (E2E 19/19) |
-| K5 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | K4 | — | ⬜ |
+| K5 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | K4 | — | ✅ (2026-12-03, da `64f3d40`; inclui o quadro sem rolagem horizontal, #32) |
 | K6 | Proposta (fora do escopo): oportunidade ganha vira cliente no Health Score | `wk1`, só com OK do usuário | K5 | — | ⏸ |
 
 **Por que este paralelismo é seguro.** K1, K2 e K3 tocam arquivos disjuntos
