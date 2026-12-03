@@ -447,6 +447,7 @@ describe('Kanban Comercial — fluxo_deals (spec kanban-comercial §7.1)', () =>
     await assertDenied(getDoc(doc(db, `fluxo_deals/${id}`)));
     await assertDenied(getDocs(collection(db, 'fluxo_deals')));
     await assertDenied(setDoc(doc(db, `fluxo_deals/${otherId}`), valid('ceo', '{}')));
+    await assertDenied(setDoc(doc(db, `fluxo_deals/${id}`), valid('ceo', '{}')));
     await assertDenied(deleteDoc(doc(db, `fluxo_deals/${id}`)));
   });
 
@@ -456,6 +457,7 @@ describe('Kanban Comercial — fluxo_deals (spec kanban-comercial §7.1)', () =>
       await assertDenied(getDoc(doc(db, `fluxo_deals/${id}`)));
       await assertDenied(getDocs(collection(db, 'fluxo_deals')));
       await assertDenied(setDoc(doc(db, `fluxo_deals/${otherId}`), valid(key, '{}')));
+      await assertDenied(setDoc(doc(db, `fluxo_deals/${id}`), valid(key, '{}')));
       await assertDenied(deleteDoc(doc(db, `fluxo_deals/${id}`)));
     }
   });
@@ -494,11 +496,13 @@ describe('Kanban Comercial — fluxo_deals (spec kanban-comercial §7.1)', () =>
     await assertSucceeds(deleteDoc(doc(dbOf('staff'), `fluxo_deals/${id}`)));
   });
 
-  it('K07 ID inválido e gravação em subcoleção → nega', async () => {
+  it('K07 ID inválido e subcoleção → nega; ID no limite (64 caracteres, _ e -) → permite', async () => {
     const db = dbOf('ceo');
     for (const invalidId of ['com espaço', 'com.ponto', 'a'.repeat(65)]) {
       await assertDenied(setDoc(doc(db, `fluxo_deals/${invalidId}`), valid('ceo', '{}')));
     }
     await assertDenied(setDoc(doc(db, `fluxo_deals/${id}/x/y`), valid('ceo', '{}')));
+    await assertSucceeds(setDoc(doc(db, `fluxo_deals/${'a'.repeat(64)}`), valid('ceo', '{}')));
+    await assertSucceeds(setDoc(doc(db, 'fluxo_deals/a_B-9'), valid('ceo', '{}')));
   });
 });
