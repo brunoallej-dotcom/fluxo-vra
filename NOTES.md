@@ -78,9 +78,12 @@ Leia antes de começar; atualize antes de encerrar.
   workers `wk1`/`wk2`/`wk3` conforme o perfil de cada um. **SM0–SM6 ✅ em
   2026-12-03**: regras na `main` (#35), E2E **34/34** (SE01–SE15, KE01–KE10,
   E01–E09), regras 46/46, auditoria e revisão independente sem bloqueantes,
-  prints conferidos. Falta a **SM7 — publicar: regras primeiro, depois o
-  Hosting**, com confirmação do usuário (perfis de produção dos CEOs já
-  conferidos: `role: ceo`).
+  prints conferidos. **No ar desde 2026-12-03 (SM7)**, da `main` `72b651e`,
+  com confirmação do usuário: regras primeiro, depois o Hosting; sem login,
+  403 nas duas coleções; domínio igual à `main`. Falta um CEO e uma pessoa da
+  equipe fazerem o ciclo criar → enviar → aprovar com um post de teste, e
+  validar a tabela de prazos (spec §4.4) com Luiza e Júlia. Levas 2 e 3
+  (SM8–SM10) só depois da Leva 1 em uso.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -137,7 +140,7 @@ Social Media ([spec](docs/specs/social-media.md)) — Leva 1:
 | SM3 | Calendário | `wk2` | ✅ |
 | SM5 | E2E SE01–SE15 (test-first) | `wk2` | ✅ |
 | SM6 | Integração, revisão, prints, PRs e merge | Manager + `wk1`/`wk3` | ✅ (E2E 34/34) |
-| SM7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
+| SM7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ✅ (2026-12-03, da `72b651e`) |
 | SM8–SM10 | Levas 2 e 3: Hoje + Dashboard + comentários; Clientes + meta; Ideias | — | ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
@@ -272,6 +275,12 @@ Detalhes e propostas na spec, §8.
   Publicado sem subir `revision`, acessibilidade do calendário e detalhes.
 - Perfis de produção conferidos pelo MCP (só leitura): Bruno e Júlia `ceo`
   ativos; Luiza e Vinicius `staff`.
+- Publicação (SM7), com o "pode fazer" do usuário, de uma cópia limpa da
+  `main` `72b651e` (CI verde): regras primeiro (só acréscimo: `isCeo()`,
+  `fluxo_sm_posts`, `fluxo_sm_reviews`; conferidas pelo MCP), depois o
+  Hosting. Sem login: 403 em `fluxo_sm_posts`, `fluxo_sm_reviews` e
+  `fluxo_deals`. `crm.somosvra.com.br` e `fluxo-app-59174.web.app` com o mesmo
+  sha256 do `public/index.html` da `main`; cabeçalhos de segurança iguais.
 
 ### 2026-12-03 — Kanban Comercial: spec e ondas (manager + wk1/wk2/wk3)
 

@@ -335,7 +335,7 @@ E2E o manager garante que a 5500 está livre ou servindo a worktree certa.
 | SM3 | Calendário (sub-aba): mês, posts por dia, criar clicando no dia, "Semana sem posts" (`public/index.html`) | `wk2` | SM4 | — | ✅ |
 | SM5 | E2E SE01–SE15, escritos antes da tela (`tests/e2e/social.spec.ts`, `tests/e2e/support/`) | `wk2` | SM0 | SM1, SM2, SM4 | ✅ |
 | SM6 | Integração: E2E SE01–SE15 + KE01–KE10 + E01–E09 verdes, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | SM1–SM5 | — | ✅ (E2E 34/34, regras 46/46) |
-| SM7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | SM6 | — | ⬜ |
+| SM7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | SM6 | — | ✅ (2026-12-03, da `72b651e`; falta o ciclo com um post de teste) |
 
 ### Levas 2 e 3 — só depois da Leva 1 em uso (detalhar a spec antes)
 
