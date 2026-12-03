@@ -65,6 +65,16 @@ service cloud.firestore {
       allow delete: if isMember(); // Q3: a equipe pode excluir clientes
     }
 
+    // Kanban Comercial — docs/specs/kanban-comercial.md §3.1
+    // Um documento por oportunidade; todo membro ativo lê, cria, edita e exclui (Q-K2).
+    match /fluxo_deals/{dealId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && dealId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && validPayload();
+      allow delete: if isMember();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

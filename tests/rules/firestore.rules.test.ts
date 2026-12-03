@@ -432,3 +432,73 @@ describe('regras completas — casos extras de borda', () => {
     await expect(assertDenied(setDoc(tasks, valid('ceo', 'ã'.repeat(600_000))))).rejects.toThrow(/outro erro/);
   });
 });
+
+describe('Kanban Comercial — fluxo_deals (spec kanban-comercial §7.1)', () => {
+  const id = '6f1c2b1e-3d0a-4c56-9a43-1f0e2d7c9b10';
+  const otherId = '6f1c2b1e-3d0a-4c56-9a43-1f0e2d7c9b11';
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `fluxo_deals/${id}`), valid('ceo', '{}'));
+    });
+  });
+
+  it('K01 anônimo lê, lista, cria e apaga → nega', async () => {
+    const db = anonDb();
+    await assertDenied(getDoc(doc(db, `fluxo_deals/${id}`)));
+    await assertDenied(getDocs(collection(db, 'fluxo_deals')));
+    await assertDenied(setDoc(doc(db, `fluxo_deals/${otherId}`), valid('ceo', '{}')));
+    await assertDenied(deleteDoc(doc(db, `fluxo_deals/${id}`)));
+  });
+
+  it('K02 sem perfil e inativo leem, listam, criam e apagam → nega', async () => {
+    for (const key of ['noprofile', 'inactive'] as const) {
+      const db = dbOf(key);
+      await assertDenied(getDoc(doc(db, `fluxo_deals/${id}`)));
+      await assertDenied(getDocs(collection(db, 'fluxo_deals')));
+      await assertDenied(setDoc(doc(db, `fluxo_deals/${otherId}`), valid(key, '{}')));
+      await assertDenied(deleteDoc(doc(db, `fluxo_deals/${id}`)));
+    }
+  });
+
+  it('K03 CEO e equipe leem, listam e criam → permite', async () => {
+    for (const key of ['ceo', 'staff'] as const) {
+      const db = dbOf(key);
+      await assertSucceeds(getDoc(doc(db, `fluxo_deals/${id}`)));
+      await assertSucceeds(getDocs(collection(db, 'fluxo_deals')));
+      await assertSucceeds(setDoc(doc(db, `fluxo_deals/${key === 'ceo' ? otherId : '6f1c2b1e-3d0a-4c56-9a43-1f0e2d7c9b12'}`), valid(key, '{}')));
+    }
+  });
+
+  it('K04 criação e atualização com payload inválido → nega', async () => {
+    const db = dbOf('ceo');
+    const uid = userByKey('ceo').uid;
+    const payloads = [
+      { data: '{}', updatedAt: serverTimestamp() },
+      { ...valid('ceo', '{}'), updatedBy: userByKey('staff').uid },
+      { ...valid('ceo', '{}'), updatedAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) },
+      { ...valid('ceo', '{}'), extra: true },
+      { data: 123, updatedBy: uid, updatedAt: serverTimestamp() },
+      valid('ceo', 'x'.repeat(900_001)),
+    ];
+    for (const payload of payloads) {
+      await assertDenied(setDoc(doc(db, `fluxo_deals/${otherId}`), payload));
+      await assertDenied(setDoc(doc(db, `fluxo_deals/${id}`), payload));
+    }
+  });
+
+  it('K05 equipe atualiza oportunidade do CEO → permite', async () => {
+    await assertSucceeds(setDoc(doc(dbOf('staff'), `fluxo_deals/${id}`), valid('staff', '{"updated":true}')));
+  });
+
+  it('K06 membro apaga oportunidade → permite', async () => {
+    await assertSucceeds(deleteDoc(doc(dbOf('staff'), `fluxo_deals/${id}`)));
+  });
+
+  it('K07 ID inválido e gravação em subcoleção → nega', async () => {
+    const db = dbOf('ceo');
+    for (const invalidId of ['com espaço', 'com.ponto', 'a'.repeat(65)]) {
+      await assertDenied(setDoc(doc(db, `fluxo_deals/${invalidId}`), valid('ceo', '{}')));
+    }
+    await assertDenied(setDoc(doc(db, `fluxo_deals/${id}/x/y`), valid('ceo', '{}')));
+  });
+});
