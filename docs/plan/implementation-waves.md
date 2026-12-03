@@ -218,20 +218,20 @@ Depois de S1–S5, três frentes rodam ao mesmo tempo, cada uma em sua worktree:
 
 | Onda | Entrega | Executor | Depende de | Paralela com | Status |
 |------|---------|----------|------------|--------------|--------|
-| K0 | Fundação: spec, contrato `Deal`/`DealDocument` (v1.1.0), plano, `NOTES.md` | Manager | — | — | ⬜ |
-| K1 | Regras `fluxo_deals` + testes K01–K08 (`firestore.rules`, `tests/rules/`) | `wk2` | K0 | K2 | ⬜ |
-| K2 | Tela Kanban Comercial: navegação, quadro, modal, arrastar, tempo real, sessão (`public/index.html`) | `wk1` | K0 | K1, K3 | ⬜ |
-| K3 | E2E KE01–KE10, escritos antes da tela (`tests/e2e/comercial.spec.ts`, `tests/e2e/support/`) | `wk2` | K0, K1 (base da branch) | K2 | ⬜ |
-| K4 | Integração: E2E KE01–KE10 + E01–E09 verdes com K1+K2+K3, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk3` (ajustes pequenos) | K1, K2, K3 | — | ⬜ |
+| K0 | Fundação: spec, contrato `Deal`/`DealDocument` (v1.1.0), plano, `NOTES.md` | Manager | — | — | ✅ (PR #27) |
+| K1 | Regras `fluxo_deals` + testes K01–K08 (`firestore.rules`, `tests/rules/`) | `wk2` (+ `wk3`: casos extras da auditoria) | K0 | K2 | ✅ (PR #29; 37/37; auditoria sem bloqueantes) |
+| K2 | Tela Kanban Comercial: navegação, quadro, modal, arrastar, tempo real, sessão (`public/index.html`) | `wk1` | K0 | K1, K3 | ✅ (PR da tela, com as correções da K4) |
+| K3 | E2E KE01–KE10, escritos antes da tela (`tests/e2e/comercial.spec.ts`, `tests/e2e/support/`) | `wk2` (+ `wk3`: ajuste do KE05 e do KE09) | K0 | K2 | ✅ (PR #30) |
+| K4 | Integração: E2E KE01–KE10 + E01–E09 verdes com K1+K2+K3, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk1` (correções da tela) + `wk3` (ajustes pequenos) + `wk2` (prints) | K1, K2, K3 | — | ✅ (E2E 19/19) |
 | K5 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | K4 | — | ⬜ |
 | K6 | Proposta (fora do escopo): oportunidade ganha vira cliente no Health Score | `wk1`, só com OK do usuário | K5 | — | ⏸ |
 
 **Por que este paralelismo é seguro.** K1, K2 e K3 tocam arquivos disjuntos
 (`firestore.rules` + `tests/rules/` / `public/index.html` / `tests/e2e/`) e
 nenhuma muda interface compartilhada: caminho, formato do documento, seletores
-e mensagens estão congelados na spec §9 desde a K0. K3 nasce da branch da K1
-(mesmo worker, em sequência) para os E2E rodarem com as regras novas no
-emulador. Nenhuma onda mexe em `package.json`, `package-lock.json`,
+e mensagens estão congelados na spec §9 desde a K0. K3 nasceu da K0 (e não da
+K1, como planejado): no test-first os KE falham antes de chegar às regras, e a
+integração da K4 junta tudo. Nenhuma onda mexe em `package.json`, `package-lock.json`,
 `firebase.json`, `playwright.config.ts`, `vitest.config.ts` nem
 `tests/fixtures/`; se precisar, para e pede ao manager.
 
@@ -288,7 +288,7 @@ E2E o manager garante que a 5500 está livre ou servindo a worktree certa.
 - **Escopo**: `tests/e2e/comercial.spec.ts` e helpers em `tests/e2e/support/`
   (seletores do Kanban numa lista própria, sem mexer na lista `TEST_IDS` do
   login; leitura de `fluxo_deals` pelo REST do emulador).
-- **Depende de / paralela com**: K0; branch criada a partir da K1 / paralela com K2.
+- **Depende de / paralela com**: K0 / paralela com K2.
 - **Critérios de aceite**: `npm run check` verde (tipos estritos); rodando contra
   a `main` sem a tela, KE01–KE10 falham pelo motivo certo (seletor ausente) e
   E01–E09 passam.
