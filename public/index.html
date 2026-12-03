@@ -1332,7 +1332,10 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sm-cal-day { min-width:0; min-height:100px; padding:6px; border:1px solid var(--border); background:var(--surface); cursor:pointer; }
 .sm-cal-day.other { color:var(--text3); background:var(--bg); }
 .sm-cal-day.today { box-shadow:inset 0 0 0 2px var(--accent); }
-.sm-cal-day:focus-visible, .sm-cal-post:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.sm-cal-add:focus-visible, .sm-cal-post:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.sm-cal-day-head { display:flex; align-items:center; justify-content:space-between; }
+.sm-cal-add { min-width:20px; min-height:24px; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--accent-text); font:inherit; cursor:pointer; }
+.sm-cal-add:hover { background:var(--accent-soft); }
 .sm-cal-number { display:block; font-size:12px; font-weight:700; }
 .sm-cal-post { display:flex; align-items:center; gap:4px; width:100%; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; text-align:left; cursor:pointer; }
 .sm-cal-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--text2); }
@@ -1641,11 +1644,11 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
       <button type="button" class="btn btn-ghost sm-copy-brand" id="smBrandCopy" data-testid="sm-copy-brand-request" onclick="smCopyBrandRequest()" hidden></button>
     </div>
     <div class="kanban-board sm-board" id="smBoard" data-testid="sm-board" onclick="smOpenPostCard(event)" onkeydown="smOpenPostCard(event)"></div>
-    <div id="smCalendar" data-testid="sm-calendar" onclick="smCalendarAction(event)" onkeydown="smCalendarAction(event)" hidden></div>
+    <div id="smCalendar" data-testid="sm-calendar" onclick="smCalendarAction(event)" hidden></div>
   </div>
 
   <div class="page" id="page-smapproval">
-    <div class="dash-head"><h1 class="dash-h1">Aprovação - Social Media</h1></div>
+    <div class="dash-head"><h1 class="dash-h1" id="smApprovalTitle" tabindex="-1">Aprovação - Social Media</h1></div>
     <div class="sm-queue" id="smQueue" data-testid="sm-queue" onclick="smQueueAction(event)"></div>
   </div>
 
@@ -1956,7 +1959,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   </form>
 </div>
 <!-- SOCIAL MEDIA MODAL -->
-<div class="modal-overlay" id="smPostModal" data-testid="sm-modal">
+<div class="modal-overlay" id="smPostModal" data-testid="sm-modal" onclick="if(event.target===this)smDismissPostModal()">
   <form class="modal" role="dialog" aria-modal="true" aria-labelledby="smModalTitle" id="smPostForm" novalidate onsubmit="event.preventDefault();smSavePost()">
     <div class="modal-title" id="smModalTitle">Novo post</div>
     <div class="form-group"><label class="form-label" for="smTitle">Título *</label><input class="form-input" id="smTitle" name="title" type="text" maxlength="120" data-testid="sm-title" required></div>
@@ -2000,8 +2003,8 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <section class="form-group" aria-labelledby="smMaterialsLabel">
       <div class="form-label" id="smMaterialsLabel">Material do cliente</div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label" for="smMaterialWhat">O que falta</label><input class="form-input" id="smMaterialWhat" type="text" maxlength="200" data-testid="sm-material-what"></div>
-        <div class="form-group"><label class="form-label" for="smMaterialDate">Até quando precisa</label><input class="form-input" id="smMaterialDate" type="date" data-testid="sm-material-date" oninput="smMaterialDateEdited=true"></div>
+        <div class="form-group"><label class="form-label" for="smMaterialWhat">O que falta</label><input class="form-input" id="smMaterialWhat" type="text" maxlength="200" data-testid="sm-material-what" onkeydown="smMaterialKeydown(event)"></div>
+        <div class="form-group"><label class="form-label" for="smMaterialDate">Até quando precisa</label><input class="form-input" id="smMaterialDate" type="date" data-testid="sm-material-date" oninput="smMaterialDateEdited=true" onkeydown="smMaterialKeydown(event)"></div>
       </div>
       <button type="button" class="btn btn-ghost" data-testid="sm-material-add" onclick="smAddMaterial()">Adicionar material</button>
       <div class="sm-materials" id="smMaterials" onclick="smChangeMaterial(event)"></div>
@@ -2011,7 +2014,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <p id="smError" class="sm-error" data-testid="sm-error" role="alert"></p>
     <div class="modal-actions sm-actions">
       <button type="button" class="btn btn-ghost sm-delete" id="smDelete" data-testid="sm-delete" onclick="smDeletePost()" hidden>Excluir</button>
-      <button type="button" class="btn btn-ghost" onclick="smClosePostModal()">Cancelar</button>
+      <button type="button" class="btn btn-ghost" onclick="smDismissPostModal()">Cancelar</button>
       <button type="button" class="btn btn-outline sm-send-review" id="smSendReview" data-testid="sm-send-review" onclick="smSavePost(true)">Enviar para aprovação</button>
       <div id="smDecisionActions" class="sm-decision-actions"></div>
       <button type="submit" class="btn btn-primary" data-testid="sm-save">Salvar</button>
@@ -2215,7 +2218,7 @@ function stopSession() {
   tasks = []; meetings = []; clients = []; routineData = emptyRoutine(); activeTimers = {};
   deals = []; cmOwnerFilter = 'all'; cmEditingId = null; cmDragging = false;
   posts = []; smReviews.clear(); smTab = 'production'; smOwnerFilter = 'all'; smCalendarOffset = 0;
-  smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false;
+  smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false; smInitialPostDraft = null;
   smChangesId = null;
   document.getElementById('smApprovalNav').hidden = true;
   smRenderApprovalBadge();
@@ -2470,6 +2473,11 @@ function loadCachedArray(key, fallback) {
     return Array.isArray(value) && value.every(item => item && typeof item === 'object') ? value : fallback;
   } catch (e) { return fallback; }
 }
+function persistCachedData(key, value) {
+  if (!window._session) return;
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { console.error(e.name); }
+}
 function loadState() { return loadCachedArray('fluxo_tasks', getDefaultTasks()); }
 
 // ─── INDICADOR DE SINCRONIZAÇÃO ──────────────────────────────────────────────
@@ -2635,10 +2643,11 @@ function syncFromFirebase() {
     const remote = snap.docs.map(d => parseStored(d, v => v && typeof v === 'object' && !Array.isArray(v))).filter(Boolean);
     if (snap.metadata.fromCache && remote.length === 0) return; // não apaga o local por causa de um cache vazio
     clients = remote;
+    _clientsLoaded = true;
     hsPersist();
     hsRefreshIfVisible();
     smRefreshViews();
-    if (!snap.metadata.fromCache || remote.length) { _clientsLoaded = true; hsMigrateWhenReady(); }
+    hsMigrateWhenReady();
   }, onError));
 
   // Oportunidades — um documento por cartão, com confirmação do snapshot vazio pelo servidor.
@@ -3614,6 +3623,7 @@ let smChangesId = null;
 let smDragging = false;
 let smDraftMaterials = [];
 let smMaterialDateEdited = false;
+let smInitialPostDraft = null;
 
 function smIsProductionStage(stage) { return SM_PRODUCTION_STAGES.some(([id]) => id === stage); }
 function smHasApproval(post, review) { return review?.status === 'approved' && review.revision === post.revision; }
@@ -3688,10 +3698,10 @@ function smReadReview(review) {
   };
 }
 function smPersist() {
-  if (window._session) localStorage.setItem('fluxo_sm_posts', JSON.stringify(posts));
+  persistCachedData('fluxo_sm_posts', posts);
 }
 function smPersistReviews() {
-  if (window._session) localStorage.setItem('fluxo_sm_reviews', JSON.stringify([...smReviews.values()]));
+  persistCachedData('fluxo_sm_reviews', [...smReviews.values()]);
 }
 function saveSocialPost(post) {
   if (!window._session) return;
@@ -3749,7 +3759,7 @@ function smBrands() {
   return [['vra', 'VRA'], ...options];
 }
 function smBrandName(brand, brands = new Map(smBrands())) {
-  return brands.get(brand) || '(cliente removido)';
+  return brands.get(brand) || (_clientsLoaded ? '(cliente removido)' : '—');
 }
 function smRenderOwners(owner) {
   const select = document.getElementById('smOwner');
@@ -3845,7 +3855,8 @@ function smWaitingHtml(post, today) {
   if (!pending.length) return '';
   const days = Math.max(0, ...pending.map(item => hsDaysBetween(item.requestedAt, today)));
   const late = pending.some(item => item.neededBy && item.neededBy < today);
-  return `<span class="sm-badge${late ? ' late' : ''}" data-testid="sm-badge-waiting">Aguardando cliente (${pending.length}) · há ${days} ${days === 1 ? 'dia' : 'dias'}</span>`;
+  const age = days === 0 ? 'pedido hoje' : `há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+  return `<span class="sm-badge${late ? ' late' : ''}" data-testid="sm-badge-waiting">Aguardando cliente (${pending.length}) · ${age}</span>`;
 }
 function smNetworkLabels(post) {
   return SM_NETWORKS.filter(([id]) => post.networks.includes(id)).map(([, label]) => label).join(', ');
@@ -3882,8 +3893,10 @@ function renderSocial() {
   }
   const brands = new Map(smBrands());
   const filter = document.getElementById('smFilterBrand');
-  const selectedBrand = brands.has(filter.value) ? filter.value : '';
-  filter.innerHTML = cmOptionsHtml([['', 'Todas'], ...brands]);
+  const selectedBrand = !_clientsLoaded || brands.has(filter.value) ? filter.value : '';
+  const options = [['', 'Todas'], ...brands];
+  if (selectedBrand && !brands.has(selectedBrand)) options.push([selectedBrand, smBrandName(selectedBrand, brands)]);
+  filter.innerHTML = cmOptionsHtml(options);
   filter.value = selectedBrand;
   const copy = document.getElementById('smBrandCopy');
   copy.hidden = !selectedBrand || selectedBrand === 'vra';
@@ -3915,23 +3928,27 @@ function smRenderCalendar(calendar, filtered) {
     const empty = count === 0 && dates[6] >= today;
     const days = week.map((date, i) => {
       const ds = dates[i];
-      const items = (byDate.get(ds) || []).map(post => `<button type="button" class="sm-cal-post" data-testid="sm-cal-post" data-post-id="${escHtml(post.id)}" data-column="${escHtml(smColumn(post))}"><span class="sm-cal-dot"></span><span class="sm-cal-title">${escHtml(post.title)}</span></button>`).join('');
-      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" role="button" tabindex="0" data-testid="sm-cal-day" data-date="${escHtml(ds)}" aria-label="${escHtml(ds)}"><span class="sm-cal-number">${date.getDate()}</span>${items}</div>`;
+      const items = (byDate.get(ds) || []).map(post => {
+        const column = smColumn(post);
+        const label = escHtml(`${post.title} · ${SM_COLUMNS.find(([id]) => id === column)[1]}`);
+        return `<button type="button" class="sm-cal-post" data-testid="sm-cal-post" data-post-id="${escHtml(post.id)}" data-column="${escHtml(column)}" title="${label}" aria-label="${label}"><span class="sm-cal-dot"></span><span class="sm-cal-title">${escHtml(post.title)}</span></button>`;
+      }).join('');
+      const addLabel = escHtml(`Novo post em ${date.getDate()} de ${MESES[date.getMonth()].toLowerCase()}`);
+      return `<div class="sm-cal-day${date.getMonth() !== month ? ' other' : ''}${ds === today ? ' today' : ''}" data-testid="sm-cal-day" data-date="${escHtml(ds)}"><div class="sm-cal-day-head"><span class="sm-cal-number">${date.getDate()}</span><button type="button" class="sm-cal-add" aria-label="${addLabel}">＋</button></div>${items}</div>`;
     }).join('');
     return `<div class="sm-cal-week"><div class="sm-cal-week-info"><span>${count} ${count === 1 ? 'post' : 'posts'}</span>${empty ? '<span class="sm-cal-week-empty" data-testid="sm-cal-week-empty">Semana sem posts</span>' : ''}</div><div class="sm-cal-days">${days}</div></div>`;
   }).join('');
   calendar.innerHTML = `<div class="sm-cal-toolbar"><strong>${escHtml(MESES[month])} ${year}</strong><div class="sm-cal-controls"><button type="button" class="btn btn-ghost" data-testid="sm-cal-prev" data-cal-action="prev" aria-label="Mês anterior">‹</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-today" data-cal-action="today">Hoje</button><button type="button" class="btn btn-ghost" data-testid="sm-cal-next" data-cal-action="next" aria-label="Próximo mês">›</button></div></div><div class="sm-cal-weekdays">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(day => `<span>${day}</span>`).join('')}</div>${weeks}`;
 }
 function smCalendarAction(event) {
-  if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
   const post = event.target.closest('[data-testid="sm-cal-post"]');
-  const action = event.target.closest('[data-cal-action]');
+  const action = event.target.closest('[data-cal-action]')?.dataset.calAction;
   const day = event.target.closest('[data-testid="sm-cal-day"]');
-  if (event.type === 'keydown' && (post || day)) event.preventDefault();
   if (post) { smOpenPostModal(post.dataset.postId); return; }
-  if (action && event.type === 'click') {
-    smCalendarOffset = action.dataset.calAction === 'today' ? 0 : smCalendarOffset + (action.dataset.calAction === 'prev' ? -1 : 1);
+  if (action) {
+    smCalendarOffset = action === 'today' ? 0 : smCalendarOffset + (action === 'prev' ? -1 : 1);
     renderSocial();
+    event.currentTarget.querySelector(`[data-cal-action="${CSS.escape(action)}"]`)?.focus();
   } else if (day) smOpenPostModal(null, day.dataset.date);
 }
 function smRenderBoard(board, filtered, brands) {
@@ -3975,6 +3992,7 @@ function smRenderApprovalBadge() {
   const count = window._session && iAmCeo() ? posts.filter(post => smColumn(post) === 'review').length : 0;
   badge.hidden = !count;
   badge.textContent = count ? String(count) : '';
+  badge.setAttribute('aria-label', `${count} ${count === 1 ? 'post esperando aprovação' : 'posts esperando aprovação'}`);
 }
 function smRefreshViews() {
   if (!window._session || smRenderPaused()) return;
@@ -4019,11 +4037,17 @@ function smRenderApproval() {
 function smQueueAction(event) {
   if (!window._session || !iAmCeo()) return;
   const button = event.target.closest('[data-sm-action]');
-  const id = button?.closest('[data-post-id]')?.dataset.postId;
+  const item = button?.closest('[data-post-id]');
+  const id = item?.dataset.postId;
   if (!id) return;
   if (button.dataset.smAction === 'open') smOpenPostModal(id);
   else if (button.dataset.smAction === 'changes') smOpenChangesModal(id);
-  else if (button.dataset.smAction === 'approve' && smApprovePost(id, 'review')) smRefreshViews();
+  else if (button.dataset.smAction === 'approve' && smApprovePost(id, 'review')) {
+    const next = item.nextElementSibling || item.previousElementSibling;
+    smRefreshViews();
+    if (next) smFocusPost(next.dataset.postId);
+    else document.getElementById('smApprovalTitle').focus();
+  }
 }
 
 const SM_SEND_ERROR = 'Preencha a legenda ou o link do arquivo antes de enviar para aprovação.';
@@ -4039,9 +4063,9 @@ function smValidatePost(post, sendForReview = false) {
   if (sendForReview && !smHasContent(post)) return SM_SEND_ERROR;
   return '';
 }
-function smContentChanged(post, previous) {
+function smContentChanged(post, initial) {
   const fields = ['title', 'caption', 'script', 'fileUrl', 'format'];
-  return fields.some(field => post[field] !== previous[field]) || post.networks.join() !== previous.networks.join();
+  return fields.some(field => post[field] !== initial[field]) || post.networks.join() !== initial.networks.join();
 }
 function smApplyStage(post, stage, today) {
   if (post.stage === stage) return;
@@ -4097,6 +4121,7 @@ function smOpenChangesModal(id = smEditingId) {
   const post = smDecisionPost(id);
   if (!post) return;
   if (!smCanRequestChanges(smColumn(post))) { toast('Esse post já mudou de etapa.', 'warning'); return; }
+  if (smEditingId === id && smModalOpen() && !smConfirmDiscardPost()) return;
   smChangesId = id;
   const comment = document.getElementById('smChangesComment');
   comment.value = '';
@@ -4135,7 +4160,7 @@ function smConfirmChanges() {
 function smMovePost(id, target) {
   if (!window._session) return;
   const previous = posts.find(post => post.id === id);
-  if (!previous) return;
+  if (!previous) { toast(SM_POST_REMOVED, 'warning'); return; }
   const review = smReviews.get(id);
   const from = smColumn(previous, review);
   if (from === target) return;
@@ -4179,7 +4204,7 @@ function smOpenPostModal(id, publishDate = null) {
   form.reset();
   const fields = form.elements;
   const brands = smBrands();
-  if (post && !brands.some(([brand]) => brand === post.brand)) brands.push([post.brand, '(cliente removido)']);
+  if (post && !brands.some(([brand]) => brand === post.brand)) brands.push([post.brand, smBrandName(post.brand)]);
   fields.brand.innerHTML = cmOptionsHtml([['', 'Selecione a marca'], ...brands]);
   fields.format.innerHTML = cmOptionsHtml(SM_FORMATS);
   fields.stage.innerHTML = cmOptionsHtml(SM_PRODUCTION_STAGES);
@@ -4187,7 +4212,6 @@ function smOpenPostModal(id, publishDate = null) {
   for (const key of ['title','brand','format','publishDate','publishTime','stage','script','caption','fileUrl']) {
     fields[key].value = post?.[key] ?? defaults[key] ?? '';
   }
-  fields.stage.dataset.initial = fields.stage.value;
   const column = post ? smColumn(post) : 'script';
   const inProduction = smIsProductionStage(column);
   fields.stage.hidden = !inProduction;
@@ -4209,6 +4233,7 @@ function smOpenPostModal(id, publishDate = null) {
   smUpdateCaptionCount();
   smUpdateFileLink();
   smRenderMaterials();
+  smInitialPostDraft = { fields:smReadPostDraft(), materialDate:document.getElementById('smMaterialDate').value };
   document.getElementById('smPostModal').classList.add('open');
   fields.title.focus();
 }
@@ -4223,7 +4248,8 @@ function smRenderPostDecision(post, column) {
   if (review) {
     const person = ownerName(review.decidedBy);
     const date = hsFmtDate(review.decidedAt);
-    status = review.status === 'approved' ? `Aprovado por ${person} em ${date}`
+    const oldVersion = review.revision !== post.revision ? ' (versão anterior)' : '';
+    status = review.status === 'approved' ? `Aprovado por ${person} em ${date}${oldVersion}`
       : `Ajuste pedido por ${person} em ${date}: ${review.comment}`;
   }
   const statusEl = document.getElementById('smReviewStatus');
@@ -4244,10 +4270,38 @@ function smFocusPost(id, action = '[data-sm-action="open"]') {
   const card = document.querySelector(`.page.active [data-post-id="${CSS.escape(id)}"]`);
   (card?.querySelector(action) || card)?.focus();
 }
+function smReadPostDraft() {
+  const fields = document.getElementById('smPostForm').elements;
+  return {
+    title:fields.title.value.trim(),
+    brand:fields.brand.value,
+    networks:Array.from(document.querySelectorAll('#smNetworks input:checked'), field => field.value),
+    format:fields.format.value,
+    publishDate:cmReadDate(fields.publishDate.value),
+    publishTime:fields.publishTime.value,
+    owner:fields.owner.value,
+    stage:fields.stage.value,
+    script:fields.script.value.trim(),
+    caption:fields.caption.value.trim(),
+    fileUrl:fields.fileUrl.value.trim(),
+    materials:smDraftMaterials.map(item => ({ ...item }))
+  };
+}
+function smConfirmDiscardPost() {
+  if (!smInitialPostDraft) return true;
+  const pendingMaterial = document.getElementById('smMaterialWhat').value.trim();
+  const dateEdited = smMaterialDateEdited && document.getElementById('smMaterialDate').value !== smInitialPostDraft.materialDate;
+  const changed = JSON.stringify(smReadPostDraft()) !== JSON.stringify(smInitialPostDraft.fields);
+  return (!pendingMaterial && !dateEdited && !changed) || confirm('Descartar as alterações deste post?');
+}
+function smDismissPostModal() {
+  if (smModalOpen() && smConfirmDiscardPost()) smClosePostModal();
+}
 function smClosePostModal() {
   document.getElementById('smPostModal').classList.remove('open');
   const id = smEditingId;
   smEditingId = null;
+  smInitialPostDraft = null;
   smDraftMaterials = [];
   smRefreshViews();
   smFocusPost(id);
@@ -4265,28 +4319,27 @@ function smSavePost(sendForReview = false, approve = false) {
   const editing = smEditingId !== null;
   const previous = smCheckEditedPost();
   if (editing && !previous) return;
-  const fields = document.getElementById('smPostForm').elements;
+  if (document.getElementById('smMaterialWhat').value.trim() && !smAddMaterial()) return;
+  const draft = smReadPostDraft();
+  const initial = smInitialPostDraft.fields;
+  const changed = previous && smContentChanged(draft, initial);
   const currentStage = previous?.stage ?? 'script';
   const column = previous ? smColumn(previous) : 'script';
-  const stage = !fields.stage.hidden && fields.stage.value !== fields.stage.dataset.initial
-    && smIsProductionStage(currentStage) ? fields.stage.value : currentStage;
+  const stage = draft.stage !== initial.stage && smIsProductionStage(draft.stage) && smIsProductionStage(currentStage)
+    ? draft.stage : currentStage;
+  // Campos não editados localmente mantêm o valor recebido desde a abertura da ficha.
+  if (previous) {
+    for (const key of Object.keys(draft)) {
+      if (JSON.stringify(draft[key]) === JSON.stringify(initial[key])) draft[key] = previous[key];
+    }
+  }
   const today = hsToday();
   const post = {
     id: previous?.id ?? crypto.randomUUID(),
-    title: fields.title.value.trim(),
-    brand: fields.brand.value,
-    networks: Array.from(document.querySelectorAll('#smNetworks input:checked'), field => field.value),
-    format: fields.format.value,
-    publishDate: cmReadDate(fields.publishDate.value),
-    publishTime: fields.publishTime.value,
-    owner: fields.owner.value,
+    ...draft,
     stage: currentStage,
     revision: previous?.revision ?? 1,
     needsChanges: previous?.needsChanges ?? false,
-    script: fields.script.value.trim(),
-    caption: fields.caption.value.trim(),
-    fileUrl: fields.fileUrl.value.trim(),
-    materials: smDraftMaterials,
     createdAt: previous?.createdAt ?? today,
     createdBy: previous?.createdBy ?? meId(),
     stageChangedAt: previous?.stageChangedAt ?? today,
@@ -4299,8 +4352,7 @@ function smSavePost(sendForReview = false, approve = false) {
     toast('Esse post já mudou de etapa.', 'warning');
     return;
   }
-  const changed = previous && smContentChanged(post, previous);
-  if (changed) post.revision++;
+  if (changed && column !== 'published') post.revision++;
   if (approve) {
     if (!smCanApprove(column)) { toast('Esse post já mudou de etapa.', 'warning'); return; }
     smWriteDecision(post, previous, 'approved');
@@ -4369,10 +4421,15 @@ function smRenderMaterials() {
         <span class="sm-support">${escHtml(status)}${item.neededBy ? ' · até ' + escHtml(smShortDate(item.neededBy)) : ''}</span>
       </div>
       ${item.receivedAt ? '' : '<button type="button" class="btn btn-ghost" data-material-action="receive" data-testid="sm-material-received">Recebido</button>'}
-      <button type="button" class="btn btn-ghost" data-material-action="remove" data-testid="sm-material-remove">Remover</button>
+      <button type="button" class="btn btn-ghost" data-material-action="remove" data-testid="sm-material-remove" aria-label="Remover ${escHtml(item.what)}">Remover</button>
     </div>`;
   }).join('');
   document.getElementById('smCopyRequest').disabled = !smDraftMaterials.some(item => !item.receivedAt);
+}
+function smMaterialKeydown(event) {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  smAddMaterial();
 }
 function smAddMaterial() {
   if (!window._session || !smModalOpen()) return;
@@ -4393,6 +4450,7 @@ function smAddMaterial() {
   smMaterialDateEdited = false;
   smUpdateDates();
   smRenderMaterials();
+  return true;
 }
 function smChangeMaterial(event) {
   if (!window._session || !smModalOpen()) return;
@@ -5613,7 +5671,7 @@ document.addEventListener('keydown', e=>{
     return;
   }
   if (smModalOpen()) {
-    if (e.key === 'Escape') smClosePostModal();
+    if (e.key === 'Escape') smDismissPostModal();
     if (e.key === 'Escape' || taskShortcut) e.preventDefault();
     return;
   }
@@ -5881,7 +5939,7 @@ function hsCopyText(text) {
 }
 
 // ── persistência (um documento do Firestore por cliente) ──
-function hsPersist() { if (window._session) localStorage.setItem('fluxo_clients', JSON.stringify(clients)); }
+function hsPersist() { persistCachedData('fluxo_clients', clients); }
 function saveClient(c) {
   if (!window._session) return;
   hsPersist();
