@@ -37,6 +37,11 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // CEO = membro ativo com role == 'ceo' no próprio perfil (que o cliente nunca grava).
+    function isCeo() {
+      return isMember() && get(profilePath()).data.role == 'ceo';
+    }
+
     // Perfis. get: o próprio usuário (logado, mesmo sem perfil ou inativo) lê
     // só o próprio perfil, para o app decidir RF-04 (não existe / active !=
     // true) sem receber permission-denied; membros ativos leem qualquer perfil.
@@ -73,6 +78,26 @@ service cloud.firestore {
         && dealId.matches('^[A-Za-z0-9_-]{1,64}$')
         && validPayload();
       allow delete: if isMember();
+    }
+
+    // Social Media — docs/specs/social-media.md §3.1
+    // Posts: todo membro ativo lê, cria, edita e exclui.
+    match /fluxo_sm_posts/{postId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && postId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && validPayload();
+      allow delete: if isMember();
+    }
+
+    // Decisões de aprovação: todo membro lê (para ver o comentário do ajuste);
+    // só CEO ativo grava ou apaga (RNS-02).
+    match /fluxo_sm_reviews/{postId} {
+      allow read: if isMember();
+      allow create, update: if isCeo()
+        && postId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && validPayload();
+      allow delete: if isCeo();
     }
 
     match /{document=**} {

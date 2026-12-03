@@ -506,3 +506,112 @@ describe('Kanban Comercial — fluxo_deals (spec kanban-comercial §7.1)', () =>
     await assertSucceeds(setDoc(doc(db, 'fluxo_deals/a_B-9'), valid('ceo', '{}')));
   });
 });
+
+describe('Social Media — fluxo_sm_posts e fluxo_sm_reviews (spec social-media §7.1)', () => {
+  const id = '6f1c2b1e-3d0a-4c56-9a43-1f0e2d7c9b20';
+  const otherId = '6f1c2b1e-3d0a-4c56-9a43-1f0e2d7c9b21';
+  const collections = ['fluxo_sm_posts', 'fluxo_sm_reviews'] as const;
+  const invalidPayloads = () => [
+    { data: '{}', updatedAt: serverTimestamp() },
+    { ...valid('ceo', '{}'), updatedBy: userByKey('staff').uid },
+    { ...valid('ceo', '{}'), updatedAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) },
+    { ...valid('ceo', '{}'), extra: true },
+    { ...valid('ceo', '{}'), data: 123 },
+    valid('ceo', 'x'.repeat(900_001)),
+  ];
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const name of collections) {
+        await setDoc(doc(ctx.firestore(), `${name}/${id}`), valid('ceo', '{}'));
+      }
+    });
+  });
+
+  it('SM01 anônimo, sem perfil e inativo não acessam posts nem decisões', async () => {
+    for (const [db, payload] of [
+      [anonDb(), valid('ceo', '{}')],
+      [dbOf('noprofile'), valid('noprofile', '{}')],
+      [dbOf('inactive'), valid('inactive', '{}')],
+    ] as const) {
+      for (const name of collections) {
+        await assertDenied(getDoc(doc(db, `${name}/${id}`)));
+        await assertDenied(getDocs(collection(db, name)));
+        await assertDenied(setDoc(doc(db, `${name}/${otherId}`), payload));
+        await assertDenied(updateDoc(doc(db, `${name}/${id}`), payload));
+        await assertDenied(deleteDoc(doc(db, `${name}/${id}`)));
+      }
+    }
+  });
+
+  it('SM02 CEO e equipe leem, listam, criam, atualizam e apagam posts', async () => {
+    for (const key of ['ceo', 'staff'] as const) {
+      const db = dbOf(key);
+      await assertSucceeds(getDoc(doc(db, `fluxo_sm_posts/${id}`)));
+      await assertSucceeds(getDocs(collection(db, 'fluxo_sm_posts')));
+      await assertSucceeds(setDoc(doc(db, `fluxo_sm_posts/${otherId}`), valid(key, '{}')));
+      await assertSucceeds(updateDoc(doc(db, `fluxo_sm_posts/${otherId}`), valid(key, '{"updated":true}')));
+      await assertSucceeds(deleteDoc(doc(db, `fluxo_sm_posts/${otherId}`)));
+    }
+  });
+
+  it('SM03 criação e atualização de post com payload inválido são negadas', async () => {
+    const db = dbOf('ceo');
+    for (const payload of invalidPayloads()) {
+      await assertDenied(setDoc(doc(db, `fluxo_sm_posts/${otherId}`), payload));
+      await assertDenied(setDoc(doc(db, `fluxo_sm_posts/${id}`), payload));
+    }
+  });
+
+  it('SM04 IDs inválidos e subcoleções negados; limite e caracteres válidos permitidos', async () => {
+    const db = dbOf('ceo');
+    for (const name of collections) {
+      for (const badId of ['com espaço', 'com.ponto', 'a'.repeat(65)]) {
+        await assertDenied(setDoc(doc(db, `${name}/${badId}`), valid('ceo', '{}')));
+      }
+      await assertDenied(setDoc(doc(db, `${name}/${id}/x/y`), valid('ceo', '{}')));
+      await assertSucceeds(setDoc(doc(db, `${name}/${'a'.repeat(62)}_-`), valid('ceo', '{}')));
+      await assertSucceeds(setDoc(doc(db, `${name}/a_B-9`), valid('ceo', '{}')));
+    }
+  });
+
+  it('SM05 equipe não cria, atualiza ou apaga decisão', async () => {
+    const db = dbOf('staff');
+    await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${otherId}`), valid('staff', '{}')));
+    await assertDenied(updateDoc(doc(db, `fluxo_sm_reviews/${id}`), valid('staff', '{}')));
+    await assertDenied(deleteDoc(doc(db, `fluxo_sm_reviews/${id}`)));
+  });
+
+  it('SM06 ambos CEOs criam, atualizam e apagam decisão', async () => {
+    for (const key of ['ceo', 'ceo2'] as const) {
+      const db = dbOf(key);
+      const review = doc(db, `fluxo_sm_reviews/${otherId}`);
+      await assertSucceeds(setDoc(review, valid(key, '{}')));
+      await assertSucceeds(updateDoc(review, valid(key, '{"updated":true}')));
+      await assertSucceeds(deleteDoc(review));
+    }
+  });
+
+  it('SM07 CEO não cria nem atualiza decisão com payload inválido', async () => {
+    const db = dbOf('ceo');
+    for (const payload of invalidPayloads()) {
+      await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${otherId}`), payload));
+      await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${id}`), payload));
+    }
+  });
+
+  it('SM08 CEO desativado não grava decisão', async () => {
+    const db = dbOf('ceo');
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), `fluxo_users/${userByKey('ceo').uid}`), { active: false });
+    });
+    await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${otherId}`), valid('ceo', '{}')));
+    await assertDenied(updateDoc(doc(db, `fluxo_sm_reviews/${id}`), valid('ceo', '{}')));
+  });
+
+  it('SM09 equipe lê e lista decisões', async () => {
+    const db = dbOf('staff');
+    await assertSucceeds(getDoc(doc(db, `fluxo_sm_reviews/${id}`)));
+    await assertSucceeds(getDocs(collection(db, 'fluxo_sm_reviews')));
+  });
+});
