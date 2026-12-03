@@ -1,6 +1,8 @@
-# Implementation waves — Autenticação multiusuário (Fase 1)
+# Implementation waves — Fluxo
 
-> Spec de origem: [`docs/specs/autenticacao-multiusuario.md`](../specs/autenticacao-multiusuario.md).
+> Specs de origem: [`docs/specs/autenticacao-multiusuario.md`](../specs/autenticacao-multiusuario.md)
+> (Fase 1, ondas 0–4b), [`docs/specs/identidade-visual.md`](../specs/identidade-visual.md)
+> (V1–V5, C1) e [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6).
 > Este arquivo é a fonte da verdade do roadmap de ondas; a tabela do
 > `NOTES.md` espelha a coluna Status.
 
@@ -205,6 +207,113 @@ Depois de S1–S5, três frentes rodam ao mesmo tempo, cada uma em sua worktree:
 | V4 | Correções dos achados (`junin02`, commit `195da92`), troca para o verde escuro `#1A4A09` a pedido do usuário, PR com CI verde, squash merge | Manager + juninhos | V2, V3 | — | ✅ (PR #20, `07cccfb`) |
 | V5 | Publicar o Hosting (`--project prod`) | Usuário confirma | V4 | — | ✅ (2026-11-18, da `07cccfb`) |
 | C1 | Correção avulsa: CEO View no celular com os botões de pessoa em grade de 2 colunas (achado anterior à identidade visual) | `junin-1` | — | — | ✅ (PR #22, `7a02b81`, publicado em 2026-11-18) |
+
+## Kanban Comercial (2026-12-03)
+
+> Spec: [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md).
+> Spec, contrato e ondas pelo manager (Claude Code); execução pelos workers
+> Codex, por pedido do usuário, com delegação total do usuário por 8 h
+> (2026-12-03, até ~23h). Cada onda numa worktree própria em
+> `.claude/worktrees/`, criada pelo manager a partir da `origin/main`.
+
+| Onda | Entrega | Executor | Depende de | Paralela com | Status |
+|------|---------|----------|------------|--------------|--------|
+| K0 | Fundação: spec, contrato `Deal`/`DealDocument` (v1.1.0), plano, `NOTES.md` | Manager | — | — | ⬜ |
+| K1 | Regras `fluxo_deals` + testes K01–K08 (`firestore.rules`, `tests/rules/`) | `wk2` | K0 | K2 | ⬜ |
+| K2 | Tela Kanban Comercial: navegação, quadro, modal, arrastar, tempo real, sessão (`public/index.html`) | `wk1` | K0 | K1, K3 | ⬜ |
+| K3 | E2E KE01–KE10, escritos antes da tela (`tests/e2e/comercial.spec.ts`, `tests/e2e/support/`) | `wk2` | K0, K1 (base da branch) | K2 | ⬜ |
+| K4 | Integração: E2E KE01–KE10 + E01–E09 verdes com K1+K2+K3, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk3` (ajustes pequenos) | K1, K2, K3 | — | ⬜ |
+| K5 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | K4 | — | ⬜ |
+| K6 | Proposta (fora do escopo): oportunidade ganha vira cliente no Health Score | `wk1`, só com OK do usuário | K5 | — | ⏸ |
+
+**Por que este paralelismo é seguro.** K1, K2 e K3 tocam arquivos disjuntos
+(`firestore.rules` + `tests/rules/` / `public/index.html` / `tests/e2e/`) e
+nenhuma muda interface compartilhada: caminho, formato do documento, seletores
+e mensagens estão congelados na spec §9 desde a K0. K3 nasce da branch da K1
+(mesmo worker, em sequência) para os E2E rodarem com as regras novas no
+emulador. Nenhuma onda mexe em `package.json`, `package-lock.json`,
+`firebase.json`, `playwright.config.ts`, `vitest.config.ts` nem
+`tests/fixtures/`; se precisar, para e pede ao manager.
+
+**Por que este executor.** `wk1` (alto esforço, tarefa que cruza várias partes)
+fica com a tela, que atravessa navegação, sincronização com o banco, sessão,
+modal e arrastar. `wk2` (tarefa já mastigada) fica com as regras, que já estão
+escritas na spec §5.2, e com os E2E, que estão tabelados na §7.2. `wk3`
+(pequeno e isolado) só recebe ajustes pontuais na K4 — nunca uma feature
+inteira.
+
+**Portas.** Os emuladores usam portas fixas (Auth 9099, Firestore 8080) e o
+Playwright usa a 5500 (reaproveitando um servidor que já esteja nela). Só um
+worker roda emulador por vez; o `wk1` não roda emuladores; antes de qualquer
+E2E o manager garante que a 5500 está livre ou servindo a worktree certa.
+
+## Onda K0 — Fundação
+
+- **Objetivo**: congelar o que as ondas paralelas compartilham antes de qualquer código.
+- **Escopo**: `docs/specs/kanban-comercial.md`, `contracts/openapi.v1.yaml`
+  (1.1.0: `Deal`, `DealStage`, `DealSource`, `DealDocument`), este plano e o `NOTES.md`.
+- **Depende de / paralela com**: — (sequencial; as outras nascem dela).
+- **Critérios de aceite**: spec com requisitos, modelo, regras, testes e §9;
+  contrato válido (YAML carrega) e coerente com a §4.1; CI verde no PR.
+- **Goal command**: `/goal o PR da K0 tem os checks "Varredura de segredos (gitleaks)" e "Check + dependências + regras do Firestore (emulador)" verdes, stop after 3 tries`
+
+## Onda K1 — Regras `fluxo_deals`
+
+- **Objetivo**: liberar a coleção nova só para membros ativos, no envelope de sempre.
+- **Escopo**: `firestore.rules` (bloco da spec §5.2, antes do bloco final que nega
+  tudo) e `tests/rules/firestore.rules.test.ts` (novo `describe` com K01–K08,
+  reaproveitando os helpers existentes, inclusive o `assertDenied` estrito).
+- **Depende de / paralela com**: K0 (regra congelada na §5.2) / paralela com K2
+  (arquivos disjuntos).
+- **Critérios de aceite**: `npm run test:rules` termina com código 0 e lista
+  K01–K08, R01–R13 e X01–X17 como passed; `npm run check` verde; auditoria do
+  `firestore-rules-auditor` sem bloqueantes.
+- **Goal command**: `/goal npm run test:rules termina com código 0 e a saída lista K01 a K08, R01 a R13 e X01 a X17 como passed, stop after 6 tries`
+
+## Onda K2 — Tela Kanban Comercial
+
+- **Objetivo**: entregar RC-01 a RC-15 e RNC-01 a RNC-06 no `public/index.html`.
+- **Escopo**: só `public/index.html`, nos pontos da spec §3.2.
+- **Depende de / paralela com**: K0 / paralela com K1 e K3 (arquivos disjuntos;
+  seletores e mensagens congelados na §9).
+- **Critérios de aceite**: `npm run check` verde; todos os `data-testid` da §9
+  presentes; nenhuma tag `<script src>` nova; nenhuma interpolação de dado sem
+  `escHtml`; nenhum `onclick` montado com texto de dados; o item fica logo
+  abaixo de "Agenda Mensal". O comportamento é provado na K4 pelos E2E.
+- **Goal command**: `/goal npm run check termina com código 0 e cada data-testid da tabela da spec kanban-comercial §9 e da §4.4 aparece em public/index.html, stop after 8 tries`
+
+## Onda K3 — E2E do Kanban Comercial (test-first)
+
+- **Objetivo**: transformar a §7.2 em testes Playwright antes de a tela existir.
+- **Escopo**: `tests/e2e/comercial.spec.ts` e helpers em `tests/e2e/support/`
+  (seletores do Kanban numa lista própria, sem mexer na lista `TEST_IDS` do
+  login; leitura de `fluxo_deals` pelo REST do emulador).
+- **Depende de / paralela com**: K0; branch criada a partir da K1 / paralela com K2.
+- **Critérios de aceite**: `npm run check` verde (tipos estritos); rodando contra
+  a `main` sem a tela, KE01–KE10 falham pelo motivo certo (seletor ausente) e
+  E01–E09 passam.
+- **Goal command**: `/goal npm run check termina com código 0 e npm run test:e2e lista E01 a E09 como passed e KE01 a KE10 como failed por seletor ausente, stop after 6 tries`
+
+## Onda K4 — Integração
+
+- **Objetivo**: provar a feature inteira e levá-la à `main`.
+- **Escopo**: branch de integração com K1+K2+K3; correções pequenas (`wk3`) ou
+  maiores (de volta ao `wk1`/`wk2`); prints claro/escuro, computador/celular.
+- **Depende de / paralela com**: K1, K2, K3 / —.
+- **Critérios de aceite**: `npm run test:e2e` com KE01–KE10 e E01–E09 passed;
+  `npm run test:rules` verde; revisão independente sem bloqueantes; PRs com CI
+  verde e squash merge.
+- **Goal command**: `/goal npm run test:e2e termina com código 0 listando KE01 a KE10 e E01 a E09 como passed, e npm run test:rules termina com código 0, stop after 8 tries`
+
+## Onda K5 — Publicação
+
+- **Objetivo**: colocar o Kanban Comercial no ar sem derrubar ninguém.
+- **Escopo**: `npx firebase deploy --only firestore:rules --project prod` e,
+  **só depois**, `npx firebase deploy --only hosting --project prod`, a partir da
+  `main` com CI verde e **com confirmação explícita do usuário em cada um**.
+- **Critérios de aceite**: domínio entrega o mesmo sha256 do `public/index.html`
+  da `main`; usuário entra, cria e apaga uma oportunidade de teste.
+- **Goal command**: manual (passos de produção ficam fora do goal loop).
 
 ## Notas de execução
 

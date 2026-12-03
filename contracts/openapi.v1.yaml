@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.0.0
+  version: 1.1.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
@@ -135,6 +135,16 @@ components:
       x-firestore-path: fluxo_clients/{clientId}
       x-decoded-schema:
         $ref: '#/components/schemas/Client'
+
+    DealDocument:
+      allOf:
+        - $ref: '#/components/schemas/StoredDocument'
+      x-firestore-path: fluxo_deals/{dealId}
+      description: |
+        Uma oportunidade do Kanban Comercial por documento (desde a v1.1.0,
+        mudança só aditiva). Spec: docs/specs/kanban-comercial.md.
+      x-decoded-schema:
+        $ref: '#/components/schemas/Deal'
 
     DateString:
       type: string
@@ -387,3 +397,83 @@ components:
         added:
           type: boolean
           description: true quando o item já virou tarefa.
+
+    DealStage:
+      type: string
+      enum: [lead, qualify, meeting, proposal, negotiation, won, lost]
+      description: |
+        Etapa do funil, na ordem das colunas: Lead, Qualificação, Reunião,
+        Proposta, Negociação, Ganho, Perdido. `won` e `lost` são fechadas.
+
+    DealSource:
+      type: string
+      enum: ['', referral, instagram, website, outbound, event, other]
+      description: |
+        Origem da oportunidade: Indicação, Instagram, Site, Prospecção ativa,
+        Evento, Outro; vazio = sem origem.
+
+    Deal:
+      type: object
+      description: |
+        Oportunidade do Kanban Comercial. O app grava sempre todos os campos
+        (texto vazio = "", data ou valor vazio = null). O leitor é tolerante:
+        exige só id, company e stage válidos; campo ausente recebe o padrão da
+        spec (§4.1) e campo a mais é ignorado.
+      required: [id, company, contactName, contactInfo, value, stage, owner, source,
+                 nextStep, nextStepDate, notes, lostReason, createdAt, createdBy,
+                 stageChangedAt, closedAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Igual ao {dealId} do documento; gerado com crypto.randomUUID().
+        company:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Nome da empresa, sem espaços nas pontas.
+        contactName:
+          type: string
+          maxLength: 120
+        contactInfo:
+          type: string
+          maxLength: 120
+          description: Telefone, e-mail ou @, texto livre. Nunca vira link.
+        value:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 99999999.99
+          description: Valor estimado em reais, até duas casas decimais.
+        stage:
+          $ref: '#/components/schemas/DealStage'
+        owner:
+          type: string
+          description: personId do responsável (ver UserProfile.personId).
+        source:
+          $ref: '#/components/schemas/DealSource'
+        nextStep:
+          type: string
+          maxLength: 200
+        nextStepDate:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+        notes:
+          type: string
+          maxLength: 2000
+        lostReason:
+          type: string
+          maxLength: 200
+          description: Só preenchido quando stage = lost; vazio nas outras etapas.
+        createdAt:
+          $ref: '#/components/schemas/DateString'
+        createdBy:
+          type: string
+          description: personId de quem criou.
+        stageChangedAt:
+          $ref: '#/components/schemas/DateString'
+        closedAt:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+          description: Dia em que entrou em won/lost; null nas etapas abertas.
