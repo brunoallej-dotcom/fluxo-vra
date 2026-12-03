@@ -173,7 +173,7 @@ vazio = `null`); na leitura, campo ausente recebe o padrão abaixo.
 | `createdAt` | DateString | dia da criação | `null` |
 | `createdBy` | string | `personId` de quem criou | `""` |
 | `stageChangedAt` | DateString | dia da última mudança de etapa | `createdAt` |
-| `closedAt` | DateString \| null | dia em que entrou em `won`/`lost`; `null` nas abertas | `null` |
+| `closedAt` | DateString \| null | dia em que entrou em `won`/`lost`; `null` nas abertas | em `won`/`lost`: `stageChangedAt`; nas abertas: `null` |
 
 Exemplo:
 

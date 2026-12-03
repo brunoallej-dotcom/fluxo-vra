@@ -34,7 +34,7 @@
     const auth = initializeAuth(app, { persistence:browserLocalPersistence });
     const db = getFirestore(app);
     if (emulator) {
-      connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
     window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, serverTimestamp, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
@@ -1284,6 +1284,7 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .cm-col.kanban-col { flex:0 0 230px; }
 .cm-col-total { padding:0 12px 8px; color:var(--text2); font-size:12px; }
 .cm-card.kb-card { flex:none; display:block; width:100%; text-align:left; font:inherit; color:var(--text); overflow-wrap:anywhere; }
+.cm-card:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
 .cm-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .cm-card-head .mini-av { flex-shrink:0; }
 .cm-card-detail { display:block; margin-top:5px; }
@@ -1528,7 +1529,7 @@ body[data-role="staff"] .dash-avatars { display:none; }
       <div class="seg cm-owner-filter" id="cmOwnerFilter" data-testid="cm-owner-filter" role="group" aria-label="Responsável" onclick="cmSetOwnerFilter(event)"></div>
       <button type="button" class="btn btn-primary" data-testid="cm-new" onclick="cmOpenDealModal()">＋ Nova oportunidade</button>
     </div>
-    <div class="kanban-board cm-board" id="cmBoard" data-testid="cm-board" onclick="cmOpenDealCard(event)"></div>
+    <div class="kanban-board cm-board" id="cmBoard" data-testid="cm-board" onclick="cmOpenDealCard(event)" onkeydown="cmOpenDealCard(event)"></div>
   </div>
 
   <!-- TAREFAS PAGE -->
@@ -1805,7 +1806,7 @@ body[data-role="staff"] .dash-avatars { display:none; }
   </div>
 </div>
 <!-- COMERCIAL MODAL -->
-<div class="modal-overlay" id="cmDealModal" data-testid="cm-modal" onkeydown="if(event.key==='Escape'){event.stopPropagation();cmCloseDealModal();}">
+<div class="modal-overlay" id="cmDealModal" data-testid="cm-modal">
   <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cmModalTitle" id="cmDealForm" novalidate onsubmit="event.preventDefault();cmSaveDeal();">
     <div class="modal-title" id="cmModalTitle">Nova oportunidade</div>
     <div class="form-group"><label class="form-label" for="cmCompany">Empresa *</label><input class="form-input" type="text" id="cmCompany" name="company" data-testid="cm-company" maxlength="120" required></div>
@@ -2018,7 +2019,7 @@ function stopSession() {
   document.querySelectorAll('#appShell *').forEach(el => { if (window.Sortable?.get) window.Sortable.get(el)?.destroy(); });
   Object.values(charts).forEach(chart => chart.destroy()); charts = {};
   tasks = []; meetings = []; clients = []; routineData = emptyRoutine(); activeTimers = {};
-  deals = []; cmOwnerFilter = 'all'; cmEditingId = null;
+  deals = []; cmOwnerFilter = 'all'; cmEditingId = null; cmDragging = false;
   nextId = 1; nextMid = 1; _tasksLoaded = false; _clientsLoaded = false;
   stateRev = 0; stateSavedRev = 0; setPeople([]);
   editingTaskId = null; editingMeetingId = null; editingRoutineBlock = null; addingRoutineDay = null;
@@ -2449,6 +2450,7 @@ function syncFromFirebase() {
       return deal?.id === d.id ? cmReadDeal(deal) : null;
     }).filter(Boolean);
     if (snap.metadata.fromCache && remote.length === 0) return;
+    if (JSON.stringify(remote) === JSON.stringify(deals)) return;
     deals = remote;
     cmPersist();
     renderCommercial();
@@ -2526,8 +2528,9 @@ function peopleAvatarsHtml(){
 }
 function segHtml(active, fn, allLabel, allVal, people = PEOPLE){
   const btn = (val, label) => {
-    const action = fn ? `onclick="${fn(val)}"` : `data-owner="${escHtml(val)}"`;
-    return `<button class="${active===val?'active':''}" ${action}>${escHtml(label)}</button>`;
+    const selected = active === val;
+    const action = fn ? `onclick="${fn(val)}"` : `data-owner="${escHtml(val)}" aria-pressed="${selected}"`;
+    return `<button class="${selected?'active':''}" ${action}>${escHtml(label)}</button>`;
   };
   return btn(allVal, allLabel) + people.map(p => btn(p.id, p.name + (p.active ? '' : ' (inativo)'))).join('');
 }
@@ -3054,6 +3057,7 @@ const CM_BRL_INTEGER = new Intl.NumberFormat('pt-BR', { style:'currency', curren
 let deals = [];
 let cmOwnerFilter = 'all';
 let cmEditingId = null;
+let cmDragging = false;
 
 function cmIsClosed(stage) { return stage === 'won' || stage === 'lost'; }
 function isDealData(value) {
@@ -3070,6 +3074,7 @@ function cmReadDate(value) {
 function cmReadDeal(deal) {
   const readText = (field, limit) => typeof deal[field] === 'string' ? deal[field].trim().slice(0, limit) : '';
   const createdAt = cmReadDate(deal.createdAt);
+  const stageChangedAt = cmReadDate(deal.stageChangedAt) || createdAt;
   return {
     id: deal.id,
     company: readText('company', 120),
@@ -3085,8 +3090,8 @@ function cmReadDeal(deal) {
     lostReason: deal.stage === 'lost' ? readText('lostReason', 200) : '',
     createdAt,
     createdBy: readText('createdBy'),
-    stageChangedAt: cmReadDate(deal.stageChangedAt) || createdAt,
-    closedAt: cmIsClosed(deal.stage) ? cmReadDate(deal.closedAt) : null
+    stageChangedAt,
+    closedAt: cmIsClosed(deal.stage) ? cmReadDate(deal.closedAt) || stageChangedAt : null
   };
 }
 
@@ -3126,7 +3131,11 @@ function cmSetOwnerFilter(event) {
   const button = event.target.closest('button[data-owner]');
   if (!button) return;
   cmOwnerFilter = button.dataset.owner;
-  event.currentTarget.querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
+  event.currentTarget.querySelectorAll('button[data-owner]').forEach(item => {
+    const selected = item === button;
+    item.classList.toggle('active', selected);
+    item.setAttribute('aria-pressed', String(selected));
+  });
   renderCommercial();
 }
 function cmUpdateLostReason() {
@@ -3134,7 +3143,12 @@ function cmUpdateLostReason() {
 }
 function cmOpenDealCard(event) {
   const card = event.target.closest('[data-deal-id]');
-  if (card) cmOpenDealModal(card.dataset.dealId);
+  if (!card) return;
+  if (event.type === 'keydown') {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+  }
+  cmOpenDealModal(card.dataset.dealId);
 }
 function cmOpenDealModal(id) {
   if (!window._session) return;
@@ -3158,8 +3172,12 @@ function cmOpenDealModal(id) {
 }
 function cmCloseDealModal() {
   document.getElementById('cmDealModal').classList.remove('open');
+  const id = cmEditingId;
   cmEditingId = null;
   renderCommercial();
+  if (id !== null) {
+    document.querySelector(`#page-comercial.active #cmBoard [data-deal-id="${CSS.escape(id)}"]`)?.focus();
+  }
 }
 
 function cmApplyStage(deal, stage, today) {
@@ -3256,7 +3274,7 @@ function cmCardHtml(deal, today) {
   const nextDate = deal.nextStepDate === today ? 'hoje' : hsFmtDate(deal.nextStepDate);
   const days = deal.stageChangedAt ? Math.max(0, hsDaysBetween(deal.stageChangedAt, today)) : null;
   const stageAge = days === 0 ? 'hoje' : days === 1 ? 'há 1 dia nesta etapa' : `há ${days} dias nesta etapa`;
-  return `<button type="button" class="kb-card cm-card" data-testid="cm-card" data-deal-id="${escHtml(deal.id)}">
+  return `<div class="kb-card cm-card" role="button" tabindex="0" data-testid="cm-card" data-deal-id="${escHtml(deal.id)}">
     <span class="cm-card-head"><strong class="kb-title">${escHtml(deal.company)}</strong>${deal.owner ? avatarHtml(deal.owner) : ''}</span>
     ${deal.contactName ? `<span class="cm-card-detail cm-meta">${escHtml(deal.contactName)}</span>` : ''}
     ${deal.value !== null ? `<strong class="cm-card-detail">${escHtml(cmFormatBRL(deal.value))}</strong>` : ''}
@@ -3265,10 +3283,10 @@ function cmCardHtml(deal, today) {
     ${days !== null ? `<span class="cm-card-detail cm-meta">${escHtml(stageAge)}</span>` : ''}
     ${closed && deal.closedAt ? `<span class="cm-card-detail cm-meta">Fechamento: ${escHtml(hsFmtDate(deal.closedAt))}</span>` : ''}
     ${deal.lostReason ? `<span class="cm-card-detail cm-meta">Motivo da perda: ${escHtml(deal.lostReason)}</span>` : ''}
-  </button>`;
+  </div>`;
 }
 function renderCommercial() {
-  if (!window._session || !document.getElementById('page-comercial').classList.contains('active')
+  if (!window._session || cmDragging || !document.getElementById('page-comercial').classList.contains('active')
     || document.getElementById('cmDealModal').classList.contains('open')) return;
   const board = document.getElementById('cmBoard');
   const today = hsToday();
@@ -3297,7 +3315,7 @@ function renderCommercial() {
         <span class="kanban-col-count">${cards.length}</span>
       </div>
       ${total ? `<div class="cm-col-total">${escHtml(cmFormatBRL(total))}</div>` : ''}
-      <div class="kanban-col-body" data-testid="cm-col-${escHtml(stage)}" data-stage="${escHtml(stage)}">
+      <div class="kanban-col-body" data-testid="cm-col-${escHtml(stage)}" data-stage="${escHtml(stage)}" role="group" aria-label="${escHtml(title)}">
         ${cards.length ? cards.map(deal => cmCardHtml(deal, today)).join('') : '<p class="cm-empty cm-meta">Sem oportunidades</p>'}
       </div>
     </div>`;
@@ -3308,9 +3326,10 @@ function renderCommercial() {
     new Sortable(column, {
       group:'comercial', animation:150, draggable:'.cm-card', sort:false,
       delayOnTouchOnly:true, delay:150, touchStartThreshold:4,
+      onStart() { cmDragging = true; },
       onEnd({ item, from, to }) {
-        if (from === to) return;
-        cmMoveDeal(item.dataset.dealId, to.dataset.stage);
+        cmDragging = false;
+        if (from !== to) cmMoveDeal(item.dataset.dealId, to.dataset.stage);
         // O Sortable ainda está concluindo o arrasto dentro de onEnd.
         queueMicrotask(renderCommercial);
       }
@@ -4511,8 +4530,14 @@ function renderCurrentPage(){
 // Keyboard
 document.addEventListener('keydown', e=>{
   if (!window._session) return;
+  const taskShortcut = (e.ctrlKey || e.metaKey) && e.key === 'k';
+  if (document.getElementById('cmDealModal').classList.contains('open')) {
+    if (e.key === 'Escape') cmCloseDealModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
   if(e.key==='Escape'){ closeModal(); closeRoutineModal(); }
-  if((e.ctrlKey||e.metaKey)&&e.key==='k') { openModal(); e.preventDefault(); }
+  if(taskShortcut) { openModal(); e.preventDefault(); }
 });
 
 // ─── TASK TIMERS ─────────────────────────────────────────────────────────────
