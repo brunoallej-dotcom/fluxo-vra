@@ -157,6 +157,13 @@ Detalhes e propostas na spec, §8.
   2026-11-17 e o "fix" do npm rebaixaria o vitest de 5 para 3. O CI segue
   falhando em qualquer outro high/critical; quando sair o `picomatch` corrigido
   (Dependabot), remover a exceção.
+- **`tar` forçado para 8.1.0 via `overrides` (2026-12-03)**: 18 alertas high
+  do `tar` <= 8.0.1 vindos só do `firebase-tools` (que, até a 15.38.0, ainda
+  pede `tar ^7`, sem 7.x corrigida). O `firebase-tools` só usa o `tar` para
+  criar o pacote do deploy de App Hosting (não usado aqui); `test:rules`,
+  `test:hosting` e `test:hooks` verdes com a 8.1.0. Quando o `firebase-tools`
+  passar a pedir `tar` >= 8.0.2, remover o override. `cross-spawn` e
+  `websocket-driver` corrigidos no lockfile (`npm audit fix`, sem major).
 - **Dependências de desenvolvimento**: 14 vulnerabilidades moderadas
   transitivas do `firebase-tools` (16/11/2026), aceitas por serem só tooling
   local/CI sem entrada não confiável; o CI falha em high/critical e o Dependabot
