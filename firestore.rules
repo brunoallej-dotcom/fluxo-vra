@@ -1,15 +1,16 @@
 rules_version = '2';
 
-// REGRAS COMPLETAS (Fase 1) — docs/specs/autenticacao-multiusuario.md §5.2
+// REGRAS COMPLETAS — docs/specs/autenticacao-multiusuario.md §5.2 (Fase 1),
+// docs/specs/kanban-comercial.md §5.2 e docs/specs/social-media.md §5.2.
 //
 // Só membros ativos (perfil em fluxo_users/{uid} com active == true) leem e
-// gravam; a rotina é restrita ao dono do routineId; toda gravação exige o
-// formato { data, updatedBy, updatedAt } com autoria garantida pela conta.
+// gravam; a rotina é restrita ao dono do routineId; decisões de aprovação da
+// Social Media só por CEO ativo; toda gravação exige o formato
+// { data, updatedBy, updatedAt } com autoria garantida pela conta.
 //
-// NÃO PUBLICAR antes do cutover (Onda 4b): o app de hoje não faz login nem
-// envia updatedBy/updatedAt, então estas regras derrubam o app para todos.
-// Ordem correta: index.html novo no ar -> só então estas regras.
-// Testes: tests/rules/firestore.rules.test.ts (R01–R13 + casos de borda).
+// Publicação: coleção nova (só acréscimo) vai ANTES do Hosting que a usa;
+// mudança que restringe ou remove permissão existente precisa de plano de ordem.
+// Testes: tests/rules/firestore.rules.test.ts.
 service cloud.firestore {
   match /databases/{database}/documents {
 

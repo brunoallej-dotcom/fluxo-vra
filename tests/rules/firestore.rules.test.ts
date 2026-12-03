@@ -12,6 +12,7 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -600,13 +601,20 @@ describe('Social Media — fluxo_sm_posts e fluxo_sm_reviews (spec social-media 
     }
   });
 
-  it('SM08 CEO desativado não grava decisão', async () => {
+  it('SM08 CEO desativado ou com role inválido não grava nem apaga decisão', async () => {
     const db = dbOf('ceo');
     await env.withSecurityRulesDisabled(async (ctx) => {
       await updateDoc(doc(ctx.firestore(), `fluxo_users/${userByKey('ceo').uid}`), { active: false });
     });
     await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${otherId}`), valid('ceo', '{}')));
     await assertDenied(updateDoc(doc(db, `fluxo_sm_reviews/${id}`), valid('ceo', '{}')));
+    await assertDenied(deleteDoc(doc(db, `fluxo_sm_reviews/${id}`)));
+    for (const role of [deleteField(), ['ceo'], 'CEO']) {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await updateDoc(doc(ctx.firestore(), `fluxo_users/${userByKey('ceo').uid}`), { active: true, role });
+      });
+      await assertDenied(setDoc(doc(db, `fluxo_sm_reviews/${otherId}`), valid('ceo', '{}')));
+    }
   });
 
   it('SM09 equipe lê e lista decisões', async () => {
