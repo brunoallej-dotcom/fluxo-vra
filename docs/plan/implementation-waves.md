@@ -2,7 +2,8 @@
 
 > Specs de origem: [`docs/specs/autenticacao-multiusuario.md`](../specs/autenticacao-multiusuario.md)
 > (Fase 1, ondas 0–4b), [`docs/specs/identidade-visual.md`](../specs/identidade-visual.md)
-> (V1–V5, C1) e [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6).
+> (V1–V5, C1), [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6)
+> e [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10).
 > Este arquivo é a fonte da verdade do roadmap de ondas; a tabela do
 > `NOTES.md` espelha a coluna Status.
 
@@ -313,6 +314,169 @@ E2E o manager garante que a 5500 está livre ou servindo a worktree certa.
   `main` com CI verde e **com confirmação explícita do usuário em cada um**.
 - **Critérios de aceite**: domínio entrega o mesmo sha256 do `public/index.html`
   da `main`; usuário entra, cria e apaga uma oportunidade de teste.
+- **Goal command**: manual (passos de produção ficam fora do goal loop).
+
+## Social Media (2026-12-03)
+
+> Spec: [`docs/specs/social-media.md`](../specs/social-media.md). Spec, contrato
+> e ondas pelo manager (Claude Code); execução pelos workers Codex conforme o
+> perfil definido pelo usuário: `wk1` (tarefa que cruza várias partes), `wk2`
+> (tarefa já mastigada), `wk3` (só ajuste pequeno e isolado). Cada onda numa
+> worktree própria em `.claude/worktrees/`, criada pelo manager.
+
+### Leva 1 — Produção, Calendário, Aprovação e pedido de material
+
+| Onda | Entrega | Executor | Depende de | Paralela com | Status |
+|------|---------|----------|------------|--------------|--------|
+| SM0 | Fundação: spec, contrato 1.2.0 (`SocialPost*`, `SocialReview*`), plano, `NOTES.md` | Manager | — | — | ⬜ |
+| SM1 | Regras `fluxo_sm_posts` e `fluxo_sm_reviews` (`isCeo()`) + testes SM01–SM10 (`firestore.rules`, `tests/rules/`) | `wk2` | SM0 | SM2, SM5 | ⬜ |
+| SM2 | Tela Social Media — Produção: menu, sub-abas, quadro de 7 colunas, ficha do post, prazos por etapa, pedido de material e cobrança, "Enviar para aprovação", tempo real, sessão (`public/index.html`) | `wk1` | SM0 | SM1, SM5 | ⬜ |
+| SM4 | Aprovação: aba dos CEOs, fila, contador, Aprovar / Pedir ajuste (fila e ficha), CEO aprova direto, coluna Aprovado derivada, "mexeu, aprova de novo", Agendado/Publicado só aprovado (`public/index.html`) | `wk1` | SM2 | SM1, SM5 | ⬜ |
+| SM3 | Calendário (sub-aba): mês, posts por dia, criar clicando no dia, "Semana sem posts" (`public/index.html`) | `wk2` | SM4 | — | ⬜ |
+| SM5 | E2E SE01–SE15, escritos antes da tela (`tests/e2e/social.spec.ts`, `tests/e2e/support/`) | `wk2` | SM0 | SM1, SM2, SM4 | ⬜ |
+| SM6 | Integração: E2E SE01–SE15 + KE01–KE10 + E01–E09 verdes, auditoria das regras, revisão independente, prints, ajustes pequenos, PRs e squash merge | Manager + `wk3` (ajustes pequenos) | SM1–SM5 | — | ⬜ |
+| SM7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | SM6 | — | ⬜ |
+
+### Levas 2 e 3 — só depois da Leva 1 em uso (detalhar a spec antes)
+
+| Onda | Entrega | Executor sugerido | Depende de | Status |
+|------|---------|-------------------|------------|--------|
+| SM8 | Sub-aba "Hoje" (começar, entregar, cobrar), aviso no Dashboard, comentários no post (coleção própria) | `wk1` | SM7 | ⏸ |
+| SM9 | Sub-aba "Clientes": perfil da marca, meta de posts por mês, pendências do cliente (`fluxo_sm_brands`) | `wk1` + `wk2` (regras) | SM7 | ⏸ |
+| SM10 | Sub-aba "Ideias": captura rápida, etapa `idea` sem data, "virar post" | `wk2` | SM7 | ⏸ |
+
+**Por que este paralelismo é seguro.** SM1 (`firestore.rules`, `tests/rules/`),
+SM2/SM4/SM3 (`public/index.html`) e SM5 (`tests/e2e/`) tocam arquivos disjuntos, e
+nenhuma muda interface compartilhada: coleções, formato dos documentos,
+colunas, seletores e mensagens estão congelados na spec §9 desde a SM0. As três
+ondas de tela tocam o **mesmo arquivo** e os mesmos pontos (`showPage`,
+`renderCurrentPage`, menu), então são **sequenciais**: SM2 → SM4 → SM3 (a
+aprovação vem antes do calendário porque é o fluxo que os E2E SE07–SE12
+cobram). Nenhuma onda mexe em `package.json`, `package-lock.json`,
+`firebase.json`, `playwright.config.ts`, `vitest.config.ts` nem
+`tests/fixtures/`; se precisar, para e pede ao manager.
+
+**A `main` nunca fica com a aba pela metade.** Os PRs de SM2, SM4 e SM3 só são
+mergeados juntos na SM6, depois da integração verde (como no Kanban
+Comercial), para um deploy de emergência de outra coisa não publicar a aba
+incompleta. A SM1 pode entrar antes: regra nova só acrescenta coleções.
+
+**Por que este executor.** `wk1` fica com SM2 e SM4, que atravessam menu,
+sincronização com duas coleções, sessão, ficha, arrastar e papel de CEO.
+`wk2` fica com SM1 (regra já escrita na spec §5.2), SM5 (casos tabelados na
+§7.2) e SM3 (calendário com requisitos e seletores fechados, depois de SM2 e SM4
+prontas). `wk3` só recebe ajustes pontuais na SM6 e, como suas aprovações não
+são delegadas ao manager, só tarefas que editam arquivo (o manager roda os
+testes).
+
+**Portas.** Emuladores em portas fixas (Auth 9099, Firestore 8080) e
+Playwright na 5500 (reaproveita servidor que já esteja nela): só um worker roda
+emulador por vez, `wk1` não roda emuladores e, antes de qualquer E2E, o manager
+garante a 5500 livre ou servindo a worktree certa.
+
+## Onda SM0 — Fundação
+
+- **Objetivo**: congelar o que as ondas paralelas compartilham antes de qualquer código.
+- **Escopo**: `docs/specs/social-media.md`, `contracts/openapi.v1.yaml` (1.2.0),
+  este plano e o `NOTES.md`.
+- **Depende de / paralela com**: — (sequencial).
+- **Critérios de aceite**: spec com requisitos RS-01–RS-37, modelo, regras,
+  testes e §9; contrato carrega como YAML e bate com a §4; CI verde no PR.
+- **Goal command**: `/goal o PR da SM0 tem os checks "Varredura de segredos (gitleaks)" e "Check + dependências + regras do Firestore (emulador)" verdes, stop after 3 tries`
+
+## Onda SM1 — Regras de posts e decisões
+
+- **Objetivo**: liberar posts para membros ativos e decisões só para CEO ativo.
+- **Escopo**: `firestore.rules` (função `isCeo()` e os dois blocos da spec
+  §5.2, antes do bloco final que nega tudo) e `tests/rules/firestore.rules.test.ts`
+  (novo `describe` com SM01–SM09, reaproveitando os helpers e o `assertDenied`
+  estrito; a fixture já tem `ceo`, `ceo2`, `staff`, `inactive` e `noprofile`;
+  para SM08, desativar o perfil de um CEO com o contexto que ignora regras).
+- **Depende de / paralela com**: SM0 / paralela com SM2 e SM5.
+- **Critérios de aceite**: `npm run test:rules` termina com código 0 e lista
+  SM01–SM09, R01–R13, X01–X17 e K01–K07 como passed; `npm run check` verde;
+  auditoria do `firestore-rules-auditor` sem bloqueantes.
+- **Goal command**: `/goal npm run test:rules termina com código 0 e a saída lista SM01 a SM09, R01 a R13, X01 a X17 e K01 a K07 como passed, stop after 6 tries`
+
+## Onda SM2 — Tela Social Media: Produção
+
+- **Objetivo**: entregar RS-01, RS-03 a RS-24, RS-35 a RS-37 e RNS-01 a RNS-07
+  (sem a aba de aprovação, o calendário, as ações de CEO e as travas de
+  Agendado/Publicado da RS-15/RS-31, que são da SM4).
+- **Escopo**: só `public/index.html`, nos pontos da spec §3.2. Inclui o item de
+  menu da aprovação **oculto** (só aparece na SM4) e a sub-aba Calendário com um
+  contêiner vazio (preenchido na SM3). Lê só `fluxo_sm_posts`; a coluna
+  Aprovado fica vazia até a SM4.
+- **Depende de / paralela com**: SM0 / paralela com SM1 e SM5.
+- **Critérios de aceite**: `npm run check` verde; todos os `data-testid` da §4.7
+  e da §9 que pertencem a esta onda presentes; nenhum `<script src>` novo;
+  nenhum dado sem `escHtml`; nenhum `onclick` montado com dado; prazos da §4.4
+  conferidos por checagem em memória (Reels com D = 20 → Roteiro 13, Produção
+  15, Pronto 18, Aprovação 19). Comportamento provado na SM6 pelos E2E.
+- **Goal command**: `/goal npm run check termina com código 0 e cada data-testid de Produção e da ficha listado na spec social-media §4.7 e §9 aparece em public/index.html, stop after 8 tries`
+
+## Onda SM4 — Aprovação
+
+- **Objetivo**: entregar RS-02, RS-25 a RS-31 e a coluna Aprovado derivada (§4.2, §4.3).
+- **Escopo**: `public/index.html`: listener de `fluxo_sm_reviews`, página
+  `#page-smapproval` (fila e contador), `#smChangesModal`, botões de CEO na
+  ficha, derivação das colunas, aviso de "mexeu, aprova de novo", travas de
+  Agendado/Publicado e `applyIdentity`/`showPage` para esconder a aba de quem
+  não é CEO.
+- **Depende de / paralela com**: SM2 (mesmo arquivo) / paralela com SM1 e SM5.
+- **Critérios de aceite**: `npm run check` verde; testids da fila, do pedido de
+  ajuste e dos botões de CEO presentes; checagem em memória da derivação de
+  colunas (review + decisão approved da mesma revision → Aprovado; revision
+  diferente → Em aprovação).
+- **Goal command**: `/goal npm run check termina com código 0 e os data-testid nav-sm-approval, sm-approval-badge, sm-queue, sm-queue-item, sm-queue-approve, sm-queue-changes, sm-changes-modal, sm-changes-comment, sm-changes-confirm, sm-changes-error, sm-approve, sm-request-changes e sm-review-status aparecem em public/index.html, stop after 8 tries`
+
+## Onda SM3 — Calendário
+
+- **Objetivo**: entregar RS-32 a RS-34.
+- **Escopo**: `public/index.html`: render da sub-aba Calendário em `#smCalendar`
+  (grade do mês na convenção da Agenda Mensal, posts por dia com a cor da coluna,
+  clique abre a ficha, clique em dia vazio cria com a data, contagem por semana
+  e "Semana sem posts").
+- **Depende de / paralela com**: SM4 (mesmo arquivo) / —.
+- **Critérios de aceite**: `npm run check` verde; testids `sm-calendar`,
+  `sm-cal-prev`, `sm-cal-next`, `sm-cal-today`, `sm-cal-day`, `sm-cal-post` e
+  `sm-cal-week-empty` presentes.
+- **Goal command**: `/goal npm run check termina com código 0 e os data-testid sm-calendar, sm-cal-prev, sm-cal-next, sm-cal-today, sm-cal-day, sm-cal-post e sm-cal-week-empty aparecem em public/index.html, stop after 6 tries`
+
+## Onda SM5 — E2E de Social Media (test-first)
+
+- **Objetivo**: transformar a §7.2 em testes Playwright antes da tela.
+- **Escopo**: `tests/e2e/social.spec.ts` e helpers em `tests/e2e/support/`
+  (lista própria de testids, leitura de `fluxo_sm_posts` e `fluxo_sm_reviews`
+  pelo REST do emulador, permissão de clipboard no contexto do SE06).
+- **Depende de / paralela com**: SM0 / paralela com SM1, SM2 e SM4.
+- **Critérios de aceite**: `npm run check` verde (tipos estritos); contra a
+  `main` sem a tela, SE01–SE15 falham pelo motivo certo (seletor ausente) e
+  E01–E09 e KE01–KE10 passam.
+- **Goal command**: `/goal npm run check termina com código 0 e npm run test:e2e lista E01 a E09 e KE01 a KE10 como passed e SE01 a SE15 como failed por seletor ausente, stop after 6 tries`
+
+## Onda SM6 — Integração
+
+- **Objetivo**: provar a Leva 1 inteira e levá-la à `main`.
+- **Escopo**: branch de integração com SM1+SM2+SM4+SM3+SM5; correções pequenas
+  (`wk3`) ou maiores (de volta ao `wk1`/`wk2`); prints claro/escuro em 1920,
+  1440, 1366 e 390 px; revisão independente; auditoria das regras.
+- **Depende de / paralela com**: SM1–SM5 / —.
+- **Critérios de aceite**: `npm run test:e2e` com SE01–SE15, KE01–KE10 e E01–E09
+  passed; `npm run test:rules` verde; revisão e auditoria sem bloqueantes; PRs
+  com CI verde e squash merge.
+- **Goal command**: `/goal npm run test:e2e termina com código 0 listando SE01 a SE15, KE01 a KE10 e E01 a E09 como passed, e npm run test:rules termina com código 0, stop after 8 tries`
+
+## Onda SM7 — Publicação
+
+- **Objetivo**: colocar a Leva 1 no ar sem derrubar ninguém.
+- **Escopo**: `npx firebase deploy --only firestore:rules --project prod` e,
+  **só depois**, `npx firebase deploy --only hosting --project prod`, da `main`
+  com CI verde e **com confirmação explícita do usuário**.
+- **Critérios de aceite**: regras no ar com as duas coleções; sem login, 403 em
+  posts e decisões; domínio com o mesmo sha256 do `public/index.html` da
+  `main`; um CEO e uma pessoa da equipe fazem o ciclo criar → enviar → aprovar
+  com um post de teste.
 - **Goal command**: manual (passos de produção ficam fora do goal loop).
 
 ## Notas de execução

@@ -66,7 +66,16 @@ Leia antes de começar; atualize antes de encerrar.
   `main` `64f3d40`, com confirmação do usuário: regras primeiro, depois o
   Hosting; quadro sem rolagem horizontal no computador (#32). Falta o
   usuário entrar em produção e criar/apagar uma oportunidade de teste.
-  Pendente: o usuário pediu **duas** abas e só descreveu esta (Q-K1).
+  A "segunda aba" (Q-K1) é a de Social Media (abaixo).
+- **Social Media (desde 2026-12-03)**: aba "Social Media" (Produção,
+  Calendário; depois Hoje, Clientes, Ideias) e aba "Aprovação - Social Media"
+  só para CEOs ([spec](docs/specs/social-media.md)). Um post por documento em
+  `fluxo_sm_posts/{postId}`; decisão do CEO em `fluxo_sm_reviews/{postId}`,
+  que **só CEO grava** (regra `isCeo()`). Dor principal: prazo estourando na
+  produção (começo tardio e espera do cliente) → prazos por etapa calculados da
+  data de publicação e pedido de material com cobrança pronta. Ondas SM0–SM10
+  no plano; Leva 1 = SM0–SM7. Spec e ondas pelo manager; execução pelos
+  workers `wk1`/`wk2`/`wk3` conforme o perfil de cada um.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -112,6 +121,20 @@ Kanban Comercial ([spec](docs/specs/kanban-comercial.md)):
 | K5 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ✅ (2026-12-03, `64f3d40`) |
 | K6 | Proposta: oportunidade ganha vira cliente no Health Score | `wk1`, só com OK | ⏸ |
 
+Social Media ([spec](docs/specs/social-media.md)) — Leva 1:
+
+| Onda | Entrega | Executor | Status |
+|------|---------|----------|--------|
+| SM0 | Spec, contrato 1.2.0, plano | Manager | ⬜ |
+| SM1 | Regras `fluxo_sm_posts` / `fluxo_sm_reviews` (`isCeo()`) + SM01–SM10 | `wk2` | ⬜ |
+| SM2 | Tela Social Media — Produção (quadro, ficha, prazos, material, cobrança) | `wk1` | ⬜ |
+| SM4 | Aprovação (aba dos CEOs, fila, decisões, "mexeu, aprova de novo") | `wk1` | ⬜ |
+| SM3 | Calendário | `wk2` | ⬜ |
+| SM5 | E2E SE01–SE15 (test-first) | `wk2` | ⬜ |
+| SM6 | Integração, revisão, prints, PRs e merge | Manager + `wk3` | ⬜ |
+| SM7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
+| SM8–SM10 | Levas 2 e 3: Hoje + Dashboard + comentários; Clientes + meta; Ideias | — | ⏸ |
+
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 (testes E2E).
@@ -141,6 +164,9 @@ front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 | 2026-11-17 | Exclusivo de CEO é só a tela CEO View; o conteúdo dela (tarefas por pessoa) a equipe já vê em Tarefas, Agenda Semanal e Kanban → sem mudança nas regras | Resposta do usuário; spec §3.4 |
 | 2026-12-03 | Kanban Comercial com um documento por oportunidade (`fluxo_deals/{dealId}`, id `crypto.randomUUID()`), mesmo envelope e mesmo padrão de `fluxo_clients`; contrato 1.1.0 (aditivo) | Spec kanban-comercial §3.1 |
 | 2026-12-03 | Padrões adotados sob delegação (revisáveis): todo membro vê, edita e exclui oportunidades; etapas Lead → Qualificação → Reunião → Proposta → Negociação → Ganho/Perdido; um valor só, sem recorrência | Spec kanban-comercial §8 |
+| 2026-12-03 | Social Media: posts de clientes **e** da própria VRA; arquivos no Google Drive (só o link); sem publicação automática; aprovação por **qualquer um dos CEOs**, e a Júlia aprova os próprios posts; aba de aprovação separada, só para CEOs | Respostas do usuário; spec social-media §1 |
+| 2026-12-03 | Decisão de aprovação em documento próprio (`fluxo_sm_reviews`) que só CEO grava; a coluna "Aprovado" é derivada da decisão da mesma `revision` do post (editar conteúdo tira a aprovação) | Spec social-media §3.1, §4.2 |
+| 2026-12-03 | Prazos por etapa calculados da data de publicação e do formato (dias corridos), não gravados; Leva 1 = Produção, Calendário, Aprovação e pedido de material; Hoje/Clientes/Ideias depois | Conversa com o usuário; spec social-media §2.3, §4.4 |
 
 ## Questões em aberto
 
@@ -151,8 +177,9 @@ Detalhes e propostas na spec, §8.
 - ~~Q3~~ — padrão adotado: a equipe pode excluir clientes (R13).
 - ~~Q4~~ — resolvida: e-mails pessoais (Gmail) nas 4 contas.
 - **Q5** — "Manter conectado" opcional para computador compartilhado?
-- **Q-K1** — qual é a segunda aba nova? (o usuário pediu duas em 2026-12-03 e
-  só descreveu o Kanban Comercial). Outras do Kanban Comercial (Q-K2 a Q-K6) na
+- ~~Q-K1~~ — resolvida: a segunda aba é a de Social Media.
+- **Q-S1 a Q-S7** (Social Media) na spec, §8, com padrões adotados; a mais
+  importante é validar os prazos por formato (§4.4) com Luiza e Júlia. Outras do Kanban Comercial (Q-K2 a Q-K6) na
   spec, §8, com padrões adotados.
 - ~~Q6~~ — padrão adotado: Bruno e Júlia compartilham `routineId: routine`.
 
@@ -211,6 +238,17 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
+
+- Conversa antes de projetar (pedido do usuário): aba de Social Media "parecida
+  com o Notion". Respostas: posts de clientes e da VRA; quem mais usa são Luiza
+  e Júlia, que hoje se organizam pelo WhatsApp; aprovação pelos CEOs (qualquer
+  um; a Júlia aprova os próprios posts); aba de aprovação separada; o prazo
+  estoura **na produção**, por começar em cima da hora e por esperar o cliente.
+- Escritos pelo manager: `docs/specs/social-media.md` (RS-01–RS-37, regras com
+  `isCeo()`, testes SM01–SM10 e SE01–SE15), contrato 1.2.0 e ondas SM0–SM10
+  (nome com "SM" para não confundir com os pré-requisitos S1–S5 da Fase 1).
 
 ### 2026-12-03 — Kanban Comercial: spec e ondas (manager + wk1/wk2/wk3)
 
