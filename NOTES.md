@@ -55,6 +55,13 @@ Leia antes de começar; atualize antes de encerrar.
   mergeado (`07cccfb`) e **Hosting publicado em 2026-11-18** com confirmação
   do usuário (domínio entrega o mesmo sha256 da `main`). Execução pelos workers
   Codex `junin-1` e `junin02`; spec e ondas pelo manager.
+- **Kanban Comercial (desde 2026-12-03)**: aba nova de funil de vendas, logo
+  abaixo de "Agenda Mensal" ([spec](docs/specs/kanban-comercial.md)); uma
+  oportunidade por documento em `fluxo_deals/{dealId}`. Ondas K0–K6 no plano;
+  execução pelos workers Codex `wk1`, `wk2` e `wk3`; spec, contrato e ondas
+  pelo manager, com delegação total do usuário por 8 h. **Publicar: regras
+  primeiro, depois o Hosting** (spec §3.3), com confirmação do usuário.
+  Pendente: o usuário pediu **duas** abas e só descreveu esta (Q-K1).
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -88,6 +95,18 @@ Identidade visual VRA ([spec](docs/specs/identidade-visual.md)):
 | V4 | Correções de contraste, verde escuro `#1A4A09`, PR #20, merge | ✅ |
 | V5 | Publicar o Hosting (com confirmação) | ✅ (2026-11-18) |
 
+Kanban Comercial ([spec](docs/specs/kanban-comercial.md)):
+
+| Onda | Entrega | Executor | Status |
+|------|---------|----------|--------|
+| K0 | Spec, contrato `Deal` (v1.1.0), plano | Manager | ⬜ |
+| K1 | Regras `fluxo_deals` + testes K01–K08 | `wk2` | ⬜ |
+| K2 | Tela Kanban Comercial (`public/index.html`) | `wk1` | ⬜ |
+| K3 | E2E KE01–KE10 (test-first) | `wk2` | ⬜ |
+| K4 | Integração, revisão, PRs e merge | Manager + `wk3` | ⬜ |
+| K5 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ⬜ |
+| K6 | Proposta: oportunidade ganha vira cliente no Health Score | `wk1`, só com OK | ⏸ |
+
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 (testes E2E).
@@ -115,6 +134,8 @@ front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 | 2026-11-18 | Perfis `fluxo_users` criados pelo MCP do Firebase (create-only, ID = UID lido do Auth), com confirmação do usuário em cada gravação | Conversa do cutover |
 | 2026-11-18 | Regras completas publicadas antes do primeiro acesso de Júlia, Vinicius e Luiza (perfis iguais ao do Bruno, já testado; o reset de senha não depende das regras) | Decisão do usuário |
 | 2026-11-17 | Exclusivo de CEO é só a tela CEO View; o conteúdo dela (tarefas por pessoa) a equipe já vê em Tarefas, Agenda Semanal e Kanban → sem mudança nas regras | Resposta do usuário; spec §3.4 |
+| 2026-12-03 | Kanban Comercial com um documento por oportunidade (`fluxo_deals/{dealId}`, id `crypto.randomUUID()`), mesmo envelope e mesmo padrão de `fluxo_clients`; contrato 1.1.0 (aditivo) | Spec kanban-comercial §3.1 |
+| 2026-12-03 | Padrões adotados sob delegação (revisáveis): todo membro vê, edita e exclui oportunidades; etapas Lead → Qualificação → Reunião → Proposta → Negociação → Ganho/Perdido; um valor só, sem recorrência | Spec kanban-comercial §8 |
 
 ## Questões em aberto
 
@@ -125,6 +146,9 @@ Detalhes e propostas na spec, §8.
 - ~~Q3~~ — padrão adotado: a equipe pode excluir clientes (R13).
 - ~~Q4~~ — resolvida: e-mails pessoais (Gmail) nas 4 contas.
 - **Q5** — "Manter conectado" opcional para computador compartilhado?
+- **Q-K1** — qual é a segunda aba nova? (o usuário pediu duas em 2026-12-03 e
+  só descreveu o Kanban Comercial). Outras do Kanban Comercial (Q-K2 a Q-K6) na
+  spec, §8, com padrões adotados.
 - ~~Q6~~ — padrão adotado: Bruno e Júlia compartilham `routineId: routine`.
 
 ## Riscos conhecidos
@@ -182,6 +206,15 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-03 — Kanban Comercial: spec e ondas (manager + wk1/wk2/wk3)
+
+- Pedido: duas abas novas; a primeira é um kanban comercial abaixo de "Agenda
+  Mensal". Spec, contrato e ondas pelo manager; execução pelos workers Codex
+  (`wk1` GPT-6.2-Sol high: tarefas que cruzam várias partes; `wk2` GPT-6.1
+  Terra medium: tarefa mastigada; `wk3` GPT-6-Luna high: só ajustes pequenos).
+- Escritos: `docs/specs/kanban-comercial.md`, contrato 1.1.0 (`Deal`,
+  `DealDocument`), ondas K0–K6 no plano.
 
 ### 2026-11-18 (tarde) — identidade visual VRA (manager + juninhos)
 
