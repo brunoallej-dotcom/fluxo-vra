@@ -83,7 +83,7 @@ test('CWE06 atrasos respeitam início, futuro e domingo', async ({ page }) => {
   await expect(late).toHaveCount(6);
   for (const id of ['mon_creative_request', 'mon_group_message', 'mon_cs_message', 'mon_report_prepared', 'tue_report_sent', 'tue_audience_optimized'])
     await expect(check(page, id)).toHaveAttribute('data-late', 'true');
-  await expect(check(page, 'mon_report_prepared')).toContainText('atrasado');
+  await expect(page.locator('label', { has: check(page, 'mon_report_prepared') })).toContainText('atrasado');
   await cw(page, 'cw-week-next').click(); await expect(cw(page, 'cw-week-label')).toContainText('14/12'); await expect(late).toHaveCount(0);
   await cw(page, 'cw-week-prev').click(); await cw(page, 'cw-week-prev').click(); await cw(page, 'cw-week-prev').click();
   await expect(cw(page, 'cw-week-label')).toContainText('23/11'); await expect(late).toHaveCount(0);
