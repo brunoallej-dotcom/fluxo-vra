@@ -95,6 +95,8 @@ Leia antes de começar; atualize antes de encerrar.
   apaga. **Spec e ondas aprovadas pelo usuário em 2026-12-07** (com os
   padrões da §8). Ondas CW0–CW9; Leva 1 = CW0–CW7. Execução pelos workers
   `wk1`/`wk2`/`wk3`, com **`wk4` revisando toda entrega** antes do merge.
+  **CW0–CW6 na `main` (#39, #40, #41); ainda NÃO publicada.** Falta a CW7,
+  com confirmação do usuário: `firestore:rules` primeiro, depois `hosting`.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -164,7 +166,7 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ✅ aprovada (PR da CW6) |
 | CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
 | CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
-| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | 🔄 E2E 50/50, regras 52/52 |
+| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ✅ (#41; E2E 50/50, regras 52/52) |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
@@ -335,7 +337,10 @@ Detalhes e propostas na spec, §8.
   desabilitado enquanto a semana carrega (RCW-12a e RCW-25 atualizadas).
 - CW6, integração (`integ/clientweek`): `test:e2e` 50/50, `test:rules`
   52/52, `test:hooks` 46/46, `test:hosting` ok; `firestore-rules-auditor`
-  sem bloqueantes (as notas foram para os riscos e a §6).
+  sem bloqueantes (as notas foram para os riscos e a §6). 48 prints
+  claro/escuro (1920/1440/1366/390) e mais 5 de celular depois de dois
+  ajustes de CSS (FAB desabilitado apagado; rótulo da semana numa linha só).
+  Aprovação final do `wk4`; PR #41 com CI verde e squash merge.
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 
