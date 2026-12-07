@@ -2643,8 +2643,8 @@ function syncTrack(promise, {silentError = false} = {}) {
   const session = window._session;
   SYNC.pending++;
   if (SYNC.state !== 'err') syncSet('saving', 'Salvando no banco de dados…');
-  const slowMessage = 'O servidor não confirmou a gravação em 10s. Pode estar sem internet.';
-  const slow = sessionTimeout(() => syncSet('warn', silentError ? slowMessage : slowMessage + ' O que você salvou ainda não chegou ao time.'), 10000);
+  const slowMessage = 'O servidor não confirmou a gravação em 10s. Pode estar sem internet';
+  const slow = sessionTimeout(() => syncSet('warn', silentError ? slowMessage + '.' : slowMessage + '; o que você salvou ainda não chegou ao time.'), 10000);
   const settle = () => {
     clearTimeout(slow);
     sessionTimeouts.delete(slow);
@@ -2704,10 +2704,7 @@ function syncSnapshotOk(snap) { if (!snap.metadata.fromCache && !SYNC.writeFaile
 window.addEventListener('offline', () => {
   if (!window._session) return;
   cwRenderWeekStatus();
-  const message = document.getElementById('page-clientweek').classList.contains('active')
-    ? 'Sem conexão com a internet.'
-    : 'Sem conexão com a internet. O que você salvar fica só neste navegador.';
-  syncSet('err', message);
+  syncSet('err', 'Sem conexão com a internet. O que você salvar fica só neste navegador.');
 });
 window.addEventListener('online', () => {
   if (!window._session) return;
