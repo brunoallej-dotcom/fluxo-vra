@@ -95,8 +95,10 @@ Leia antes de começar; atualize antes de encerrar.
   apaga. **Spec e ondas aprovadas pelo usuário em 2026-12-07** (com os
   padrões da §8). Ondas CW0–CW9; Leva 1 = CW0–CW7. Execução pelos workers
   `wk1`/`wk2`/`wk3`, com **`wk4` revisando toda entrega** antes do merge.
-  **CW0–CW6 na `main` (#39, #40, #41); ainda NÃO publicada.** Falta a CW7,
-  com confirmação do usuário: `firestore:rules` primeiro, depois `hosting`.
+  **No ar desde 2026-12-07 (CW7)**, da `main` `1318e32` (#39, #40, #41):
+  regras primeiro, depois o Hosting, com confirmação do usuário. Falta só o
+  uso real pela equipe (acompanhar um cliente, marcar, preencher, copiar).
+  Leva 2 (CW8–CW9) só depois da Leva 1 em uso.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -167,7 +169,7 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
 | CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
 | CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ✅ (#41; E2E 50/50, regras 52/52) |
-| CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
+| CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ✅ (no ar, `1318e32`) |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
@@ -341,6 +343,15 @@ Detalhes e propostas na spec, §8.
   claro/escuro (1920/1440/1366/390) e mais 5 de celular depois de dois
   ajustes de CSS (FAB desabilitado apagado; rótulo da semana numa linha só).
   Aprovação final do `wk4`; PR #41 com CI verde e squash merge.
+- Usuário viu a aba no servidor local (emuladores, dados fictícios) e pediu
+  explicação simples da rotina × números, do custo e do "Copiar para IA";
+  depois confirmou a publicação ("Pode subir pro ar").
+- CW7: da `main` `1318e32` com CI verde, regras publicadas primeiro (só
+  acréscimo das duas coleções; conferidas no ar pelo MCP, iguais à `main`;
+  sem login, 403 em `fluxo_cw_profiles` e `fluxo_cw_weeks`), depois o
+  Hosting. `crm.somosvra.com.br` e `fluxo-app-59174.web.app` servem o mesmo
+  sha256 do `public/index.html` da `main`, com a aba nova e os cabeçalhos de
+  segurança.
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 
