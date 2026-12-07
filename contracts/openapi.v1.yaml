@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.2.0
+  version: 1.3.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
@@ -165,6 +165,30 @@ components:
         Só CEO ativo grava ou apaga (regra isCeo()). Desde a v1.2.0.
       x-decoded-schema:
         $ref: '#/components/schemas/SocialReview'
+
+    ClientWeekProfileDocument:
+      allOf:
+        - $ref: '#/components/schemas/StoredDocument'
+      x-firestore-path: fluxo_cw_profiles/{clientId}
+      description: |
+        Ficha de um cliente acompanhado na aba Semana do Cliente (desde a
+        v1.3.0, só aditivo). {clientId} = String(client.id) de fluxo_clients.
+        Todo membro ativo lê e grava; ninguém apaga. Spec:
+        docs/specs/semana-do-cliente.md.
+      x-decoded-schema:
+        $ref: '#/components/schemas/ClientWeekProfile'
+
+    ClientWeekDocument:
+      allOf:
+        - $ref: '#/components/schemas/StoredDocument'
+      x-firestore-path: fluxo_cw_weeks/{weekId}
+      description: |
+        Uma semana de um cliente na aba Semana do Cliente (desde a v1.3.0, só
+        aditivo). {weekId} = <segunda-feira AAAA-MM-DD>_<clientId>, para o app
+        ler todos os clientes de um intervalo de datas pela ordem do id. Todo
+        membro ativo lê e grava; ninguém apaga.
+      x-decoded-schema:
+        $ref: '#/components/schemas/ClientWeek'
 
     DateString:
       type: string
@@ -651,3 +675,143 @@ components:
               description: Decisões anteriores, mais recente primeiro.
               items:
                 $ref: '#/components/schemas/SocialReviewDecision'
+
+    ClientWeekGoalId:
+      type: string
+      pattern: '^[a-z0-9_]{1,40}$'
+      description: |
+        Id de objetivo. Hoje: followers, messages, awareness (CW_GOALS, spec
+        §4.3). Ids desconhecidos são preservados ao gravar, para objetivos
+        novos não precisarem de migração.
+
+    ClientWeekGoalPlan:
+      type: object
+      description: Linha da ficha do cliente para um objetivo.
+      required: [goalId, enabled, challenge, campaigns, tracking, strategies]
+      properties:
+        goalId:
+          $ref: '#/components/schemas/ClientWeekGoalId'
+        enabled:
+          type: boolean
+          description: "Este cliente tem esse objetivo."
+        challenge:
+          type: string
+          maxLength: 1000
+        campaigns:
+          type: string
+          maxLength: 1000
+        tracking:
+          type: string
+          maxLength: 1000
+          description: Acompanhamento detalhado; link só é clicável via hsSafeUrl.
+        strategies:
+          type: string
+          maxLength: 1000
+
+    ClientWeekProfile:
+      type: object
+      description: |
+        Ficha do cliente acompanhado. O app grava sempre todos os campos.
+        Leitor tolerante: exige clientId texto não vazio e goals lista; o resto
+        recebe o padrão da spec (§4.1).
+      required: [clientId, active, goals, startedAt, createdBy]
+      properties:
+        clientId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Igual ao {clientId} do documento.
+        active:
+          type: boolean
+          description: false = parou de acompanhar (o histórico fica).
+        goals:
+          type: array
+          maxItems: 20
+          description: Um item por goalId, sem repetir.
+          items:
+            $ref: '#/components/schemas/ClientWeekGoalPlan'
+        startedAt:
+          oneOf:
+            - $ref: '#/components/schemas/DateString'
+            - type: 'null'
+        createdBy:
+          type: string
+          description: personId de quem começou a acompanhar.
+
+    ClientWeekEntry:
+      type: object
+      description: Números de um objetivo numa semana. O custo é derivado, nunca gravado.
+      required: [goalId, testDone, testResult, newCreatives, bestCreative, clientRequest,
+                 clientAction, result, investment, note]
+      properties:
+        goalId:
+          $ref: '#/components/schemas/ClientWeekGoalId'
+        testDone:
+          type: string
+          maxLength: 500
+        testResult:
+          type: string
+          maxLength: 500
+        newCreatives:
+          oneOf:
+            - type: integer
+              minimum: 0
+              maximum: 999
+            - type: 'null'
+        bestCreative:
+          type: string
+          maxLength: 500
+          description: Link só é clicável via hsSafeUrl.
+        clientRequest:
+          type: string
+          maxLength: 500
+        clientAction:
+          type: string
+          maxLength: 500
+        result:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          description: Novos seguidores, mensagens recebidas ou alcance, conforme o objetivo.
+        investment:
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: 'null'
+          description: Reais, arredondado a 2 casas.
+        note:
+          type: string
+          maxLength: 1000
+
+    ClientWeek:
+      type: object
+      description: |
+        Uma semana de um cliente: rotina marcada e números por objetivo. O app
+        grava sempre todos os campos e, ao gravar, parte do estado mais recente
+        e troca só o que a pessoa mudou (spec §3.3).
+      required: [id, clientId, weekStart, entries, checklistDone]
+      properties:
+        id:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}_[A-Za-z0-9_-]{1,64}$'
+          description: weekStart + "_" + clientId; igual ao {weekId} do documento.
+        clientId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+        weekStart:
+          $ref: '#/components/schemas/DateString'
+          description: Segunda-feira da semana (data local).
+        entries:
+          type: array
+          maxItems: 20
+          description: Um item por goalId, sem repetir.
+          items:
+            $ref: '#/components/schemas/ClientWeekEntry'
+        checklistDone:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          description: Ids de CW_CHECKLIST marcados (spec §4.4); desconhecidos são preservados.
+          items:
+            type: string
+            pattern: '^[a-z0-9_]{1,40}$'

@@ -2,8 +2,9 @@
 
 > Specs de origem: [`docs/specs/autenticacao-multiusuario.md`](../specs/autenticacao-multiusuario.md)
 > (Fase 1, ondas 0–4b), [`docs/specs/identidade-visual.md`](../specs/identidade-visual.md)
-> (V1–V5, C1), [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6)
-> e [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10).
+> (V1–V5, C1), [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6),
+> [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10)
+> e [`docs/specs/semana-do-cliente.md`](../specs/semana-do-cliente.md) (CW0–CW9).
 > Este arquivo é a fonte da verdade do roadmap de ondas; a tabela do
 > `NOTES.md` espelha a coluna Status.
 
@@ -477,6 +478,189 @@ garante a 5500 livre ou servindo a worktree certa.
   posts e decisões; domínio com o mesmo sha256 do `public/index.html` da
   `main`; um CEO e uma pessoa da equipe fazem o ciclo criar → enviar → aprovar
   com um post de teste.
+- **Goal command**: manual (passos de produção ficam fora do goal loop).
+
+## Semana do Cliente (2026-12-07)
+
+> Spec: [`docs/specs/semana-do-cliente.md`](../specs/semana-do-cliente.md).
+> **Aprovado pelo usuário em 2026-12-07.** Spec, contrato e ondas pelo
+> manager (Claude Code); execução pelos workers conforme o perfil definido pelo
+> usuário: `wk1` (tarefa que cruza várias partes), `wk2` (tarefa já
+> mastigada), `wk3` (só ajuste pequeno e isolado) e **`wk4` (revisor: revisa
+> tudo o que os outros entregam, devolve para ajuste até aprovar e só então
+> passa o resultado ao manager)**. Cada onda numa worktree própria em
+> `.claude/worktrees/`, criada pelo manager.
+
+### Leva 1 — Painel da semana, rotina, números, mês e cópia para a IA
+
+| Onda | Entrega | Executor | Revisão | Depende de | Paralela com | Status |
+|------|---------|----------|---------|------------|--------------|--------|
+| CW0 | Fundação: spec aprovada, contrato 1.3.0 (`ClientWeek*`), plano, `NOTES.md` | Manager | `wk4` | — | — | 🟡 (aprovada em 2026-12-07; PR em revisão) |
+| CW1 | Regras `fluxo_cw_profiles` e `fluxo_cw_weeks` + testes CW01–CW07 (`firestore.rules`, `tests/rules/`) | `wk2` | `wk4` + `firestore-rules-auditor` | CW0 | CW2, CW3, CW5 | ⏳ |
+| CW2 | Base da aba: import `query`/`where`/`documentId`, menu, página, seletor de semana (§4.5), listeners (fichas + semanas por intervalo), painel da semana, acompanhar / ficha / parar, sub-aba Ficha, sessão (`public/index.html`) | `wk1` | `wk4` | CW0 | CW1, CW5 | ⏳ |
+| CW3 | Semana do cliente: rotina por dia com "atrasado", cartões dos objetivos com custo, modal "Números da semana" com validação e gravação que troca só o que mudou (`public/index.html`) | `wk1` | `wk4` | CW2 | CW1, CW5 | ⏳ |
+| CW4 | Sub-aba Mês (tabela por objetivo com total) e "Copiar para IA" (modelo da §4.6) (`public/index.html`) | `wk2` | `wk4` | CW3 | — | ⏳ |
+| CW5 | E2E CWE01–CWE14, escritos antes da tela (`tests/e2e/clientweek.spec.ts`, `tests/e2e/support/`) | `wk2` | `wk4` | CW0 | CW1, CW2, CW3 | ⏳ |
+| CW6 | Integração: E2E CWE01–CWE14 + SE01–SE15 + KE01–KE10 + E01–E09 verdes, regras verdes, auditoria, revisão final, prints, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | `wk4` (aprovação final) | CW1–CW5 | — | ⏳ |
+| CW7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | — | CW6 | — | ⏳ |
+
+### Leva 2 — só depois da Leva 1 em uso (detalhar a spec antes)
+
+| Onda | Entrega | Executor sugerido | Depende de | Status |
+|------|---------|-------------------|------------|--------|
+| CW8 | Objetivos novos pela tela, itens da rotina e texto da instrução da IA editáveis (`fluxo_cw_settings/catalog`) | `wk1` + `wk2` (regras) | CW7 | ⏸ |
+| CW9 | Aviso no Dashboard (resumos não enviados, atrasados) e exportar o mês para o cliente | `wk2` | CW7 | ⏸ |
+
+**Como a revisão do `wk4` entra em cada onda.** O manager cria a worktree e
+manda a tarefa ao executor → o executor entrega → o manager passa a entrega ao
+`wk4` com a spec e os critérios de aceite da onda → o `wk4` revisa e, se não
+aprovar, devolve a lista de ajustes ao executor (direto ou pelo manager, se não
+alcançar o worker Codex) até aprovar → o `wk4` manda ao manager o resultado
+aprovado → o manager roda os gates (`npm run check`, `test:rules`, `test:e2e`)
+e só então abre o PR. Nada é mergeado sem a aprovação do `wk4` **e** os gates
+verdes.
+
+**Por que este paralelismo é seguro.** CW1 (`firestore.rules`, `tests/rules/`),
+CW2/CW3/CW4 (`public/index.html`) e CW5 (`tests/e2e/`) tocam arquivos
+disjuntos, e nenhuma muda interface compartilhada: coleções, formato dos
+documentos, catálogos, regra de semana, seletores e mensagens estão congelados
+na spec §9 desde a CW0. As três ondas de tela tocam o **mesmo arquivo** e os
+mesmos pontos (`showPage`, `renderCurrentPage`, menu, listeners), então são
+**sequenciais**: CW2 → CW3 → CW4. Nenhuma onda mexe em `package.json`,
+`package-lock.json`, `firebase.json`, `playwright.config.ts`,
+`vitest.config.ts` nem `tests/fixtures/`; se precisar, para e pede ao manager.
+
+**A `main` nunca fica com a aba pela metade.** Os PRs de CW2, CW3 e CW4 só são
+mergeados juntos na CW6, depois da integração verde (como na Social Media).
+CW1 e CW5 podem entrar antes: regra nova só acrescenta coleções, e o E2E novo
+não roda no CI.
+
+**Por que este executor.** `wk1` fica com CW2 e CW3, que atravessam módulo do
+Firebase, menu, listener por intervalo, sessão, modais e a gravação que junta
+o que duas pessoas fizeram na mesma semana. `wk2` fica com CW1 (regra já
+escrita na spec §5.2), CW5 (casos tabelados na §7.2) e CW4 (tabela e texto
+com modelo fechado, depois de CW3 pronta); ordem do `wk2`: CW1 → CW5 → CW4.
+`wk3` só recebe ajustes pontuais na CW6 e, como suas aprovações não são
+delegadas ao manager, só tarefas que editam arquivo (o manager roda os
+testes). `wk4` não implementa: revisa toda onda.
+
+**Portas.** Emuladores em portas fixas (Auth 9099, Firestore 8080) e
+Playwright na 5500 (reaproveita servidor que já esteja nela): só um worker roda
+emulador por vez, `wk1` não roda emuladores e, antes de qualquer E2E, o manager
+garante a 5500 livre ou servindo a worktree certa.
+
+## Onda CW0 — Fundação
+
+- **Objetivo**: congelar o que as ondas paralelas compartilham antes de qualquer código.
+- **Escopo**: `docs/specs/semana-do-cliente.md`, `contracts/openapi.v1.yaml`
+  (1.3.0), este plano e o `NOTES.md`.
+- **Depende de / paralela com**: — (sequencial).
+- **Critérios de aceite**: spec aprovada pelo usuário com requisitos
+  RCW-01–RCW-29, modelo, regras, testes e §9; contrato carrega como YAML e
+  bate com a §4; CI verde no PR.
+- **Goal command**: `/goal o PR da CW0 tem os checks "Varredura de segredos (gitleaks)" e "Check + dependências + regras do Firestore (emulador)" verdes, stop after 3 tries`
+
+## Onda CW1 — Regras de fichas e semanas
+
+- **Objetivo**: liberar as duas coleções para membros ativos, com id validado e sem exclusão.
+- **Escopo**: `firestore.rules` (os dois blocos da spec §5.2, antes do bloco
+  final que nega tudo; comentário do topo citando a spec) e
+  `tests/rules/firestore.rules.test.ts` (novo `describe` com CW01–CW06,
+  reaproveitando os helpers e o `assertDenied` estrito; a fixture já tem `ceo`,
+  `staff`, `inactive` e `noprofile`; CW05 semeia os documentos com o contexto
+  que ignora regras).
+- **Depende de / paralela com**: CW0 / paralela com CW2, CW3 e CW5.
+- **Critérios de aceite**: `npm run test:rules` termina com código 0 e lista
+  CW01–CW06, R01–R13, X01–X17, K01–K07 e SM01–SM09 como passed; `npm run
+  check` verde; auditoria do `firestore-rules-auditor` sem bloqueantes;
+  aprovação do `wk4`.
+- **Goal command**: `/goal npm run test:rules termina com código 0 e a saída lista CW01 a CW06, R01 a R13, X01 a X17, K01 a K07 e SM01 a SM09 como passed, stop after 6 tries`
+
+## Onda CW2 — Base da aba
+
+- **Objetivo**: entregar RCW-01 a RCW-10, RCW-18 a RCW-22, RCW-28, RCW-29 e
+  RNCW-01 a RNCW-07 (sem rotina, números, mês e cópia, que são da CW3 e CW4).
+- **Escopo**: só `public/index.html`, nos pontos da spec §3.2. Funções de data
+  da §4.5 (`cwWeekStart`, `cwWeekMonth`, `cwWeeksOfMonth`, rótulo) com datas
+  locais; catálogos `CW_GOALS` e `CW_CHECKLIST` completos; leitores tolerantes
+  que preservam itens desconhecidos. O painel já mostra rotina, atrasados,
+  números e resumo a partir das semanas lidas (a contagem é a mesma que a CW3
+  usa). As sub-abas Semana e Mês nascem com contêineres vazios (preenchidos na
+  CW3 e na CW4).
+- **Depende de / paralela com**: CW0 / paralela com CW1 e CW5.
+- **Critérios de aceite**: `npm run check` verde; os `data-testid` da §9 que
+  pertencem a esta onda e os da ficha (§4.7) presentes; nenhum `<script src>`
+  novo e o Firebase só em 10.12.0; nenhum dado sem `escHtml`; nenhum `onclick`
+  montado com dado; a tabela de exemplos da §4.5 conferida por checagem em
+  memória; aprovação do `wk4`. Comportamento provado na CW6 pelos E2E.
+- **Goal command**: `/goal npm run check termina com código 0 e cada data-testid do painel, do seletor de semana e da ficha listado na spec semana-do-cliente §4.7 e §9 aparece em public/index.html, stop after 8 tries`
+
+## Onda CW3 — Rotina e números da semana
+
+- **Objetivo**: entregar RCW-11 a RCW-17.
+- **Escopo**: `public/index.html`: sub-aba Semana (rotina por dia e grupo, com
+  "atrasado"; cartões dos objetivos com custo da §4.3), `#cwNumbersModal` com
+  validação, aviso de descarte e gravação que parte do estado mais recente e
+  troca só os objetivos alterados (§3.3); marcar item grava na hora pelo mesmo
+  caminho.
+- **Depende de / paralela com**: CW2 (mesmo arquivo) / paralela com CW1 e CW5.
+- **Critérios de aceite**: `npm run check` verde; testids `cw-check`,
+  `cw-goal-card`, `cw-cost`, `cw-edit-numbers`, os do modal de números (§4.7)
+  presentes; checagem em memória da junção (semana com item marcado + modal
+  aberto antes da marcação → salvar mantém o item) e do custo (40 e 100 →
+  R$ 2,50; alcance 10 000 e 50 → R$ 5,00 por mil; resultado 0 → "—");
+  aprovação do `wk4`.
+- **Goal command**: `/goal npm run check termina com código 0 e os data-testid cw-check, cw-goal-card, cw-cost, cw-edit-numbers, cw-numbers-modal, cw-numbers-goal, cw-numbers-save, cw-numbers-error e os nove cw-f-* da spec semana-do-cliente §4.7 aparecem em public/index.html, stop after 8 tries`
+
+## Onda CW4 — Mês e cópia para a IA
+
+- **Objetivo**: entregar RCW-23 a RCW-27.
+- **Escopo**: `public/index.html`: sub-aba Mês em `cw-month` (tabela por
+  objetivo, linha por semana do mês, total, clique leva à semana) e botão
+  "Copiar para IA" com o texto exato da §4.6 (`CW_AI_PROMPT`, blocos por
+  objetivo, comparação com a semana anterior, ações marcadas).
+- **Depende de / paralela com**: CW3 (mesmo arquivo) / —.
+- **Critérios de aceite**: `npm run check` verde; testids `cw-month`,
+  `cw-month-table`, `cw-month-row`, `cw-month-total` e `cw-copy-ai` presentes;
+  checagem em memória do texto gerado para uma semana de exemplo (linhas vazias
+  omitidas, "(semana anterior: …)" só quando existe); aprovação do `wk4`.
+- **Goal command**: `/goal npm run check termina com código 0 e os data-testid cw-month, cw-month-table, cw-month-row, cw-month-total e cw-copy-ai aparecem em public/index.html, stop after 6 tries`
+
+## Onda CW5 — E2E da Semana do Cliente (test-first)
+
+- **Objetivo**: transformar a §7.2 em testes Playwright antes da tela.
+- **Escopo**: `tests/e2e/clientweek.spec.ts` e helpers em `tests/e2e/support/`
+  (lista própria de testids, semear cliente do Health Score e ler
+  `fluxo_cw_profiles` e `fluxo_cw_weeks` pelo REST do emulador, `page.clock`
+  para as datas, permissão de clipboard no contexto do CWE11).
+- **Depende de / paralela com**: CW0 / paralela com CW1, CW2 e CW3.
+- **Critérios de aceite**: `npm run check` verde (tipos estritos); contra a
+  `main` sem a tela, CWE01–CWE14 falham pelo motivo certo (seletor ausente) e
+  E01–E09, KE01–KE10 e SE01–SE15 passam; aprovação do `wk4`.
+- **Goal command**: `/goal npm run check termina com código 0 e npm run test:e2e lista E01 a E09, KE01 a KE10 e SE01 a SE15 como passed e CWE01 a CWE14 como failed por seletor ausente, stop after 6 tries`
+
+## Onda CW6 — Integração
+
+- **Objetivo**: provar a Leva 1 inteira e levá-la à `main`.
+- **Escopo**: branch de integração com CW1+CW2+CW3+CW4+CW5; correções pequenas
+  (`wk3`) ou maiores (de volta ao `wk1`/`wk2`); prints claro/escuro em 1920,
+  1440, 1366 e 390 px; revisão final do `wk4`; auditoria das regras.
+- **Depende de / paralela com**: CW1–CW5 / —.
+- **Critérios de aceite**: `npm run test:e2e` com CWE01–CWE14, SE01–SE15,
+  KE01–KE10 e E01–E09 passed; `npm run test:rules` verde; aprovação final do
+  `wk4` e auditoria sem bloqueantes; PRs com CI verde e squash merge.
+- **Goal command**: `/goal npm run test:e2e termina com código 0 listando CWE01 a CWE14, SE01 a SE15, KE01 a KE10 e E01 a E09 como passed, e npm run test:rules termina com código 0, stop after 8 tries`
+
+## Onda CW7 — Publicação
+
+- **Objetivo**: colocar a Leva 1 no ar sem derrubar ninguém.
+- **Escopo**: `npx firebase deploy --only firestore:rules --project prod` e,
+  **só depois**, `npx firebase deploy --only hosting --project prod`, da `main`
+  com CI verde e **com confirmação explícita do usuário**.
+- **Critérios de aceite**: regras no ar com as duas coleções; sem login, 403 em
+  fichas e semanas; domínio com o mesmo sha256 do `public/index.html` da
+  `main`; uma pessoa acompanha um cliente de teste, marca um item, preenche
+  números e copia o texto para a IA.
 - **Goal command**: manual (passos de produção ficam fora do goal loop).
 
 ## Notas de execução

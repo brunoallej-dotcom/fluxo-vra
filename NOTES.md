@@ -84,6 +84,17 @@ Leia antes de começar; atualize antes de encerrar.
   equipe fazerem o ciclo criar → enviar → aprovar com um post de teste, e
   validar a tabela de prazos (spec §4.4) com Luiza e Júlia. Levas 2 e 3
   (SM8–SM10) só depois da Leva 1 em uso.
+- **Semana do Cliente (desde 2026-12-07)**: aba nova que substitui a planilha
+  "Acompanhamento geral clientes tráfego" ([spec](docs/specs/semana-do-cliente.md)).
+  Painel da semana com todos os clientes acompanhados (rotina feita,
+  atrasados, números preenchidos, resumo enviado); por cliente, rotina de
+  segunda a sexta como checklist, números por objetivo (Seguidores, Mensagens,
+  Ser mais conhecido) com custo calculado, visão do mês e "Copiar para IA".
+  Ficha em `fluxo_cw_profiles/{clientId}` e semana em
+  `fluxo_cw_weeks/<segunda>_<clientId>`; todo membro lê e grava, ninguém
+  apaga. **Spec e ondas aprovadas pelo usuário em 2026-12-07** (com os
+  padrões da §8). Ondas CW0–CW9; Leva 1 = CW0–CW7. Execução pelos workers
+  `wk1`/`wk2`/`wk3`, com **`wk4` revisando toda entrega** antes do merge.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -143,6 +154,20 @@ Social Media ([spec](docs/specs/social-media.md)) — Leva 1:
 | SM7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | ✅ (2026-12-03, da `72b651e`) |
 | SM8–SM10 | Levas 2 e 3: Hoje + Dashboard + comentários; Clientes + meta; Ideias | — | ⏸ |
 
+Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
+
+| Onda | Entrega | Executor | Revisão | Status |
+|------|---------|----------|---------|--------|
+| CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | 🟡 |
+| CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ⏳ |
+| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ⏳ |
+| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ⏳ |
+| CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ⏳ |
+| CW5 | E2E CWE01–CWE14 (test-first) | `wk2` | `wk4` | ⏳ |
+| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ⏳ |
+| CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
+| CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
+
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 (testes E2E).
@@ -175,6 +200,9 @@ front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 | 2026-12-03 | Social Media: posts de clientes **e** da própria VRA; arquivos no Google Drive (só o link); sem publicação automática; aprovação por **qualquer um dos CEOs**, e a Júlia aprova os próprios posts; aba de aprovação separada, só para CEOs | Respostas do usuário; spec social-media §1 |
 | 2026-12-03 | Decisão de aprovação em documento próprio (`fluxo_sm_reviews`) que só CEO grava; a coluna "Aprovado" é derivada da decisão da mesma `revision` do post (editar conteúdo tira a aprovação) | Spec social-media §3.1, §4.2 |
 | 2026-12-03 | Prazos por etapa calculados da data de publicação e do formato (dias corridos), não gravados; Leva 1 = Produção, Calendário, Aprovação e pedido de material; Hoje/Clientes/Ideias depois | Conversa com o usuário; spec social-media §2.3, §4.4 |
+| 2026-12-07 | Semana do Cliente: nome dado pelo usuário; resumo por copiar e colar na IA que a pessoa quiser (sem chave paga); rotina como checklist marcado à mão; todos veem e preenchem; 3 objetivos fixos, com espaço para novos | Respostas do usuário; spec semana-do-cliente §1 |
+| 2026-12-07 | Uma semana de cliente por documento, id `<segunda>_<clientId>` (lê todos os clientes de um mês por intervalo de id, sem ler a coleção inteira); gravação parte do estado mais recente e troca só o que mudou; ninguém apaga | Spec semana-do-cliente §3.1, §3.3 |
+| 2026-12-07 | Padrões aprovados: aba depois da Social Media; semana pertence ao mês da quinta-feira; custo de "Ser mais conhecido" por mil alcançadas; 12 itens de rotina da aba "Rotinas"; clientes do Health Score | Aprovação do usuário; spec semana-do-cliente §8 |
 
 ## Questões em aberto
 
@@ -189,6 +217,8 @@ Detalhes e propostas na spec, §8.
 - **Q-S1 a Q-S7** (Social Media) na spec, §8, com padrões adotados; a mais
   importante é validar os prazos por formato (§4.4) com Luiza e Júlia. Outras do Kanban Comercial (Q-K2 a Q-K6) na
   spec, §8, com padrões adotados.
+- **Q-CW1 a Q-CW8** (Semana do Cliente) na spec, §8, aprovados como padrão;
+  a conferir com a equipe: os textos dos 12 itens da rotina (§4.4).
 - ~~Q6~~ — padrão adotado: Bruno e Júlia compartilham `routineId: routine`.
 
 ## Riscos conhecidos
@@ -246,6 +276,24 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-07 — Semana do Cliente: conversa, spec e ondas
+
+- O usuário pediu uma aba nova a partir da planilha "[Contribuição]
+  Acompanhamento geral clientes tráfego" (lida pelo conector do Google
+  Sheets): aba "Rotinas" (o que o cliente recebe e o que a agência faz de
+  segunda a sexta, mais o texto para o ChatGPT) e abas por cliente (ficha por
+  objetivo e, por mês, blocos Seguidores / Mensagens / Ser mais conhecido com
+  semanas 1–5). Viabilidade confirmada antes de projetar.
+- Respostas do usuário: nome "Semana do Cliente"; copiar e colar na IA;
+  rotina marcada pela pessoa; todos veem e preenchem; objetivos fixos com
+  opção de acrescentar depois. Delegação de 24h; workers `wk1`, `wk2`, `wk3`
+  (Codex) e `wk4` (Claude Code, revisor de toda entrega). A sessão do
+  terminal do usuário é o manager (o hook a tinha chamado de `wk4`).
+- Escritos pelo manager numa worktree a partir da `origin/main` (a pasta
+  principal estava na `6acdc40`, atrasada): `docs/specs/semana-do-cliente.md`
+  (RCW-01–RCW-29, regras, CW01–CW07, CWE01–CWE14), contrato 1.3.0 e ondas
+  CW0–CW9. **Aprovado pelo usuário** com os padrões da §8.
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 
