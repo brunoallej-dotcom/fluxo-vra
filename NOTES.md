@@ -163,7 +163,7 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ⏳ |
 | CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ⏳ |
 | CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ⏳ |
-| CW5 | E2E CWE01–CWE14 (test-first) | `wk2` | `wk4` | ⏳ |
+| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ⏳ |
 | CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ⏳ |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
@@ -292,8 +292,14 @@ Detalhes e propostas na spec, §8.
   terminal do usuário é o manager (o hook a tinha chamado de `wk4`).
 - Escritos pelo manager numa worktree a partir da `origin/main` (a pasta
   principal estava na `6acdc40`, atrasada): `docs/specs/semana-do-cliente.md`
-  (RCW-01–RCW-29, regras, CW01–CW07, CWE01–CWE14), contrato 1.3.0 e ondas
+  (RCW-01–RCW-29, regras, CW01–CW07, CWE01–CWE16), contrato 1.3.0 e ondas
   CW0–CW9. **Aprovado pelo usuário** com os padrões da §8.
+- Revisão do `wk4` na CW0: 2 bloqueantes corrigidos na spec (gravação da
+  semana por transação sobre a versão do servidor, controles desabilitados até
+  a resposta do servidor, marcar grava o estado e não inverte, nada pendente
+  sem internet; `validity.badInput` nos campos numéricos) e as sugestões
+  adotadas (domingo = 7, sem atrasado antes do `startedAt`, `cwMoney`,
+  listener de semanas ao abrir a página, E2E CWE15–CWE16 e asserts extras).
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 

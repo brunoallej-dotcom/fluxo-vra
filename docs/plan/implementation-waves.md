@@ -497,11 +497,11 @@ garante a 5500 livre ou servindo a worktree certa.
 |------|---------|----------|---------|------------|--------------|--------|
 | CW0 | Fundação: spec aprovada, contrato 1.3.0 (`ClientWeek*`), plano, `NOTES.md` | Manager | `wk4` | — | — | 🟡 (aprovada em 2026-12-07; PR em revisão) |
 | CW1 | Regras `fluxo_cw_profiles` e `fluxo_cw_weeks` + testes CW01–CW07 (`firestore.rules`, `tests/rules/`) | `wk2` | `wk4` + `firestore-rules-auditor` | CW0 | CW2, CW3, CW5 | ⏳ |
-| CW2 | Base da aba: import `query`/`where`/`documentId`, menu, página, seletor de semana (§4.5), listeners (fichas + semanas por intervalo), painel da semana, acompanhar / ficha / parar, sub-aba Ficha, sessão (`public/index.html`) | `wk1` | `wk4` | CW0 | CW1, CW5 | ⏳ |
-| CW3 | Semana do cliente: rotina por dia com "atrasado", cartões dos objetivos com custo, modal "Números da semana" com validação e gravação que troca só o que mudou (`public/index.html`) | `wk1` | `wk4` | CW2 | CW1, CW5 | ⏳ |
+| CW2 | Base da aba: import `query`/`where`/`documentId`/`runTransaction`, menu, página, seletor de semana (§4.5), listeners (fichas no login; semanas por intervalo ao abrir a página, com `cwRangeReady` e "Carregando a semana…"), painel da semana, acompanhar / ficha / parar, sub-aba Ficha, sessão (`public/index.html`) | `wk1` | `wk4` | CW0 | CW1, CW5 | ⏳ |
+| CW3 | Semana do cliente: rotina por dia com "atrasado", cartões dos objetivos com custo, modal "Números da semana" com validação, `cwSaveWeek` (transação sobre a versão do servidor, troca só o que mudou), controles desabilitados até a resposta do servidor, mensagens de falha (`public/index.html`) | `wk1` | `wk4` | CW2 | CW1, CW5 | ⏳ |
 | CW4 | Sub-aba Mês (tabela por objetivo com total) e "Copiar para IA" (modelo da §4.6) (`public/index.html`) | `wk2` | `wk4` | CW3 | — | ⏳ |
-| CW5 | E2E CWE01–CWE14, escritos antes da tela (`tests/e2e/clientweek.spec.ts`, `tests/e2e/support/`) | `wk2` | `wk4` | CW0 | CW1, CW2, CW3 | ⏳ |
-| CW6 | Integração: E2E CWE01–CWE14 + SE01–SE15 + KE01–KE10 + E01–E09 verdes, regras verdes, auditoria, revisão final, prints, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | `wk4` (aprovação final) | CW1–CW5 | — | ⏳ |
+| CW5 | E2E CWE01–CWE16, escritos antes da tela (`tests/e2e/clientweek.spec.ts`, `tests/e2e/support/`) | `wk2` | `wk4` | CW0 | CW1, CW2, CW3 | ⏳ |
+| CW6 | Integração: E2E CWE01–CWE16 + SE01–SE15 + KE01–KE10 + E01–E09 verdes, regras verdes, auditoria, revisão final, prints, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | `wk4` (aprovação final) | CW1–CW5 | — | ⏳ |
 | CW7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | — | CW6 | — | ⏳ |
 
 ### Leva 2 — só depois da Leva 1 em uso (detalhar a spec antes)
@@ -578,11 +578,16 @@ garante a 5500 livre ou servindo a worktree certa.
 
 ## Onda CW2 — Base da aba
 
-- **Objetivo**: entregar RCW-01 a RCW-10, RCW-18 a RCW-22, RCW-28, RCW-29 e
-  RNCW-01 a RNCW-07 (sem rotina, números, mês e cópia, que são da CW3 e CW4).
+- **Objetivo**: entregar RCW-01 a RCW-10, RCW-18 a RCW-22, RCW-28, RCW-29,
+  RNCW-01 a RNCW-07, a parte de carregamento da RCW-12a (`cwRangeReady`,
+  `cw-week-loading`) e a RCW-17 só para o "Acompanhamento detalhado" da ficha
+  em modo leitura (sem rotina, números, mês e cópia, que são da CW3 e CW4).
 - **Escopo**: só `public/index.html`, nos pontos da spec §3.2. Funções de data
   da §4.5 (`cwWeekStart`, `cwWeekMonth`, `cwWeeksOfMonth`, rótulo) com datas
-  locais; catálogos `CW_GOALS` e `CW_CHECKLIST` completos; leitores tolerantes
+  locais (regra de datas da RNCW-03); `cwMoney` (§4.3); listener de semanas
+  criado na primeira abertura da página, com `cwRangeReady` só depois de
+  snapshot com `fromCache === false`; leitor `isClientWeekData` exigindo
+  `id === snap.id`; catálogos `CW_GOALS` e `CW_CHECKLIST` completos; leitores tolerantes
   que preservam itens desconhecidos. O painel já mostra rotina, atrasados,
   números e resumo a partir das semanas lidas (a contagem é a mesma que a CW3
   usa). As sub-abas Semana e Mês nascem com contêineres vazios (preenchidos na
@@ -597,18 +602,25 @@ garante a 5500 livre ou servindo a worktree certa.
 
 ## Onda CW3 — Rotina e números da semana
 
-- **Objetivo**: entregar RCW-11 a RCW-17.
+- **Objetivo**: entregar RCW-11 a RCW-17 (a RCW-17 aqui é o "Melhor criativo"),
+  incluindo RCW-12a (desabilitar rotina e números enquanto `cwRangeReady` é
+  `false`) e RCW-12b (mensagens de falha).
 - **Escopo**: `public/index.html`: sub-aba Semana (rotina por dia e grupo, com
   "atrasado"; cartões dos objetivos com custo da §4.3), `#cwNumbersModal` com
-  validação, aviso de descarte e gravação que parte do estado mais recente e
-  troca só os objetivos alterados (§3.3); marcar item grava na hora pelo mesmo
-  caminho.
+  validação (inclusive `validity.badInput`), aviso de descarte e
+  `cwSaveWeek(weekId, mutate)` com `runTransaction` (§3.3): marcar item grava o
+  estado da caixa; salvar números troca só os objetivos alterados; sem internet
+  não grava e avisa.
 - **Depende de / paralela com**: CW2 (mesmo arquivo) / paralela com CW1 e CW5.
 - **Critérios de aceite**: `npm run check` verde; testids `cw-check`,
-  `cw-goal-card`, `cw-cost`, `cw-edit-numbers`, os do modal de números (§4.7)
-  presentes; checagem em memória da junção (semana com item marcado + modal
-  aberto antes da marcação → salvar mantém o item) e do custo (40 e 100 →
-  R$ 2,50; alcance 10 000 e 50 → R$ 5,00 por mil; resultado 0 → "—");
+  `cw-goal-card`, `cw-cost`, `cw-edit-numbers`, `cw-week-loading`, os do modal de números (§4.7)
+  presentes; checagem em memória: (a) `mutate` de marcar é idempotente (marcar
+  um item já marcado no servidor continua marcado); (b) `mutate` de números
+  sobre uma versão do servidor com item marcado e outro objetivo preenchido
+  mantém os dois; (c) semana vinda do cache, com o listener do intervalo ainda
+  sem resposta do servidor → rotina e "Preencher números" desabilitados;
+  (d) custo: 40 e 100 → R$ 2,50; alcance 10 000 e 50 → R$ 5,00 por mil;
+  resultado 0 → "—";
   aprovação do `wk4`.
 - **Goal command**: `/goal npm run check termina com código 0 e os data-testid cw-check, cw-goal-card, cw-cost, cw-edit-numbers, cw-numbers-modal, cw-numbers-goal, cw-numbers-save, cw-numbers-error e os nove cw-f-* da spec semana-do-cliente §4.7 aparecem em public/index.html, stop after 8 tries`
 
@@ -635,9 +647,9 @@ garante a 5500 livre ou servindo a worktree certa.
   para as datas, permissão de clipboard no contexto do CWE11).
 - **Depende de / paralela com**: CW0 / paralela com CW1, CW2 e CW3.
 - **Critérios de aceite**: `npm run check` verde (tipos estritos); contra a
-  `main` sem a tela, CWE01–CWE14 falham pelo motivo certo (seletor ausente) e
+  `main` sem a tela, CWE01–CWE16 falham pelo motivo certo (seletor ausente) e
   E01–E09, KE01–KE10 e SE01–SE15 passam; aprovação do `wk4`.
-- **Goal command**: `/goal npm run check termina com código 0 e npm run test:e2e lista E01 a E09, KE01 a KE10 e SE01 a SE15 como passed e CWE01 a CWE14 como failed por seletor ausente, stop after 6 tries`
+- **Goal command**: `/goal npm run check termina com código 0 e npm run test:e2e lista E01 a E09, KE01 a KE10 e SE01 a SE15 como passed e CWE01 a CWE16 como failed por seletor ausente, stop after 6 tries`
 
 ## Onda CW6 — Integração
 
@@ -646,10 +658,10 @@ garante a 5500 livre ou servindo a worktree certa.
   (`wk3`) ou maiores (de volta ao `wk1`/`wk2`); prints claro/escuro em 1920,
   1440, 1366 e 390 px; revisão final do `wk4`; auditoria das regras.
 - **Depende de / paralela com**: CW1–CW5 / —.
-- **Critérios de aceite**: `npm run test:e2e` com CWE01–CWE14, SE01–SE15,
+- **Critérios de aceite**: `npm run test:e2e` com CWE01–CWE16, SE01–SE15,
   KE01–KE10 e E01–E09 passed; `npm run test:rules` verde; aprovação final do
   `wk4` e auditoria sem bloqueantes; PRs com CI verde e squash merge.
-- **Goal command**: `/goal npm run test:e2e termina com código 0 listando CWE01 a CWE14, SE01 a SE15, KE01 a KE10 e E01 a E09 como passed, e npm run test:rules termina com código 0, stop after 8 tries`
+- **Goal command**: `/goal npm run test:e2e termina com código 0 listando CWE01 a CWE16, SE01 a SE15, KE01 a KE10 e E01 a E09 como passed, e npm run test:rules termina com código 0, stop after 8 tries`
 
 ## Onda CW7 — Publicação
 

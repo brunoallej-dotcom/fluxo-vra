@@ -73,7 +73,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-05 | A página abre no **painel**: uma linha por cliente acompanhado e ativo, com nome, **rotina** ("5/12" e barra de progresso), **atrasados** (quantidade, em vermelho; nada quando zero), **números** (uma bolinha por objetivo ativo: cheia quando preenchido, §4.2) e **resumo enviado** (✓ quando o item `fri_summary_sent` está marcado). |
 | RCW-06 | Ordem do painel: mais atrasados primeiro; empate em ordem alfabética do nome. |
-| RCW-07 | Botão **"＋ Acompanhar cliente"** na página (e no botão de ação do topo e no FAB do celular com a página aberta) abre a **ficha** vazia com a escolha do cliente (RCW-15). |
+| RCW-07 | Botão **"＋ Acompanhar cliente"** na página (e no botão de ação do topo e no FAB do celular com a página aberta) abre a **ficha** vazia com a escolha do cliente (RCW-18). |
 | RCW-08 | **Vazio**: sem cliente acompanhado → "Nenhum cliente acompanhado ainda. Clique em "＋ Acompanhar cliente" para começar." Sem cliente no Health Score → "Cadastre o cliente no Health Score primeiro." e o botão fica desabilitado. |
 | RCW-09 | Clicar numa linha abre o **cliente** (RCW-10) na mesma semana. |
 
@@ -88,17 +88,19 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 | ID | Requisito |
 |---|---|
 | RCW-11 | Na sub-aba Semana, a rotina aparece **por dia** (Segunda a Sexta) e, em cada dia, em dois grupos: **"Para o cliente"** e **"Na agência"**, com os itens do catálogo `CW_CHECKLIST` (§4.4), cada um com uma caixa de marcar. |
-| RCW-12 | **Marcar ou desmarcar** grava na hora (sem botão Salvar), partindo do estado mais recente da semana (§3.3), para não apagar o que outra pessoa marcou ou preencheu. |
-| RCW-13 | **Atrasado**: item não marcado de um dia que já passou (semana anterior à de hoje; ou semana de hoje com o dia da semana de hoje depois do dia do item) aparece com a marca **"atrasado"**. Semana futura nunca tem atrasado. É essa a contagem do painel (RCW-05). |
+| RCW-12 | **Marcar ou desmarcar** grava na hora (sem botão Salvar) **o estado da caixa** (marcada → o item entra; desmarcada → o item sai; nunca "inverte"), por uma transação que lê a versão do servidor antes de gravar (§3.3), para não apagar o que outra pessoa marcou ou preencheu. A caixa fica desabilitada enquanto grava. |
+| RCW-12a | **Semana carregando**: rotina e "Preencher números" ficam **desabilitados** até o listener do intervalo atual entregar uma resposta do servidor (`snap.metadata.fromCache === false`); enquanto isso aparece **"Carregando a semana…"** (`cw-week-loading`). Vale ao abrir a página, ao trocar de mês e depois de reconectar. |
+| RCW-12b | **Falha ao gravar a semana**: sem internet → **"Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."**; outro erro → **"Não foi possível salvar a semana. Tente de novo."** Nada é gravado, a caixa volta ao estado anterior e o modal de números continua aberto com o que foi digitado. `permission-denied` segue o fluxo atual (`verifyAccessAfterDenied`). |
+| RCW-13 | **Atrasado**: item não marcado de um dia que já passou (semana anterior à de hoje; ou semana de hoje com o dia da semana de hoje depois do dia do item, contando segunda = 1 … sábado = 6 e **domingo = 7**) aparece com a marca **"atrasado"**. Semana futura nunca tem atrasado, nem semana cuja sexta-feira é anterior ao `startedAt` da ficha (antes de começar a acompanhar). É essa a contagem do painel (RCW-05). |
 
 **Números da semana**
 
 | ID | Requisito |
 |---|---|
 | RCW-14 | Na sub-aba Semana, um **cartão por objetivo** (os ativos na ficha e os que já têm números nesta semana, na ordem do `CW_GOALS`) mostra os campos preenchidos e o **custo calculado** (§4.3; "—" quando falta resultado ou investimento, ou quando o resultado é zero). Botão **"Preencher números"** abre o modal "Números da semana" com uma seção por objetivo. Campos e limites na §4.2 e §4.7. |
-| RCW-15 | **Validar** ao salvar, com as mensagens exatas (prefixo = rótulo do objetivo): investimento negativo ou não numérico → **"<Objetivo>: o investimento precisa ser um número igual ou maior que zero."**; resultado que não é inteiro ≥ 0 → **"<Objetivo>: o resultado precisa ser um número inteiro igual ou maior que zero."**; criativos fora de 0–999 ou não inteiro → **"<Objetivo>: a quantidade de criativos precisa ser um número inteiro de 0 a 999."** Nada é gravado enquanto houver erro. Campo vazio é permitido (fica `null` ou `""`). |
+| RCW-15 | **Validar** ao salvar, com as mensagens exatas (prefixo = rótulo do objetivo): investimento negativo ou não numérico → **"<Objetivo>: o investimento precisa ser um número igual ou maior que zero."**; resultado que não é inteiro ≥ 0 → **"<Objetivo>: o resultado precisa ser um número inteiro igual ou maior que zero."**; criativos fora de 0–999 ou não inteiro → **"<Objetivo>: a quantidade de criativos precisa ser um número inteiro de 0 a 999."** Campo numérico com texto que o navegador não entende (`validity.badInput === true`, que chega como `value` vazio) **não** é campo vazio: conta como inválido e mostra a mensagem daquele campo. Resultado precisa ser inteiro seguro (`Number.isSafeInteger`). Nada é gravado enquanto houver erro. Campo realmente vazio é permitido (fica `null` ou `""`). |
 | RCW-16 | **Salvar** troca só os objetivos que a pessoa mexeu, partindo do estado mais recente da semana (§3.3), e avisa **"Semana salva"**. Fechar (Cancelar, Esc, clique fora) com alterações não salvas pergunta **"Descartar as alterações desta semana?"**. |
-| RCW-17 | **Melhor criativo** e **Acompanhamento detalhado** (ficha): se o texto inteiro for um link que passa por `hsSafeUrl`, aparece clicável (nova aba, `rel="noopener noreferrer"`); senão, como texto. |
+| RCW-17 | **Melhor criativo** e **Acompanhamento detalhado** (ficha): se o texto inteiro (sem espaços nas pontas) for um link que passa por `hsSafeUrl` **e não tem espaço no meio**, aparece clicável (nova aba, `target="_blank"`, `rel="noopener noreferrer"`, `href` com `escHtml`); senão, como texto. |
 
 **Ficha do cliente**
 
@@ -123,7 +125,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 | ID | Requisito |
 |---|---|
 | RCW-26 | Botão **"Copiar para IA"** na sub-aba Semana: copia para a área de transferência o texto do modelo da §4.6 (instrução + dados da semana + comparação com a semana anterior + ações marcadas) e avisa **"Texto copiado. Cole na IA que preferir."** |
-| RCW-27 | Semana sem nenhum número preenchido e sem item marcado → aviso **"Preencha a semana antes de copiar."** e nada é copiado. Falha do clipboard → **"Não foi possível copiar."** |
+| RCW-27 | Semana **vazia** (nenhum campo de nenhum objetivo preenchido, número ou texto, e nenhum item marcado) → aviso **"Preencha a semana antes de copiar."** e nada é copiado. Falha do clipboard → **"Não foi possível copiar."** |
 
 **Tempo real e sessão**
 
@@ -136,9 +138,9 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 
 | ID | Requisito |
 |---|---|
-| RNCW-01 | **Segurança de texto**: todo texto vindo de dados passa por `escHtml`; campos longos com `white-space: pre-wrap`, nunca como HTML; links só por `hsSafeUrl`; nenhum `onclick` montado com dado — linhas, itens e cartões levam só `data-client-id`, `data-goal-id`, `data-item-id` ou `data-week-start`, e o handler busca pelo id. |
+| RNCW-01 | **Segurança de texto**: todo texto vindo de dados passa por `escHtml`, inclusive dentro de atributos e de `href`; campos longos com `white-space: pre-wrap`, nunca como HTML; links só por `hsSafeUrl`; nenhum `onclick` montado com dado — linhas, itens e cartões levam só `data-client-id`, `data-goal-id`, `data-item-id` ou `data-week-start`, e o handler busca pelo id. |
 | RNCW-02 | **Autorização nas regras**: só membro ativo lê e grava; ids de documento validados; ninguém apaga (§5.2). |
-| RNCW-03 | **Sem dependências novas**: reaproveitar `fbWrite`, `syncTrack`, `parseStored`, `persistCachedData`, `loadCachedArray`, `escHtml`, `hsSafeUrl`, `hsCopyText`, `hsToday`, `hsFmtDate`, `getMonday`/`addDays` (com datas locais), `toast`, `activePeople`, `meId`, `clients`. Nenhum script ou CDN novo; o import do Firestore ganha só `query`, `where` e `documentId`, na mesma versão 10.12.0. |
+| RNCW-03 | **Sem dependências novas**: reaproveitar `fbWrite`, `syncTrack`, `parseStored`, `persistCachedData`, `loadCachedArray`, `escHtml`, `hsSafeUrl`, `hsCopyText`, `hsToday`, `hsFmtDate`, `getMonday`/`addDays` (com datas locais), `toast`, `activePeople`, `meId`, `clients`. Nenhum script ou CDN novo; o import do Firestore ganha só `query`, `where`, `documentId` e `runTransaction`, na mesma versão 10.12.0. **Datas**: nunca passar `'AAAA-MM-DD'` para `new Date()` nem para `getMonday` (o navegador lê como UTC e, no Brasil, vira o dia anterior) e nunca usar `fmt()` (usa `toISOString`): monte as datas com `new Date(ano, mês − 1, dia)` e formate com os getters locais, como `hsToday`. |
 | RNCW-04 | **Visual**: tokens da identidade VRA nos dois temas; sem cor fixa nova. Mesmo padrão de cabeçalho, barra de ferramentas, modal e sub-abas da Social Media. |
 | RNCW-05 | **Edição mínima** no `public/index.html` (pontos da §3.2). Identificadores em inglês com prefixo `cw`; interface em pt-BR. |
 | RNCW-06 | **LGPD**: só os campos da §4. Aviso no modal de números, abaixo de Observação: "Não registre dados pessoais de clientes ou do público." Nada de dado da aba em `console.*` (só `e.code`/`e.name`). |
@@ -183,15 +185,15 @@ Duas coleções novas, um documento por item, no envelope de sempre
 
 | Onde | O que muda |
 |---|---|
-| Módulo do Firebase | import do Firestore ganha `query`, `where`, `documentId` (10.12.0); `window._fb` passa a expô-los |
+| Módulo do Firebase | import do Firestore ganha `query`, `where`, `documentId` e `runTransaction` (10.12.0); `window._fb` passa a expô-los |
 | Barra lateral, seção "Principal" | Item `data-page="clientweek"` (`data-testid="nav-clientweek"`) **depois** do `smapproval` |
 | Páginas | `#page-clientweek`: seletor de semana, `#cwBoard` (painel) e `#cwDetail` (cliente aberto, com sub-abas Semana/Mês/Ficha) |
 | Modais | `#cwNumbersModal` (números da semana) e `#cwProfileModal` (ficha), restaurados no logout pelo `sessionTemplates` |
-| Estado global | `cwProfiles` (mapa por `clientId`), `cwWeeks` (mapa por `weekId`), `cwWeekStart`, `cwClientId`, `cwTab`, `cwWeeksUnsub`, `cwRangeKey`, rascunhos dos modais |
+| Estado global | `cwProfiles` (mapa por `clientId`), `cwWeeks` (mapa por `weekId`), `cwWeekStart`, `cwClientId`, `cwTab`, `cwWeeksUnsub`, `cwRangeKey`, `cwRangeReady` (o intervalo atual já teve resposta do servidor), rascunhos dos modais |
 | `showPage` / `renderCurrentPage` | título e render da página `clientweek` |
 | `updateTopbarAction` | página `clientweek` → "＋ Acompanhar cliente" (e FAB no celular) |
 | `startSessionUi` / `stopSession` | carregar e zerar caches e estado; `stopSession` também chama `cwWeeksUnsub` |
-| `syncFromFirebase` | listener de `fluxo_cw_profiles` (coleção inteira) e listener de `fluxo_cw_weeks` **por intervalo** (§3.3) |
+| `syncFromFirebase` | listener de `fluxo_cw_profiles` (coleção inteira, pequena). O listener de `fluxo_cw_weeks` **por intervalo** nasce na **primeira abertura da página** na sessão (não no login), para gastar menos leituras, e fica ligado até sair (§3.3) |
 | CSS | prefixo `.cw-`; reaproveita sub-abas, modal e cartões da Social Media |
 
 ### 3.3 Leitura e escrita
@@ -201,36 +203,56 @@ Duas coleções novas, um documento por item, no envelope de sempre
   com leitor tolerante, documento cujo `data.clientId` difere do id é
   descartado, não apaga o local por snapshot vazio do cache, só redesenha e
   regrava cache quando a lista mudou).
-- **Semanas, por intervalo**: ao abrir a página e sempre que o **mês** da
-  semana escolhida mudar, o app troca o listener:
+- **Semanas, por intervalo**: na primeira abertura da página na sessão e
+  sempre que o **mês** da semana escolhida mudar, o app troca o listener:
   `onSnapshot(query(collection(db, 'fluxo_cw_weeks'), where(documentId(), '>=', from), where(documentId(), '<', to)))`,
   com `from` = primeira segunda-feira do mês − 7 dias (para a comparação com a
   semana anterior) e `to` = última segunda-feira do mês + 7 dias, ambos
   `AAAA-MM-DD` (§4.5). O listener anterior é desligado (`cwWeeksUnsub`). Em
   dezembro de 2026: `from = '2026-11-23'`, `to = '2027-01-04'`. As semanas
   recebidas **somam** ao mapa `cwWeeks` (semanas de outros meses já vistas na
-  sessão continuam no mapa).
+  sessão continuam no mapa). `cwRangeReady` fica `false` ao trocar de
+  intervalo e ao perder a conexão, e só vira `true` quando chega um snapshot
+  desse intervalo com `snap.metadata.fromCache === false` (RCW-12a): o mapa
+  pode vir do cache local (de ontem) ou de outro mês, e a tela não deixa agir
+  sobre ele.
 - **Leitores tolerantes**: `isClientWeekProfileData` (objeto com `clientId`
   texto não vazio e `goals` lista) e `isClientWeekData` (objeto com `id`,
-  `clientId` e `weekStart` textos, `id === weekStart + '_' + clientId`,
-  `weekStart` numa segunda-feira); campos ausentes ganham os padrões da §4.
+  `clientId` e `weekStart` textos, `id === snap.id`,
+  `id === weekStart + '_' + clientId`, `weekStart` numa segunda-feira);
+  campos ausentes ganham os padrões da §4.
   **Itens desconhecidos são preservados**: `goalId` fora do `CW_GOALS` e id de
   rotina fora do `CW_CHECKLIST` não aparecem na tela, mas continuam no
   documento ao gravar (um navegador com versão antiga não apaga dado de versão
   nova).
-- **Escrita da semana — sempre partindo do mais recente**:
-  - **Marcar item** (RCW-12): pega `cwWeeks[weekId]` atual (ou uma semana
-    vazia), liga/desliga o id em `checklistDone` e grava com
-    `fbWrite(['fluxo_cw_weeks', weekId], week)`.
+- **Escrita da semana — transação sobre a versão do servidor**: toda
+  gravação de semana passa por uma função só, `cwSaveWeek(weekId, mutate)`:
+  `syncTrack(runTransaction(db, async tx => { … }))`, que (1) lê o documento
+  com `tx.get` (a versão do servidor, não a do mapa); (2) parte dele, ou de
+  uma semana vazia se não existir; se existir e estiver ilegível, **não grava**
+  e avisa como `syncUnreadable`; (3) aplica `mutate`, que mexe só no que a
+  pessoa mudou; (4) grava com `tx.set` no envelope de sempre (`data`,
+  `updatedBy` = uid, `updatedAt` = `serverTimestamp()`), o mesmo que as regras
+  já exigem. Se outra pessoa gravar no meio, o Firestore repete a transação
+  sozinho com a versão nova.
+  - **Marcar item** (RCW-12): `mutate` coloca o id em `checklistDone` se a
+    caixa ficou marcada, ou tira se ficou desmarcada (estado desejado, nunca
+    inverter).
   - **Salvar números** (RCW-16): ao abrir o modal, guarda os valores de cada
-    objetivo; ao salvar, compara e pega **só os objetivos alterados**; parte de
-    `cwWeeks[weekId]` **no momento de salvar** (já atualizado pelo listener),
-    troca as entradas desses objetivos e grava o documento inteiro.
+    objetivo; ao salvar, compara e pega **só os objetivos alterados**; `mutate`
+    troca só as entradas desses objetivos e mantém as outras e a rotina.
+  - **Sem internet** a transação não roda: com `navigator.onLine === false` o
+    app nem tenta e mostra a mensagem da RCW-12b; se a transação falhar
+    (`unavailable`, `failed-precondition` ou outro código), mesma regra. Nada
+    fica "pendente" para gravar depois: é isso que impede uma gravação velha de
+    desfazer, ao reconectar, o que outra pessoa fez.
+  - Custo: 1 leitura a mais por gravação (desprezível no plano gratuito). As
+    regras não mudam: o `tx.get` passa pelo `allow read` (`isMember()`).
   - Resultado: duas pessoas em partes diferentes da mesma semana (uma marca a
     rotina, outra preenche Mensagens; ou uma preenche Seguidores e outra
-    Mensagens) não se apagam, salvo se gravarem no mesmo segundo. **Mesmo
-    objetivo** editado por duas pessoas ao mesmo tempo: a última gravação
-    vence (aceito, como nas outras abas).
+    Mensagens) **não se apagam, mesmo gravando ao mesmo tempo**. **Mesmo
+    objetivo** salvo por duas pessoas: a última gravação vence (aceito, como
+    nas outras abas).
 - **Escrita da ficha**: `fbWrite(['fluxo_cw_profiles', clientId], profile)`,
   documento inteiro, montado a partir do estado mais recente.
 - **Cache local**: `persistCachedData('fluxo_cw_profiles', …)` e
@@ -246,7 +268,7 @@ Duas coleções novas, um documento por item, no envelope de sempre
 | **S**poofing | Alguém sem conta lê ou grava acompanhamentos | Regras: `isMember()` em tudo; `updatedBy` = uid garantido pela regra |
 | **T**ampering | Documento com id inventado (outra coleção, subcoleção, id gigante) | Regex de id nas regras (§5.2); testes CW04 |
 | **T**ampering | XSS armazenado pelos campos de texto ou pelo "link" do melhor criativo | `escHtml` em tudo, texto com `pre-wrap`, `hsSafeUrl` nos links, nenhum handler com dado; E2E CWE13 |
-| **T**ampering | Uma pessoa apaga sem querer o que outra preencheu | Gravação que parte do estado mais recente e troca só o que mudou (§3.3); E2E CWE08 |
+| **T**ampering | Uma pessoa apaga sem querer o que outra preencheu | Transação que lê a versão do servidor e troca só o que mudou; controles desabilitados até a resposta do servidor; nada pendente sem internet (§3.3); E2E CWE08 e CWE16 |
 | **R**epudiation | "Quem preencheu isso?" | `updatedBy` = uid e `updatedAt` do servidor em cada gravação |
 | **I**nformation disclosure | Investimento e resultados de clientes expostos | Leitura só para membros ativos; nada em logs; o texto para a IA só sai do app quando a pessoa cola (escolha dela) |
 | **D**enial of service | Documento gigante ou leitura da coleção inteira | Limite de 900 000 caracteres nas regras; `maxlength` nos campos; até 20 entradas e 50 itens marcados; listener só do intervalo do mês |
@@ -298,7 +320,7 @@ O app **sempre grava todos os campos** (texto vazio `""`, número vazio `null`).
 | `bestCreative` | string | 0–500 | Melhor criativo |
 | `clientRequest` | string | 0–500 | Solicitação feita ao cliente |
 | `clientAction` | string | 0–500 | Ação tomada pelo cliente |
-| `result` | integer \| null | ≥ 0 | rótulo do resultado do objetivo (§4.3) |
+| `result` | integer \| null | 0 a 9 007 199 254 740 991 (`Number.isSafeInteger`) | rótulo do resultado do objetivo (§4.3) |
 | `investment` | number \| null | ≥ 0, arredondado a 2 casas | Investimento (R$) |
 | `note` | string | 0–1 000 | Observação |
 
@@ -313,9 +335,11 @@ diferentes de `null`.
 | `messages` | Mensagens | Mensagens recebidas | Custo por mensagem | 1 |
 | `awareness` | Ser mais conhecido | Alcance | Custo por mil pessoas alcançadas | 1 000 |
 
-**Custo** = `investment ÷ result × fator`, em reais (`toLocaleString('pt-BR',
-{ style: 'currency', currency: 'BRL' })`); "—" se algum for `null` ou
-`result` = 0. Para acrescentar um objetivo depois basta uma linha nova neste
+**Custo** = `investment ÷ result × fator`; "—" se algum for `null` ou
+`result` = 0. **Dinheiro** sempre por `cwMoney(n)` = `"R$ "` (espaço comum) +
+`n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })`,
+ex.: `R$ 2,50`, `R$ 1.234,56`; zero aparece (`R$ 0,00`), não é vazio.
+Quantidades por `n.toLocaleString('pt-BR')` (`1.234`). Para acrescentar um objetivo depois basta uma linha nova neste
 catálogo (Leva 1) ou a tela da CW8: os documentos guardam o `goalId`, então
 nada migra.
 
@@ -348,6 +372,11 @@ Total da rotina no painel = quantidade de itens deste catálogo (12).
 - `cwWeeksOfMonth(ano, mês)`: segundas-feiras cuja quinta cai no mês, em
   ordem; o número da semana é a posição (1…5).
 - Rótulo: "<Mês> · Semana <N> · <segunda dd/mm> a <sexta dd/mm>".
+- Dia da semana do item atrasado (RCW-13): segunda = 1 … sábado = 6,
+  domingo = 7 (`getDay() || 7`).
+- Armadilha: `new Date('2026-12-09')` é meia-noite **UTC** (no Brasil, 08/12
+  às 21h); `fmt(getMonday(new Date('2026-12-09')))` dá `'2026-12-08'`. Ver a
+  regra de datas da RNCW-03.
 
 | Entrada | Resultado |
 |---|---|
@@ -378,8 +407,8 @@ Melhor criativo: <bestCreative>
 Solicitação feita ao cliente: <clientRequest>
 Ação tomada pelo cliente: <clientAction>
 <rótulo do resultado>: <result> (semana anterior: <result>)
-Investimento: R$ <investment> (semana anterior: R$ <investment>)
-<rótulo do custo>: R$ <custo> (semana anterior: R$ <custo>)
+Investimento: <cwMoney(investment)> (semana anterior: <cwMoney(investment)>)
+<rótulo do custo>: <cwMoney(custo)> (semana anterior: <cwMoney(custo)>)
 Observação: <note>
 
 Ações da semana:
@@ -390,9 +419,9 @@ Ações da semana:
   (constante `CW_AI_PROMPT`).
 - Um bloco "Objetivo:" por objetivo com algum número ou texto na semana, na
   ordem do `CW_GOALS`; Desafio e Estratégias vêm da ficha.
-- Linha com valor vazio não aparece. "(semana anterior: …)" só quando a semana
-  anterior (`weekStart − 7`) tem aquele valor. Números com separador
-  brasileiro (`1.234`; `R$ 1.234,56`).
+- Linha com valor vazio não aparece (zero não é vazio). "(semana anterior: …)"
+  só quando a semana anterior (`weekStart − 7`) tem aquele valor. Quantidades
+  e dinheiro como na §4.3 (`1.234`; `R$ 1.234,56`, com espaço comum).
 - Sem item marcado, o bloco "Ações da semana" não aparece. Texto puro, sem HTML.
 
 ### 4.7 Campos e seletores dos modais
@@ -476,12 +505,15 @@ match /fluxo_cw_weeks/{weekId} {
 | Cliente removido do Health Score | Continua no painel como "(cliente removido)"; ficha e histórico abrem normalmente |
 | Objetivo desmarcado na ficha com números já gravados | Os números continuam aparecendo nas semanas e no mês em que existem |
 | Semana futura | Pode marcar e preencher (planejamento); nunca tem atrasado |
-| Mudança de mês no seletor | Troca o listener do intervalo; enquanto carrega, mostra o que já está no mapa |
-| Dois navegadores marcando itens diferentes da mesma semana ao mesmo tempo | Os dois ficam, salvo gravação no mesmo instante (§3.3) |
+| Mudança de mês no seletor | Troca o listener do intervalo; enquanto o servidor não responde, mostra o que já está no mapa, mas rotina e números ficam desabilitados com "Carregando a semana…" (RCW-12a) |
+| App reaberto com cache de ontem | Mesma regra: mostra o cache, sem deixar marcar nem preencher até a resposta do servidor |
+| Dois navegadores marcando itens diferentes da mesma semana ao mesmo tempo | Os dois ficam: a transação repete com a versão nova (§3.3) |
+| Clique para marcar um item que outra pessoa já marcou | Continua marcado (grava o estado da caixa, não inverte) |
 | Mesmo objetivo salvo por duas pessoas | A última gravação vence |
-| Vírgula no investimento ("150,50") | O campo numérico do navegador em pt-BR aceita; valor inválido → mensagem da RCW-15 |
+| Vírgula no investimento ("150,50") | O campo numérico do navegador em pt-BR aceita; texto que o navegador não entende (`validity.badInput`) → mensagem do campo (RCW-15) |
+| Semana anterior ao começo do acompanhamento | Sem atrasados (RCW-13) |
 | Clipboard indisponível | `hsCopyText` usa o recurso alternativo; se falhar, "Não foi possível copiar." |
-| Sem conexão | Gravação pendente e aviso na barra de sincronização (comportamento atual) |
+| Sem conexão | **Semana**: não grava; mensagem da RCW-12b, caixa volta, modal fica aberto. **Ficha**: comportamento atual (gravação pendente e aviso na barra de sincronização) |
 | `permission-denied` (perfil desativado no meio da sessão) | Fluxo atual: `verifyAccessAfterDenied` |
 
 ## 7. Plano de testes
@@ -501,25 +533,30 @@ match /fluxo_cw_weeks/{weekId} {
 ### 7.2 Ponta a ponta (Playwright, emuladores) — `tests/e2e/clientweek.spec.ts`
 
 Usuários da fixture: `staff` (Vinicius) e `ceo` (Bruno). Um cliente do Health
-Score semeado pelo REST do emulador. Datas fixadas com `page.clock` quando o
-caso depende do dia. Dados conferidos pelo REST do emulador.
+Score semeado pelo REST do emulador. `test.use({ timezoneId: 'America/Sao_Paulo' })`
+(o CI roda em UTC). Datas fixadas com `page.clock.setFixedTime(...)` **antes** do
+`goto` (não `install()`, que congelaria os timers do Firebase). Antes de clicar
+na rotina ou em "Preencher números", esperar o controle habilitar (RCW-12a).
+Dados conferidos pelo REST do emulador.
 
 | ID | Caso | Esperado |
 |---|---|---|
 | CWE01 | `staff` e `ceo` logados | Ambos veem "Semana do Cliente" logo depois dos itens da Social Media; título do topo "Semana do Cliente" |
 | CWE02 | Relógio em 2026-12-09; abrir a página; setas e "Hoje" | Rótulo "Dezembro · Semana 2 · 07/12 a 11/12"; anterior → "Dezembro · Semana 1 · 30/11 a 04/12"; "Hoje" volta |
-| CWE03 | Painel vazio; "＋ Acompanhar cliente", escolher o cliente, salvar com os 3 objetivos | Mensagem de vazio antes; depois, linha do cliente com "0/12"; documento em `fluxo_cw_profiles/<id>` com 3 objetivos `enabled`, `active` true e `updatedBy` = uid do `staff` |
-| CWE04 | Ficha sem cliente; depois sem nenhum objetivo | Mensagens exatas da RCW-20; nada gravado |
+| CWE03 | Painel vazio; "＋ Acompanhar cliente", escolher o cliente, salvar com os 3 objetivos | Antes, `cw-empty` com o texto exato da RCW-08; depois, aviso "Ficha salva" e linha do cliente com "0/12"; documento em `fluxo_cw_profiles/<id>` com 3 objetivos `enabled`, `active` true e `updatedBy` = uid do `staff` |
+| CWE04 | Ficha sem cliente; depois sem nenhum objetivo; depois digitar um desafio e clicar Cancelar | Mensagens exatas da RCW-20; o `confirm` tem o texto "Descartar as alterações da ficha?"; nada gravado |
 | CWE05 | Abrir o cliente e marcar "Relatório elaborado" | Documento `fluxo_cw_weeks/2026-12-07_<id>` com `mon_report_prepared` em `checklistDone`; painel com "1/12" |
-| CWE06 | Relógio numa quarta (2026-12-09), nada marcado | Itens de segunda e terça com "atrasado"; painel com 6 atrasados; semana seguinte sem atrasado |
-| CWE07 | Preencher Mensagens: resultado 40, investimento 100 | Cartão com "Custo por mensagem" R$ 2,50; entrada gravada com `result` 40 e `investment` 100; aviso "Semana salva" |
-| CWE08 | `staff` abre "Preencher números"; `ceo`, em outra sessão, marca um item da mesma semana; `staff` salva Seguidores | Documento final tem o item marcado pelo `ceo` **e** os números do `staff` |
-| CWE09 | Investimento −5; depois resultado 2,5 | Mensagens exatas da RCW-15 com o prefixo do objetivo; nada gravado |
+| CWE06 | Ficha com `startedAt` 2026-11-30, nada marcado. Relógio numa quarta (2026-12-09); depois num domingo (2026-12-13) | Na quarta: itens de segunda e terça com "atrasado", painel com 6; semana seguinte sem atrasado; semana de 2026-11-23 (antes do começo) sem atrasado. No domingo: 12 atrasados |
+| CWE07 | Preencher Mensagens: resultado 40, investimento 100 e salvar; abrir de novo, mudar a observação e clicar Cancelar | Cartão com "Custo por mensagem" R$ 2,50; entrada gravada com `result` 40 e `investment` 100; aviso "Semana salva"; o `confirm` tem o texto "Descartar as alterações desta semana?" |
+| CWE08 | `staff` abre "Preencher números"; `ceo`, em outra sessão, marca um item da mesma semana; `staff` salva Seguidores | Documento final tem o item marcado pelo `ceo` **e** os números do `staff`; depois de fechar o modal, a tela do `staff` mostra o item marcado, sem recarregar (RCW-28) |
+| CWE09 | Investimento −5; depois resultado `2.5` (com ponto, que o `fill` aceita em campo numérico) | Mensagens exatas da RCW-15 com o prefixo do objetivo; nada gravado |
 | CWE10 | Duas semanas de dezembro com Mensagens preenchidas (40/100 e 60/200); sub-aba Mês | Tabela de Mensagens com as duas linhas e total 100 mensagens, R$ 300,00, custo R$ 3,00; clicar na linha leva à semana |
 | CWE11 | "Copiar para IA" com a semana anterior preenchida (permissão de clipboard concedida) | Texto contém a instrução, o nome do cliente, "Mensagens recebidas: 60 (semana anterior: 40)" e os itens marcados; aviso "Texto copiado. Cole na IA que preferir." |
 | CWE12 | "Copiar para IA" numa semana vazia | Aviso "Preencha a semana antes de copiar."; nada copiado |
-| CWE13 | Campos com `<img src=x onerror="window.__xss=1">`; melhor criativo `javascript:alert(1)` | Texto literal; `window.__xss` indefinido; o melhor criativo não vira link |
-| CWE14 | "Parar de acompanhar" e depois acompanhar de novo pelo "(parado)" | Some do painel; volta com a ficha antiga; documento com `active` false e depois true |
+| CWE13 | Campos com `<img src=x onerror="window.__xss=1">`; melhor criativo `javascript:alert(1)`; depois melhor criativo `https://exemplo.com/criativo` | Texto literal; `window.__xss` indefinido; o `javascript:` não vira link; o `https://` vira link com `target="_blank"` e `rel="noopener noreferrer"` |
+| CWE14 | "Parar de acompanhar" e depois acompanhar de novo pelo "(parado)" | O `confirm` tem o texto exato da RCW-22; some do painel; volta com a ficha antiga; documento com `active` false e depois true |
+| CWE15 | Dois clientes acompanhados (relógio em 2026-12-09): A com todos os itens de segunda e terça marcados, B sem nada; ficha de A só com Mensagens | Painel com B antes de A (mais atrasados primeiro); a sub-aba Ficha de A mostra só o objetivo Mensagens, em modo leitura, com "Editar ficha" |
+| CWE16 | Página aberta e semana carregada; `context.setOffline(true)`; marcar um item | Mensagem "Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."; a caixa volta a desmarcada; depois de `setOffline(false)`, nada foi gravado no documento |
 
 Os E2E de login (E01–E09), do Kanban Comercial (KE01–KE10) e da Social Media
 (SE01–SE15) continuam verdes.
@@ -555,13 +592,14 @@ manager.
   (§4.4); regra de semana e mês (§4.5).
 - Página `#page-clientweek` / `data-page="clientweek"` (título "Semana do
   Cliente").
-- Mensagens exatas das RCW-08, RCW-15, RCW-16, RCW-20, RCW-22, RCW-26 e RCW-27.
+- Mensagens exatas das RCW-08, RCW-12a, RCW-12b, RCW-15, RCW-16, RCW-20, RCW-22, RCW-26 e RCW-27. Nas mensagens, as aspas internas são `"` (U+0022) e o "＋" é U+FF0B.
 - Seletores `data-testid` (além dos da §4.7):
 
 | `data-testid` | Elemento |
 |---|---|
 | `nav-clientweek` | Item da barra lateral |
 | `cw-week-prev`, `cw-week-next`, `cw-week-today`, `cw-week-label` | Seletor de semana |
+| `cw-week-loading` | "Carregando a semana…" (presente só enquanto o intervalo não teve resposta do servidor) |
 | `cw-add-client` | "＋ Acompanhar cliente" da barra de ferramentas |
 | `cw-empty` | Mensagem de painel vazio |
 | `cw-board` | Contêiner do painel |
