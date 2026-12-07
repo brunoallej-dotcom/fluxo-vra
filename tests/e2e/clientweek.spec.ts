@@ -27,7 +27,7 @@ async function confirmCancel(page: Page, button: ReturnType<Page['getByRole']>, 
   await button.click(); expect(await message).toBe(expected);
 }
 const row = (page: Page) => cw(page, 'cw-row').filter({ hasText: clientName });
-const goal = (page: Page, id: string) => cw(page, 'cw-numbers-goal').filter({ has: page.locator(`[data-goal-id="${id}"]`) }).or(page.locator(`[data-testid="cw-numbers-goal"][data-goal-id="${id}"]`));
+const goal = (page: Page, id: string) => page.locator(`[data-testid="cw-numbers-goal"][data-goal-id="${id}"]`);
 const check = (page: Page, id: string) => page.locator(`[data-testid="cw-check"][data-item-id="${id}"]`);
 async function open(page: Page, role: 'staff' | 'ceo' = 'staff') {
   await fixed(page); await loginAs(page, userByKey(role));
@@ -65,7 +65,7 @@ test('CWE03 acompanha cliente com três objetivos', async ({ page }) => {
 test('CWE04 ficha exige cliente e objetivo', async ({ page }) => {
   await open(page); await cw(page, 'cw-add-client').click(); await cw(page, 'cw-profile-save').click();
   await expect(cw(page, 'cw-profile-error')).toHaveText('Escolha o cliente.'); await cw(page, 'cw-profile-client').selectOption(clientId);
-  for (const id of goals) await cw(page, 'cw-goal-enabled').filter({ has: page.locator(`[value="${id}"]`) }).or(page.locator(`[data-testid="cw-goal-enabled"][value="${id}"]`)).uncheck();
+  for (const id of goals) await page.locator(`[data-testid="cw-goal-enabled"][value="${id}"]`).uncheck();
   await cw(page, 'cw-profile-save').click(); await expect(cw(page, 'cw-profile-error')).toHaveText('Escolha pelo menos um objetivo.');
   await cw(page, 'cw-profile-goal').first().getByTestId('cw-goal-enabled').check();
   await cw(page, 'cw-profile-goal').first().getByTestId('cw-p-challenge').fill('Novo desafio');
@@ -83,6 +83,7 @@ test('CWE06 atrasos respeitam início, futuro e domingo', async ({ page }) => {
   await expect(late).toHaveCount(6);
   for (const id of ['mon_creative_request', 'mon_group_message', 'mon_cs_message', 'mon_report_prepared', 'tue_report_sent', 'tue_audience_optimized'])
     await expect(check(page, id)).toHaveAttribute('data-late', 'true');
+  await expect(check(page, 'mon_report_prepared')).toContainText('atrasado');
   await cw(page, 'cw-week-next').click(); await expect(cw(page, 'cw-week-label')).toContainText('14/12'); await expect(late).toHaveCount(0);
   await cw(page, 'cw-week-prev').click(); await cw(page, 'cw-week-prev').click(); await cw(page, 'cw-week-prev').click();
   await expect(cw(page, 'cw-week-label')).toContainText('23/11'); await expect(late).toHaveCount(0);
@@ -94,7 +95,7 @@ test('CWE07 preenche mensagens e calcula custo', async ({ page }) => {
   await goal(page, 'messages').getByTestId('cw-f-result').fill('40'); await goal(page, 'messages').getByTestId('cw-f-investment').fill('100'); await cw(page, 'cw-numbers-save').click();
   await expect(page.getByText('Semana salva', { exact: true })).toBeVisible({ timeout });
   await expect(page.locator('[data-testid="cw-goal-card"][data-goal-id="messages"]')).toContainText('Custo por mensagem');
-  await expect(page.locator('[data-testid="cw-goal-card"][data-goal-id="messages"]').getByTestId('cw-cost')).toContainText('2,50');
+  await expect(page.locator('[data-testid="cw-goal-card"][data-goal-id="messages"]').getByTestId('cw-cost')).toContainText('R$ 2,50');
   await waitWeek(w => w?.entries.some(e => e.goalId === 'messages' && e.result === 40 && e.investment === 100) ?? false);
   await numbers(page); await goal(page, 'messages').getByTestId('cw-f-note').fill('Alteração descartada');
   await confirmCancel(page, cw(page, 'cw-numbers-modal').getByRole('button', { name: 'Cancelar' }), 'Descartar as alterações desta semana?');
@@ -118,8 +119,8 @@ test('CWE09 rejeita investimento negativo e resultado fracionário', async ({ pa
 test('CWE10 mês soma resultados e abre semana', async ({ page }) => {
   await seedProfile(); await seedWeek('2026-11-30', [entry('messages', 40, 100)]); await seedWeek(today, [entry('messages', 60, 200)]); await open(page); await detail(page); await cw(page, 'cw-tab-month').click();
   const table = page.locator('[data-testid="cw-month-table"][data-goal-id="messages"]'); await expect(table.locator('[data-testid="cw-month-row"][data-week-start="2026-11-30"]')).toContainText('40'); await expect(table.locator(`[data-testid="cw-month-row"][data-week-start="${today}"]`)).toContainText('60');
-  const total = table.getByTestId('cw-month-total'); await expect(total).toContainText('100'); await expect(total).toContainText('300,00'); await expect(total).toContainText('3,00');
-  await table.locator('[data-testid="cw-month-row"][data-week-start="2026-11-30"]').click(); await expect(cw(page, 'cw-week-label')).toContainText('Semana 1'); await expect(cw(page, 'cw-tab-week')).toBeVisible();
+  const total = table.getByTestId('cw-month-total'); await expect(total).toContainText('100'); await expect(total).toContainText('R$ 300,00'); await expect(total).toContainText('R$ 3,00');
+  await table.locator('[data-testid="cw-month-row"][data-week-start="2026-11-30"]').click(); await expect(cw(page, 'cw-week-label')).toContainText('Semana 1'); await expect(cw(page, 'cw-month')).toBeHidden(); await expect(check(page, 'mon_report_prepared')).toBeVisible();
 });
 test('CWE11 copia texto para IA com comparação e ações', async ({ page, context, baseURL }) => {
   await seedProfile(); await seedWeek('2026-11-30', [entry('messages', 40, 100)]); await seedWeek(today, [entry('messages', 60, 200)], ['mon_report_prepared']);
@@ -133,18 +134,25 @@ test('CWE12 semana vazia não copia', async ({ page, context, baseURL }) => {
 });
 test('CWE13 texto inseguro aparece literal e não vira link', async ({ page }) => {
   const payload = '<img src=x onerror="window.__xss=1">'; const e = { ...entry('messages', 1, 1), note: payload, bestCreative: 'javascript:alert(1)' };
-  await seedProfile(); await seedWeek(today, [e]); await open(page); await detail(page); await expect(cw(page, 'cw-detail')).toContainText(payload); await expect(cw(page, 'cw-detail')).toContainText('javascript:alert(1)');
+  const unsafeProfile = { ...profile(), goals: profile().goals.map(g => g.goalId === 'messages' ? { ...g, challenge: payload, tracking: 'javascript:alert(1)' } : g) };
+  await seedStoredDoc(`fluxo_cw_profiles/${clientId}`, unsafeProfile); await seedWeek(today, [e]); await open(page); await detail(page); await expect(cw(page, 'cw-detail')).toContainText(payload); await expect(cw(page, 'cw-detail')).toContainText('javascript:alert(1)');
   await expect(cw(page, 'cw-detail').locator('a[href^="javascript:"]')).toHaveCount(0); expect(await page.evaluate(() => (window as Window & { __xss?: number }).__xss)).toBeUndefined();
   await numbers(page); await goal(page, 'messages').getByTestId('cw-f-bestCreative').fill('https://exemplo.com/criativo'); await cw(page, 'cw-numbers-save').click();
   const link = cw(page, 'cw-detail').getByRole('link', { name: 'https://exemplo.com/criativo' });
   await expect(link).toHaveAttribute('href', 'https://exemplo.com/criativo'); await expect(link).toHaveAttribute('target', '_blank'); await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await cw(page, 'cw-tab-profile').click(); const view = cw(page, 'cw-profile-view');
+  await expect(view).toContainText(payload); await expect(view).toContainText('javascript:alert(1)');
+  await expect(view.locator('a[href^="javascript:"]')).toHaveCount(0); expect(await page.evaluate(() => (window as Window & { __xss?: number }).__xss)).toBeUndefined();
 });
 test('CWE14 para e retoma acompanhamento com ficha preservada', async ({ page }) => {
-  await seedProfile(); await open(page); await detail(page); await cw(page, 'cw-tab-profile').click(); await cw(page, 'cw-edit-profile').click();
-  page.once('dialog', dialog => { expect(dialog.message()).toBe(`Parar de acompanhar ${clientName}? O histórico continua guardado e dá para voltar depois.`); void dialog.accept(); });
-  await cw(page, 'cw-profile-stop').click(); await expect(row(page)).toHaveCount(0, { timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(false);
-  await cw(page, 'cw-add-client').click(); await expect(cw(page, 'cw-profile-client').locator(`option[value="${clientId}"]`)).toContainText('(parado)'); await cw(page, 'cw-profile-client').selectOption(clientId); await cw(page, 'cw-profile-save').click();
-  await expect(row(page)).toBeVisible({ timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(true); expect((await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.goals).toEqual(profile().goals);
+  const oldProfile = { ...profile(), goals: profile().goals.map(g => g.goalId === 'messages' ? { ...g, challenge: 'Desafio antigo' } : g.goalId === 'awareness' ? { ...g, enabled: false } : g) };
+  await seedStoredDoc(`fluxo_cw_profiles/${clientId}`, oldProfile); await open(page); await detail(page); await cw(page, 'cw-tab-profile').click(); await cw(page, 'cw-edit-profile').click();
+  await confirmCancel(page, cw(page, 'cw-profile-stop'), `Parar de acompanhar ${clientName}? O histórico continua guardado e dá para voltar depois.`);
+  await expect(row(page)).toHaveCount(0, { timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(false);
+  await cw(page, 'cw-add-client').click(); await expect(cw(page, 'cw-profile-client').locator(`option[value="${clientId}"]`)).toContainText('(parado)'); await cw(page, 'cw-profile-client').selectOption(clientId);
+  const messages = page.locator('[data-testid="cw-profile-goal"][data-goal-id="messages"]');
+  await expect(messages.getByTestId('cw-p-challenge')).toHaveValue('Desafio antigo'); await cw(page, 'cw-profile-save').click();
+  await expect(row(page)).toBeVisible({ timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(true); expect((await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.goals).toEqual(oldProfile.goals);
 });
 
 test('CWE15 ordena atrasos e mostra somente objetivos ativos na ficha', async ({ page }) => {
@@ -176,5 +184,6 @@ test('CWE16 falha offline preserva modal e não grava ao reconectar', async ({ p
     for (let i = 0; i < 12; i++) await expect(checks.nth(i)).toBeDisabled({ timeout });
   } finally { await context.setOffline(false); }
   await expect(check(page, 'mon_report_prepared')).toBeEnabled({ timeout });
+  await expect(page.locator('#syncText')).toHaveText('Sincronizado', { timeout });
   expect(await readCw<Week>('fluxo_cw_weeks', weekId())).toBeNull();
 });
