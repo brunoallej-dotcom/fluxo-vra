@@ -675,7 +675,7 @@ describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-
     ];
     for (const path of paths) for (const payload of payloads) {
       await assertDenied(setDoc(doc(db, `${path}-novo`), payload));
-      await assertDenied(updateDoc(doc(db, path), payload));
+      await assertDenied(setDoc(doc(db, path), payload));
     }
   });
 
