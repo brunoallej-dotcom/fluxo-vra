@@ -95,6 +95,8 @@ Leia antes de começar; atualize antes de encerrar.
   apaga. **Spec e ondas aprovadas pelo usuário em 2026-12-07** (com os
   padrões da §8). Ondas CW0–CW9; Leva 1 = CW0–CW7. Execução pelos workers
   `wk1`/`wk2`/`wk3`, com **`wk4` revisando toda entrega** antes do merge.
+  **CW0–CW6 na `main` (#39, #40, #41); ainda NÃO publicada.** Falta a CW7,
+  com confirmação do usuário: `firestore:rules` primeiro, depois `hosting`.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -158,13 +160,13 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
-| CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | 🟡 |
-| CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ⏳ |
-| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ⏳ |
-| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ⏳ |
-| CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ⏳ |
-| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ⏳ |
-| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ⏳ |
+| CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | ✅ (#39) |
+| CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ✅ (#40, não publicada) |
+| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ✅ (#41; E2E 50/50, regras 52/52) |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
@@ -229,6 +231,11 @@ Detalhes e propostas na spec, §8.
   telas. Dado novo exclusivo de CEO exige documento próprio com regra por `role`.
 - **Última gravação vence em `fluxo/tasks`** (documento único): edição
   offline de uma pessoa pode sobrescrever a de outra ao reconectar. Fase 2.
+- **Semana do Cliente: dados órfãos e ids fora do padrão** (auditoria da CW6):
+  ninguém apaga fichas e semanas (Q-CW7), então as de um cliente apagado do
+  Health Score ficam no banco (o painel mostra "(cliente removido)"). Um
+  cliente cujo id não passe em `^[A-Za-z0-9_-]{1,64}$` não aparece na aba, e
+  sem aviso. Hoje não acontece: todo id do Health Score é numérico (`hsId()`).
 - ~~Banco aberto em produção~~ — **encerrado no cutover de 2026-11-18**:
   regras completas no ar; sem login, leitura e escrita recebem 403. (Histórico:
   totalmente aberto até 2026-11-16; regras de contenção de 2026-11-16 a
@@ -300,6 +307,40 @@ Detalhes e propostas na spec, §8.
   sem internet; `validity.badInput` nos campos numéricos) e as sugestões
   adotadas (domingo = 7, sem atrasado antes do `startedAt`, `cwMoney`,
   listener de semanas ao abrir a página, E2E CWE15–CWE16 e asserts extras).
+- CW0 aprovada pelo `wk4` na 3ª rodada (RCW-28: mudar só o estado de
+  carregamento acontece na hora, mesmo com modal aberto; com `silentError`, o
+  `permission-denied` não mostra "fica só neste navegador") e mesclada (#39).
+- CW1 (`wk2`, ajustes do `wk3`): o CW03 passou a usar `setDoc` (o `updateDoc`
+  herdava o `updatedBy` do documento semeado, e o teste não provava nada);
+  52/52 no emulador e no CI; aprovada pelo `wk4` e mesclada (#40). Regras
+  **não publicadas** (CW7).
+- CW2 aprovada pelo `wk4` sem bloqueantes. Ajustes para o commit seguinte: não
+  zerar `cwRangeReady` no evento `offline` (a §3.3 foi reescrita: a prontidão
+  efetiva é `cwRangeReady && navigator.onLine`) e tirar o
+  `includeMetadataChanges` do listener de fichas. A RCW-20 ganhou a mensagem
+  do limite de 20 objetivos.
+- CW5 reprovada na 1ª revisão: o CWE14 não provava "volta com a ficha antiga",
+  e o CWE10 não provava a volta à sub-aba Semana. Na integração (main + CW2 +
+  CW5), o E2E deu 40 passed: os CWE da CW2 já passam contra a tela real.
+- Falso positivo do `secrets-guard` do AISAC: a regra "key file" leu a
+  propriedade de tecla dos handlers de teclado (texto terminado em `.key`),
+  dentro de um heredoc que editava o `index.html`, como se fosse um arquivo
+  de chave. Por decisão do usuário, edições desse tipo passam a usar a
+  ferramenta normal de edição de arquivo (`apply_patch` no Codex, Edit no
+  Claude Code); a trava não foi alterada.
+- CW3 (`wk1`) aprovada pelo `wk4`; o `wk3` voltou aos textos originais da
+  barra de sincronização, que a CW3 tinha mudado sem a spec pedir. CW5
+  aprovada na 2ª revisão, com um ajuste do `wk3` (o texto "atrasado" é
+  conferido no `<label>` da caixa; a §9 ficou explícita). CW4 (`wk2`)
+  aprovada; na integração, a linha do mês ganhou um botão no rótulo (a
+  tabela continua tabela para o leitor de tela), e o "Copiar para IA" fica
+  desabilitado enquanto a semana carrega (RCW-12a e RCW-25 atualizadas).
+- CW6, integração (`integ/clientweek`): `test:e2e` 50/50, `test:rules`
+  52/52, `test:hooks` 46/46, `test:hosting` ok; `firestore-rules-auditor`
+  sem bloqueantes (as notas foram para os riscos e a §6). 48 prints
+  claro/escuro (1920/1440/1366/390) e mais 5 de celular depois de dois
+  ajustes de CSS (FAB desabilitado apagado; rótulo da semana numa linha só).
+  Aprovação final do `wk4`; PR #41 com CI verde e squash merge.
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 

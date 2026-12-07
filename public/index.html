@@ -11,7 +11,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { initializeAuth, connectAuthEmulator, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   // ── CONFIGURAÇÃO FIREBASE ─────────────────────────────────────────────────
@@ -37,7 +37,7 @@
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
-    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, serverTimestamp, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
+    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
     window._fbReady = true;
     document.dispatchEvent(new Event('firebase-ready'));
     onAuthStateChanged(auth, user => window.handleAuthStateChanged(user), e => window.handleFirebaseFailure(e));
@@ -1221,6 +1221,9 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); mi
   .fab { display:flex; align-items:center; justify-content:center; position:fixed; right:16px; bottom:80px; width:56px; height:56px; border-radius:50%; border:none; background:var(--accent); color:#fff; box-shadow:0 6px 18px rgba(217,84,13,0.45); z-index:150; cursor:pointer; }
   .fab svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; }
   body[data-fab="off"] .fab { display:none; }
+  .fab:disabled { opacity:.55; cursor:default; box-shadow:none; }
+  .cw-week-selector { width:100%; }
+  .cw-week-label { order:-1; flex:1 1 100%; }
   .toast { bottom:148px; }
   .dt-row { grid-template-columns:26px minmax(0,1fr) auto auto; }
   .dt-row .prio-pill { display:inline-flex; }
@@ -1383,6 +1386,67 @@ body[data-role="staff"] .dash-avatars { display:none; }
 .sm-review-status:empty { display:none; }
 .sm-decision-actions { display:contents; }
 body[data-role="staff"] .sm-decision-actions { display:none; }
+
+/* Semana do Cliente */
+.cw-week-selector { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.cw-week-label { font-weight:700; }
+.cw-week-loading { margin-bottom:12px; color:var(--text2); }
+.cw-board, .cw-profile-view { display:grid; gap:10px; }
+.cw-board[hidden], .cw-profile-stop[hidden] { display:none; }
+.cw-row { display:flex; flex-wrap:wrap; width:100%; align-items:center; gap:10px 18px; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.cw-row:hover { border-color:var(--accent); }
+.cw-row:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.cw-client-name { flex:1 1 175px; font-weight:700; overflow-wrap:anywhere; }
+.cw-progress { display:grid; flex:0 1 110px; min-width:88px; gap:4px; }
+.cw-progress .progress-fill { display:block; }
+.cw-progress, .cw-numbers, .cw-late, .cw-summary { font-size:13px; }
+.cw-numbers { display:inline-flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.cw-dot { display:inline-block; width:9px; height:9px; border:1px solid var(--accent-text); border-radius:50%; }
+.cw-dot[data-filled="true"] { background:var(--accent-text); }
+.cw-late, .cw-error, .cw-profile-stop { color:var(--urgent); }
+.cw-summary { color:var(--calm); }
+.cw-add-client:disabled { cursor:default; opacity:.55; }
+.cw-tabs { width:max-content; margin:12px 0; }
+.cw-detail-name { margin-top:12px; overflow-wrap:anywhere; }
+.cw-edit-profile { margin-bottom:10px; }
+.cw-profile-goal { min-width:0; margin:0 0 10px; }
+.cw-profile-goals .cw-profile-goal { border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; }
+.cw-profile-goal legend, .cw-profile-goal h3 { font-weight:700; }
+.cw-profile-goal dt { margin-top:8px; color:var(--text2); font-size:13px; font-weight:600; }
+.cw-profile-goal dd { margin:0; }
+.cw-profile-field { display:block; }
+.cw-goal-enabled { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.cw-goal-enabled input { accent-color:var(--accent); }
+.cw-text { resize:vertical; white-space:pre-wrap; overflow-wrap:anywhere; }
+.cw-text a { color:var(--accent-text); }
+.cw-profile-actions { flex-wrap:wrap; }
+.cw-profile-stop { margin-right:auto; }
+.cw-error:empty { display:none; }
+
+.cw-week-section-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin:16px 0 8px; }
+.cw-week-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 184px),1fr)); gap:10px; align-items:start; }
+.cw-routine-day, .cw-week-goal { min-width:0; }
+.cw-routine-group, .cw-numbers-controls { min-width:0; border:0; }
+.cw-routine-group { margin-top:12px; }
+.cw-routine-group legend { font-size:13px; font-weight:600; color:var(--text2); }
+.cw-check-row { display:flex; align-items:flex-start; gap:8px; margin-top:6px; font-size:13px; overflow-wrap:anywhere; }
+.cw-check-row input { flex-shrink:0; margin-top:3px; accent-color:var(--accent); }
+.cw-check-row input:disabled + span, .cw-week-action:disabled { opacity:.65; }
+.cw-week-action:disabled { cursor:default; }
+.cw-month-table-wrap { overflow-x:auto; margin:10px 0 18px; }
+.cw-month-table { width:100%; border-collapse:collapse; font-size:13px; }
+.cw-month-table th, .cw-month-table td { padding:8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; min-width:110px; }
+.cw-month-table tbody tr { cursor:pointer; }
+.cw-month-table tbody tr:hover { background:var(--bg3); }
+.cw-month-week-button { background:transparent; border:0; padding:0; color:inherit; font:inherit; text-align:inherit; cursor:pointer; }
+.cw-month-week-button:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.cw-week-goal dt, .cw-privacy { color:var(--text2); font-size:13px; }
+.cw-week-goal dt { margin-top:8px; font-weight:600; }
+.cw-week-goal dd { margin:0; }
+.cw-numbers-group { min-width:0; margin-bottom:12px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; }
+.cw-numbers-group legend { font-weight:700; }
+.cw-week-field, .cw-privacy { display:block; }
+.cw-privacy { margin-top:4px; }
 </style>
 </head>
 <body>
@@ -1431,6 +1495,9 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="nav-item sm-approval-nav" id="smApprovalNav" data-page="smapproval" data-testid="nav-sm-approval" onclick="showPage('smapproval',this)" hidden>
       <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m8 12 3 3 5-6"/></svg></span> Aprovação - Social Media
       <span class="sm-approval-badge" id="smApprovalBadge" data-testid="sm-approval-badge" hidden></span>
+    </div>
+    <div class="nav-item" data-page="clientweek" data-testid="nav-clientweek" onclick="showPage('clientweek',this)">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4m-8 8 2 2 5-4"/></svg></span> Semana do Cliente
     </div>
   </div>
   <div class="sidebar-section">
@@ -1652,6 +1719,38 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   <div class="page" id="page-smapproval">
     <div class="dash-head"><h1 class="dash-h1" id="smApprovalTitle" tabindex="-1">Aprovação - Social Media</h1></div>
     <div class="sm-queue" id="smQueue" data-testid="sm-queue" onclick="smQueueAction(event)"></div>
+  </div>
+
+
+  <!-- SEMANA DO CLIENTE -->
+  <div class="page" id="page-clientweek">
+    <div class="dash-head"><h1 class="dash-h1">Semana do Cliente</h1></div>
+    <div class="tk-toolbar">
+      <div class="cw-week-selector" role="group" aria-label="Selecionar semana">
+        <button type="button" class="btn btn-ghost" data-testid="cw-week-prev" aria-label="Semana anterior" title="Semana anterior" onclick="cwSelectWeek(-1)">‹</button>
+        <span class="cw-week-label" id="cwWeekLabel" data-testid="cw-week-label" aria-live="polite"></span>
+        <button type="button" class="btn btn-ghost" data-testid="cw-week-next" aria-label="Próxima semana" title="Próxima semana" onclick="cwSelectWeek(1)">›</button>
+        <button type="button" class="btn btn-ghost" id="cwWeekToday" data-testid="cw-week-today" onclick="cwSelectWeek(0)">Hoje</button>
+      </div>
+      <button type="button" class="btn btn-primary cw-add-client" id="cwAddClient" data-testid="cw-add-client" onclick="cwOpenProfileModal()">＋ Acompanhar cliente</button>
+    </div>
+    <p class="cw-week-loading" id="cwWeekLoading" data-testid="cw-week-loading" role="status" hidden></p>
+    <div class="cw-board" id="cwBoard" data-testid="cw-board" onclick="cwOpenRow(event)"></div>
+    <div id="cwDetail" data-testid="cw-detail" hidden>
+      <button type="button" class="btn btn-ghost" data-testid="cw-back" onclick="cwBack()">← Todos os clientes</button>
+      <h2 class="cw-detail-name" id="cwClientName"></h2>
+      <div class="seg cw-tabs" role="group" aria-label="Visão do cliente">
+        <button type="button" data-testid="cw-tab-week" aria-controls="cwWeekPanel" onclick="cwSetTab('week')">Semana</button>
+        <button type="button" data-testid="cw-tab-month" aria-controls="cwMonthPanel" onclick="cwSetTab('month')">Mês</button>
+        <button type="button" data-testid="cw-tab-profile" aria-controls="cwProfilePanel" onclick="cwSetTab('profile')">Ficha</button>
+      </div>
+      <div id="cwWeekPanel" onchange="cwChangeCheck(event)"></div>
+      <div id="cwMonthPanel" data-testid="cw-month" onclick="cwMonthAction(event)" hidden></div>
+      <div id="cwProfilePanel" hidden>
+        <button type="button" class="btn btn-outline cw-edit-profile" data-testid="cw-edit-profile" onclick="cwOpenProfileModal(cwClientId)">Editar ficha</button>
+        <div class="cw-profile-view" id="cwProfileView" data-testid="cw-profile-view"></div>
+      </div>
+    </div>
   </div>
 
   <!-- TAREFAS PAGE -->
@@ -1960,6 +2059,37 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     </div>
   </form>
 </div>
+<!-- SEMANA DO CLIENTE MODALS -->
+<div class="modal-overlay" id="cwProfileModal" data-testid="cw-profile-modal" onclick="if(event.target===this)cwDismissProfileModal()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cwProfileTitle" novalidate onsubmit="event.preventDefault();cwSaveProfile()">
+    <div class="modal-title" id="cwProfileTitle">Ficha do cliente</div>
+    <div class="form-group" id="cwProfileClientGroup">
+      <label class="form-label" for="cwProfileClient">Cliente *</label>
+      <select class="form-input" id="cwProfileClient" data-testid="cw-profile-client" onchange="cwPopulateProfileGoals()" required></select>
+    </div>
+    <div class="cw-profile-goals" id="cwProfileGoals"></div>
+    <p class="cw-error" id="cwProfileError" data-testid="cw-profile-error" role="alert"></p>
+    <div class="modal-actions cw-profile-actions">
+      <button type="button" class="btn btn-ghost cw-profile-stop" id="cwProfileStop" data-testid="cw-profile-stop" onclick="cwStopProfile()" hidden>Parar de acompanhar</button>
+      <button type="button" class="btn btn-ghost" onclick="cwDismissProfileModal()">Cancelar</button>
+      <button type="submit" class="btn btn-primary" data-testid="cw-profile-save">Salvar</button>
+    </div>
+  </form>
+</div>
+<div class="modal-overlay" id="cwNumbersModal" data-testid="cw-numbers-modal" onclick="if(event.target===this)cwDismissNumbersModal()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cwNumbersTitle" novalidate onsubmit="event.preventDefault();cwSubmitNumbers()">
+    <div class="modal-title" id="cwNumbersTitle">Números da semana</div>
+    <fieldset class="cw-numbers-controls" id="cwNumbersControls">
+      <div id="cwNumbersGoals"></div>
+      <p class="cw-error" id="cwNumbersError" data-testid="cw-numbers-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="cwDismissNumbersModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="cwNumbersSave" data-testid="cw-numbers-save">Salvar</button>
+      </div>
+    </fieldset>
+  </form>
+</div>
+
 <!-- SOCIAL MEDIA MODAL -->
 <div class="modal-overlay" id="smPostModal" data-testid="sm-modal" onclick="if(event.target===this)smDismissPostModal()">
   <form class="modal" role="dialog" aria-modal="true" aria-labelledby="smModalTitle" id="smPostForm" novalidate onsubmit="event.preventDefault();smSavePost()">
@@ -2222,6 +2352,7 @@ function stopSession() {
   posts = []; smReviews.clear(); smTab = 'production'; smOwnerFilter = 'all'; smCalendarOffset = 0;
   smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false; smInitialPostDraft = null;
   smChangesId = null;
+  cwResetSession();
   document.getElementById('smApprovalNav').hidden = true;
   smRenderApprovalBadge();
   nextId = 1; nextMid = 1; _tasksLoaded = false; _clientsLoaded = false;
@@ -2512,16 +2643,36 @@ function syncOk() {
 function syncDetail() { toast(SYNC.msg, SYNC.state === 'err' ? 'warning' : 'info'); }
 // Acompanha uma gravação no Firestore (fbWrite/deleteDoc) e reflete o resultado no indicador.
 // Resolve true se o servidor confirmou a gravação, false se falhou ou a sessão mudou.
-function syncTrack(promise) {
+function syncTrack(promise, {silentError = false} = {}) {
   const session = window._session;
   SYNC.pending++;
   if (SYNC.state !== 'err') syncSet('saving', 'Salvando no banco de dados…');
-  const slow = sessionTimeout(() => syncSet('warn', 'O servidor não confirmou a gravação em 10s. Pode estar sem internet; o que você salvou ainda não chegou ao time.'), 10000);
-  return promise.then(() => { clearTimeout(slow); sessionTimeouts.delete(slow); if (session !== window._session) return false; SYNC.pending--; SYNC.writeFailed = false; syncOk(); return true; })
-    .catch(e => { clearTimeout(slow); sessionTimeouts.delete(slow); if (session !== window._session) return false; SYNC.pending--; SYNC.writeFailed = true; console.error(e.code);
-      const showWriteError = () => syncSet('err', 'Não foi possível salvar no banco (' + (e.code || 'erro') + '). O que você salvou fica só neste navegador e o time não vê.');
-      if (e.code === 'permission-denied') { verifyAccessAfterDenied(session, showWriteError); return false; }
-      showWriteError(); return false; });
+  const slowMessage = 'O servidor não confirmou a gravação em 10s. Pode estar sem internet';
+  const slow = sessionTimeout(() => syncSet('warn', silentError ? slowMessage + '.' : slowMessage + '; o que você salvou ainda não chegou ao time.'), 10000);
+  const settle = () => {
+    clearTimeout(slow);
+    sessionTimeouts.delete(slow);
+    if (session !== window._session) return false;
+    SYNC.pending--;
+    return true;
+  };
+  return promise.then(() => {
+    if (!settle()) return false;
+    if (!silentError) SYNC.writeFailed = false;
+    if (!silentError || !SYNC.writeFailed) syncOk();
+    return true;
+  }, e => {
+    if (!settle()) return false;
+    console.error(e.code || e.name);
+    if (!silentError) SYNC.writeFailed = true;
+    const showWriteError = () => {
+      if (silentError) return;
+      syncSet('err', 'Não foi possível salvar no banco (' + (e.code || 'erro') + '). O que você salvou fica só neste navegador e o time não vê.');
+    };
+    if (e.code === 'permission-denied') verifyAccessAfterDenied(session, showWriteError);
+    else showWriteError();
+    return false;
+  });
 }
 // Única porta de escrita de dados no Firestore (RF-11, spec §3.3): sempre o documento inteiro,
 // no envelope { data, updatedBy, updatedAt } que as regras exigem. Nunca update parcial (teste X15).
@@ -2554,8 +2705,16 @@ function syncListenError(e) {
   showReadError();
 }
 function syncSnapshotOk(snap) { if (!snap.metadata.fromCache && !SYNC.writeFailed) syncOk(); }
-window.addEventListener('offline', () => { if (window._session) syncSet('err', 'Sem conexão com a internet. O que você salvar fica só neste navegador.'); });
-window.addEventListener('online', () => { if (window._session) syncSet('connecting', 'Reconectando…'); });
+window.addEventListener('offline', () => {
+  if (!window._session) return;
+  cwRenderWeekStatus();
+  syncSet('err', 'Sem conexão com a internet. O que você salvar fica só neste navegador.');
+});
+window.addEventListener('online', () => {
+  if (!window._session) return;
+  cwRenderWeekStatus();
+  syncSet('connecting', 'Reconectando…');
+});
 
 // Controle de alteração local das tarefas (RF-16): cada saveState é uma revisão; só conta como
 // salva quando o servidor confirma (ou quando o snapshot do servidor passa a ser o nosso estado).
@@ -2649,6 +2808,7 @@ function syncFromFirebase() {
     hsPersist();
     hsRefreshIfVisible();
     smRefreshViews();
+    cwRefreshIfVisible();
     hsMigrateWhenReady();
   }, onError));
 
@@ -2700,6 +2860,8 @@ function syncFromFirebase() {
     smRefreshOpenPostDecision();
     smRefreshViews();
   }, onError));
+
+  syncUnsubscribers.push(cwListenProfiles(db, collection, onSnapshot, session, onError));
 
   // Rotina (uma por perfil: o routineId do perfil; Bruno e Júlia compartilham `routine`)
   subscribeRoutine();
@@ -2840,7 +3002,7 @@ function showPage(page, el) {
   document.getElementById('page-'+page).classList.add('active');
   if(el) el.classList.add('active');
   else document.querySelector('[data-page="'+page+'"]')?.classList.add('active');
-  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',social:'Social Media',smapproval:'Aprovação - Social Media',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
+  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',social:'Social Media',smapproval:'Aprovação - Social Media',clientweek:'Semana do Cliente',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
   document.getElementById('pageTitle').textContent = titles[page] || page;
   if(typeof closeMonthPopup === 'function') closeMonthPopup();
   if(page === 'semanal') renderWeek();
@@ -2848,6 +3010,11 @@ function showPage(page, el) {
   if(page === 'comercial') renderCommercial();
   if(page === 'social') renderSocial();
   if(page === 'smapproval') smRenderApproval();
+  if(page === 'clientweek') {
+    cwSelectedWeek ??= cwWeekStart();
+    cwListenWeeks(cwSelectedWeek);
+    renderClientWeek();
+  }
   if(page === 'tarefas') renderTasks();
   if(page === 'kanban') renderKanban();
   if(page === 'health') renderHealth();
@@ -2868,6 +3035,8 @@ function updateTopbarAction(){
   const page = (document.querySelector('.page.active')||{id:''}).id.replace('page-','');
   const inDetail = page==='health' && typeof hsOpenClientId!=='undefined' && hsOpenClientId!=null && typeof hsCur==='function' && hsCur();
   btn.style.display = page === 'smapproval' ? 'none' : '';
+  btn.disabled = page === 'clientweek' && !cwCanAddClient();
+  document.getElementById('fab').disabled = btn.disabled;
   if(page==='smapproval'){
     btn.textContent = ''; btn.onclick = null;
   } else if(page==='health' && inDetail){
@@ -2878,6 +3047,8 @@ function updateTopbarAction(){
     btn.textContent = '＋ Nova oportunidade'; btn.className = 'btn btn-primary'; btn.onclick = () => cmOpenDealModal();
   } else if(page==='social'){
     btn.textContent = '＋ Novo post'; btn.className = 'btn btn-primary'; btn.onclick = () => smOpenPostModal();
+  } else if(page==='clientweek'){
+    btn.textContent = '＋ Acompanhar cliente'; btn.className = 'btn btn-primary cw-add-client'; btn.onclick = () => cwOpenProfileModal();
   } else if(page==='ceo'){
     btn.textContent = '＋ Nova tarefa'; btn.className = 'btn btn-primary'; btn.onclick = () => openModalOwnerDate(ceoSelected || meId(), ceoViewDate());
   } else if(page==='relatorios'){
@@ -4466,6 +4637,845 @@ function smChangeMaterial(event) {
   smRenderMaterials();
 }
 
+// ─── SEMANA DO CLIENTE ───────────────────────────────────────────────────────
+const CW_GOALS = [
+  {id:'followers', label:'Seguidores', resultLabel:'Novos seguidores', costLabel:'Custo por seguidor', factor:1},
+  {id:'messages', label:'Mensagens', resultLabel:'Mensagens recebidas', costLabel:'Custo por mensagem', factor:1},
+  {id:'awareness', label:'Ser mais conhecido', resultLabel:'Alcance', costLabel:'Custo por mil pessoas alcançadas', factor:1000}
+];
+const CW_CHECKLIST = [
+  {id:'mon_creative_request', day:1, group:'Para o cliente', label:'Solicitação de criativos enviada'},
+  {id:'mon_group_message', day:1, group:'Para o cliente', label:'Mensagem de início de semana no grupo'},
+  {id:'mon_cs_message', day:1, group:'Para o cliente', label:'Mensagem individual do CS'},
+  {id:'mon_report_prepared', day:1, group:'Na agência', label:'Relatório elaborado'},
+  {id:'tue_report_sent', day:2, group:'Para o cliente', label:'Relatório enviado ao cliente'},
+  {id:'tue_audience_optimized', day:2, group:'Na agência', label:'Público e estrutura atualizados e otimizados'},
+  {id:'wed_creatives_collected', day:3, group:'Para o cliente', label:'Criativos recebidos ou cobrados'},
+  {id:'wed_checkin_message', day:3, group:'Para o cliente', label:'Mensagem para verificar a semana'},
+  {id:'thu_creatives_optimized', day:4, group:'Na agência', label:'Criativos otimizados'},
+  {id:'fri_summary_sent', day:5, group:'Para o cliente', label:'Resumo da semana enviado no WhatsApp'},
+  {id:'fri_numbers_filled', day:5, group:'Na agência', label:'Números da semana preenchidos'},
+  {id:'fri_creative_request_prepared', day:5, group:'Na agência', label:'Solicitação de criativos da próxima semana elaborada'}
+];
+const CW_AI_PROMPT = `Aja como um especialista em sucesso do cliente. Quero enviar ao meu cliente uma mensagem semanal com o resumo das ações que fizemos durante a semana. O objetivo da mensagem é que o cliente perceba e veja valor no nosso trabalho e nas ações que realizamos ao longo da semana.
+Leve em consideração que o resultado depende de cada objetivo e que temos tipos de ações diferentes.
+Faça uma análise real e escreva no formato do WhatsApp, com emojis. Essa mensagem também marca o fim da semana, na sexta-feira.`;
+const CW_PROFILE_FIELDS = [
+  ['challenge', 'Desafio'],
+  ['campaigns', 'Campanhas utilizadas'],
+  ['tracking', 'Acompanhamento detalhado'],
+  ['strategies', 'Estratégias']
+];
+
+
+const CW_NUMBER_FIELDS = [
+  {key:'testDone', label:'Teste realizado', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-testDone'},
+  {key:'testResult', label:'Resultado do teste', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-testResult'},
+  {key:'newCreatives', label:'Novos criativos testados', type:'number', attrs:'min="0" max="999" step="1"', testId:'cw-f-newCreatives'},
+  {key:'bestCreative', label:'Melhor criativo', type:'text', attrs:'maxlength="500"', testId:'cw-f-bestCreative'},
+  {key:'clientRequest', label:'Solicitação feita ao cliente', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-clientRequest'},
+  {key:'clientAction', label:'Ação tomada pelo cliente', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-clientAction'},
+  {key:'result', type:'number', attrs:'min="0" step="1"', testId:'cw-f-result'},
+  {key:'investment', label:'Investimento (R$)', type:'number', attrs:'min="0" step="0.01" inputmode="decimal"', testId:'cw-f-investment'},
+  {key:'note', label:'Observação', type:'textarea', attrs:'maxlength="1000"', testId:'cw-f-note'}
+];
+
+let cwProfiles = Object.create(null);
+const cwWeeks = Object.create(null);
+let cwSelectedWeek = null, cwClientId = null, cwTab = 'week';
+let cwWeeksUnsub = null, cwRangeKey = null, cwRangeReady = false;
+let cwProfileEditId = null, cwInitialProfileDraft = null, cwProfileGoalBaseline = [], cwProfileOpener = null;
+const cwPendingChecks = new Map();
+let cwNumbersWeekId = null, cwInitialNumbersDraft = [], cwNumbersSaving = false;
+
+function cwDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  if (year >= 0 && year < 100) date.setFullYear(year, month - 1, day);
+  return date;
+}
+function cwDateKey(date) {
+  return String(date.getFullYear()).padStart(4, '0') + '-' + [
+    date.getMonth() + 1, date.getDate()
+  ].map(part => String(part).padStart(2, '0')).join('-');
+}
+function cwShiftDate(value, days) { return cwDateKey(addDays(cwDate(value), days)); }
+function cwWeekStart(value = hsToday()) {
+  return cwDateKey(getMonday(typeof value === 'string' ? cwDate(value) : value));
+}
+function cwWeekMonth(weekStart) {
+  const thursday = addDays(cwDate(weekStart), 3);
+  return {year:thursday.getFullYear(), month:thursday.getMonth() + 1};
+}
+function cwWeeksOfMonth(year, month) {
+  const first = new Date(2000, 0, 1, 12);
+  first.setFullYear(year, month - 1, 1);
+  const firstThursday = addDays(first, (4 - first.getDay() + 7) % 7);
+  const weeks = [];
+  for (let day = firstThursday; day.getMonth() === first.getMonth(); day = addDays(day, 7)) {
+    weeks.push(cwDateKey(addDays(day, -3)));
+  }
+  return weeks;
+}
+function cwWeekLabel(weekStart) {
+  const {year, month} = cwWeekMonth(weekStart);
+  const number = cwWeeksOfMonth(year, month).indexOf(weekStart) + 1;
+  return `${MESES[month - 1]} · Semana ${number} · ${hsFmtDate(weekStart).slice(0, 5)} a ${hsFmtDate(cwShiftDate(weekStart, 4)).slice(0, 5)}`;
+}
+function cwMoney(value) {
+  return 'R$ ' + value.toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+function cwReadDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && cwDateKey(cwDate(value)) === value
+    ? value : null;
+}
+function cwIsClientId(value) { return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value); }
+function cwIsItemId(value) { return typeof value === 'string' && /^[a-z0-9_]{1,40}$/.test(value); }
+function cwReadText(value, limit) { return typeof value === 'string' ? value.slice(0, limit) : ''; }
+
+function isClientWeekProfileData(value) {
+  return value && typeof value.clientId === 'string' && value.clientId.trim() !== '' && Array.isArray(value.goals);
+}
+function isClientWeekData(value, documentId) {
+  return value && typeof value.clientId === 'string' && value.clientId.trim() !== ''
+    && cwReadDate(value.weekStart) && cwDate(value.weekStart).getDay() === 1
+    && value.id === documentId && value.id === value.weekStart + '_' + value.clientId;
+}
+function cwReadGoals(items, readGoal) {
+  const goals = new Map();
+  if (Array.isArray(items)) {
+    items.forEach(item => {
+      if (cwIsItemId(item?.goalId) && !goals.has(item.goalId)) goals.set(item.goalId, readGoal(item));
+    });
+  }
+  return [...goals.values()];
+}
+function cwReadGoalPlan(plan) {
+  return {
+    goalId:plan.goalId, enabled:plan.enabled === true,
+    ...Object.fromEntries(CW_PROFILE_FIELDS.map(([field]) => [field, cwReadText(plan[field], 1000)]))
+  };
+}
+function cwReadProfile(profile) {
+  return {
+    clientId:profile.clientId,
+    active:profile.active !== false,
+    goals:cwReadGoals(profile.goals, cwReadGoalPlan),
+    startedAt:cwReadDate(profile.startedAt),
+    createdBy:cwReadText(profile.createdBy)
+  };
+}
+function cwReadWeek(week) {
+  const readInt = (value, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value) && value >= 0 && value <= max ? value : null;
+  return {
+    id:week.id, clientId:week.clientId, weekStart:week.weekStart,
+    entries:cwReadGoals(week.entries, entry => ({
+      goalId:entry.goalId,
+      testDone:cwReadText(entry.testDone, 500),
+      testResult:cwReadText(entry.testResult, 500),
+      newCreatives:readInt(entry.newCreatives, 999),
+      bestCreative:cwReadText(entry.bestCreative, 500),
+      clientRequest:cwReadText(entry.clientRequest, 500),
+      clientAction:cwReadText(entry.clientAction, 500),
+      result:readInt(entry.result),
+      investment:Number.isFinite(entry.investment) && entry.investment >= 0 ? entry.investment : null,
+      note:cwReadText(entry.note, 1000)
+    })),
+    checklistDone:Array.isArray(week.checklistDone) ? [...new Set(week.checklistDone.filter(cwIsItemId))] : []
+  };
+}
+function cwWeekId(weekStart, clientId) { return weekStart + '_' + clientId; }
+function cwGoalFilled(entry) { return entry?.result != null && entry?.investment != null; }
+function cwLateItems(weekStart, checklistDone = [], today = hsToday(), startedAt = null) {
+  const currentWeek = cwWeekStart(today);
+  if (weekStart > currentWeek || (startedAt && cwShiftDate(weekStart, 4) < startedAt)) return [];
+  const day = weekStart < currentWeek ? 7 : (cwDate(today).getDay() || 7);
+  return CW_CHECKLIST.filter(item => item.day < day && !checklistDone.includes(item.id));
+}
+
+function cwListenProfiles(db, collection, onSnapshot, session, onError) {
+  return onSnapshot(collection(db, 'fluxo_cw_profiles'), snap => {
+    if (session !== window._session) return;
+    syncSnapshotOk(snap);
+    const remote = Object.create(null);
+    snap.docs.forEach(doc => {
+      const profile = parseStored(doc, isClientWeekProfileData);
+      if (profile?.clientId === doc.id) remote[doc.id] = cwReadProfile(profile);
+    });
+    const profiles = Object.values(remote);
+    if (snap.metadata.fromCache && !profiles.length) return;
+    if (profiles.length === Object.keys(cwProfiles).length
+      && profiles.every(profile => JSON.stringify(profile) === JSON.stringify(cwProfiles[profile.clientId]))) return;
+    cwProfiles = remote;
+    persistCachedData('fluxo_cw_profiles', profiles);
+    cwRefreshIfVisible();
+  }, onError);
+}
+function cwListenWeeks(weekStart) {
+  if (!window._session || !window._fbReady) return;
+  const {year, month} = cwWeekMonth(weekStart);
+  const rangeKey = year + '-' + month;
+  if (cwRangeKey === rangeKey) return;
+  cwWeeksUnsub?.();
+  cwRangeKey = rangeKey;
+  cwRangeReady = false;
+  cwRenderWeekStatus();
+  const weeks = cwWeeksOfMonth(year, month);
+  const from = cwShiftDate(weeks[0], -7);
+  const to = cwShiftDate(weeks.at(-1), 7);
+  const {db, collection, onSnapshot, query, where, documentId} = window._fb;
+  const session = window._session;
+  const range = query(collection(db, 'fluxo_cw_weeks'), where(documentId(), '>=', from), where(documentId(), '<', to));
+  const isCurrent = () => session === window._session && cwRangeKey === rangeKey;
+  cwWeeksUnsub = onSnapshot(range, { includeMetadataChanges: true }, snap => {
+    if (!isCurrent()) return;
+    syncSnapshotOk(snap);
+    cwRangeReady = snap.metadata.fromCache === false;
+    cwRenderWeekStatus();
+    const changes = snap.docChanges();
+    if (!changes.length) return;
+    let changed = false;
+    changes.forEach(({doc, type}) => {
+      if (type === 'removed') return;
+      const data = parseStored(doc, value => isClientWeekData(value, doc.id));
+      if (!data) return;
+      const week = cwReadWeek(data);
+      if (JSON.stringify(week) === JSON.stringify(cwWeeks[doc.id])) return;
+      cwWeeks[doc.id] = week;
+      changed = true;
+    });
+    if (changed) {
+      persistCachedData('fluxo_cw_weeks', Object.values(cwWeeks));
+      cwRefreshIfVisible();
+    }
+  }, e => { if (isCurrent()) syncListenError(e); });
+}
+function cwResetSession() {
+  cwWeeksUnsub?.();
+  cwWeeksUnsub = null; cwRangeKey = null; cwRangeReady = false;
+  cwProfiles = Object.create(null);
+  Object.keys(cwWeeks).forEach(id => delete cwWeeks[id]);
+  cwSelectedWeek = null; cwClientId = null; cwTab = 'week';
+  cwPendingChecks.clear();
+  cwNumbersWeekId = null; cwInitialNumbersDraft = []; cwNumbersSaving = false;
+  cwProfileEditId = null; cwInitialProfileDraft = null; cwProfileGoalBaseline = []; cwProfileOpener = null;
+}
+function cwLoadCache() {
+  loadCachedArray('fluxo_cw_profiles', []).filter(isClientWeekProfileData).forEach(profile => {
+    cwProfiles[profile.clientId] = cwReadProfile(profile);
+  });
+  loadCachedArray('fluxo_cw_weeks', []).filter(week => isClientWeekData(week, week.id)).forEach(week => {
+    cwWeeks[week.id] = cwReadWeek(week);
+  });
+}
+
+function cwClientName(client) {
+  return typeof client?.name === 'string' && client.name ? client.name : '(cliente removido)';
+}
+function cwHealthClientId(client) {
+  return typeof client.id === 'number' || typeof client.id === 'string' ? String(client.id) : '';
+}
+function cwCanAddClient() {
+  return clients.some(client => cwIsClientId(cwHealthClientId(client)) && !cwProfiles[cwHealthClientId(client)]?.active);
+}
+function cwActiveGoals(profile) {
+  return CW_GOALS.filter(goal => profile.goals.some(plan => plan.goalId === goal.id && plan.enabled));
+}
+function cwSelectWeek(offset) {
+  cwSelectedWeek = offset ? cwShiftDate(cwSelectedWeek, offset * 7) : cwWeekStart();
+  cwListenWeeks(cwSelectedWeek);
+  renderClientWeek();
+}
+function cwWeekReady() { return cwRangeReady && navigator.onLine !== false; }
+function cwRenderWeekStatus() {
+  const status = document.getElementById('cwWeekLoading');
+  const ready = cwWeekReady();
+  const message = navigator.onLine === false
+    ? 'Sem conexão: a semana fica só para leitura.'
+    : 'Carregando a semana…';
+  status.hidden = ready;
+  const text = ready ? '' : message;
+  if (status.textContent !== text) status.textContent = text;
+  const weekId = cwWeekId(cwSelectedWeek, cwClientId);
+  document.querySelectorAll('#cwWeekPanel input[data-item-id]').forEach(input => {
+    input.disabled = !ready || cwPendingChecks.has(cwCheckKey(weekId, input.dataset.itemId));
+  });
+  const button = document.getElementById('cwEditNumbers');
+  if (button) button.disabled = !ready;
+  const copy = document.getElementById('cwCopyAi');
+  if (copy) copy.disabled = !ready;
+}
+function cwRefreshIfVisible() {
+  if (document.getElementById('page-clientweek').classList.contains('active')) renderClientWeek();
+}
+function renderClientWeek() {
+  if (!window._session || document.querySelector('.modal-overlay.open')) return;
+  cwRenderWeekStatus();
+  document.getElementById('cwWeekLabel').textContent = cwWeekLabel(cwSelectedWeek);
+  const profile = cwProfiles[cwClientId];
+  if (cwClientId !== null && !profile?.active) {
+    cwClientId = null;
+    cwTab = 'week';
+  }
+  const board = document.getElementById('cwBoard');
+  const detail = document.getElementById('cwDetail');
+  board.hidden = cwClientId !== null;
+  detail.hidden = !board.hidden;
+  document.getElementById('cwAddClient').disabled = !cwCanAddClient();
+  if (board.hidden) cwRenderDetail(profile, detail);
+  else cwRenderBoard(board);
+  updateTopbarAction();
+}
+function cwRenderBoard(board) {
+  const names = new Map(clients.map(client => [cwHealthClientId(client), cwClientName(client)]));
+  const today = hsToday();
+  const rows = Object.values(cwProfiles).filter(profile => profile.active).map(profile => {
+    const week = cwWeeks[cwWeekId(cwSelectedWeek, profile.clientId)];
+    const done = week?.checklistDone ?? [];
+    return {
+      profile, week, done,
+      name:names.get(profile.clientId) ?? cwClientName(),
+      late:cwLateItems(cwSelectedWeek, done, today, profile.startedAt).length
+    };
+  }).sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, 'pt-BR'));
+  if (!rows.length) {
+    const message = clients.length
+      ? 'Nenhum cliente acompanhado ainda. Clique em "＋ Acompanhar cliente" para começar.'
+      : 'Cadastre o cliente no Health Score primeiro.';
+    board.innerHTML = `<p class="empty-state" data-testid="cw-empty">${escHtml(message)}</p>`;
+    return;
+  }
+  board.innerHTML = rows.map(({profile, week, done, name, late}) => {
+    const total = CW_CHECKLIST.length;
+    const complete = CW_CHECKLIST.filter(item => done.includes(item.id)).length;
+    const dots = cwActiveGoals(profile).map(goal => {
+      const filled = cwGoalFilled(week?.entries.find(entry => entry.goalId === goal.id));
+      const label = goal.label + (filled ? ' preenchido' : ' pendente');
+      return `<span class="cw-dot" data-goal-id="${escHtml(goal.id)}" data-filled="${escHtml(filled)}" title="${escHtml(label)}" role="img" aria-label="${escHtml(label)}"></span>`;
+    }).join('');
+    return `<button type="button" class="card cw-row" data-testid="cw-row" data-client-id="${escHtml(profile.clientId)}">
+      <span class="cw-client-name">${escHtml(name)}</span>
+      <span class="cw-progress"><span>Rotina <strong data-testid="cw-row-progress">${escHtml(complete)}/${escHtml(total)}</strong></span>
+        <span class="progress-bar" aria-hidden="true"><span class="progress-fill purple" style="width:${escHtml(complete / total * 100)}%"></span></span>
+      </span>
+      <span class="cw-numbers" data-testid="cw-row-numbers">Números ${dots}</span>
+      ${late ? `<span class="cw-late"><strong data-testid="cw-row-late">${escHtml(late)}</strong> ${late === 1 ? 'atrasado' : 'atrasados'}</span>` : ''}
+      ${done.includes('fri_summary_sent') ? '<span class="cw-summary" data-testid="cw-row-summary">✓ Resumo enviado</span>' : ''}
+    </button>`;
+  }).join('');
+}
+function cwOpenRow(event) {
+  const id = event.target.closest('button[data-client-id]')?.dataset.clientId;
+  if (!cwProfiles[id]?.active) return;
+  cwClientId = id;
+  cwSetTab('week');
+}
+function cwBack() {
+  cwClientId = null;
+  cwSetTab('week');
+}
+function cwSetTab(tab) {
+  cwTab = tab;
+  renderClientWeek();
+}
+function cwRenderDetail(profile, detail) {
+  document.getElementById('cwClientName').textContent = cwClientName(clients.find(client => cwHealthClientId(client) === cwClientId));
+  detail.querySelectorAll('.cw-tabs button').forEach(button => {
+    const active = button.dataset.testid === 'cw-tab-' + cwTab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+  });
+  if (cwTab === 'week') cwRenderWeek(profile);
+  if (cwTab === 'month') cwRenderMonth(profile);
+  if (cwTab === 'profile') cwRenderProfile(profile);
+}
+function cwRenderProfile(profile) {
+  document.getElementById('cwProfileView').innerHTML = cwActiveGoals(profile).map(goal => {
+    const plan = profile.goals.find(item => item.goalId === goal.id);
+    return `<section class="card cw-profile-goal" data-goal-id="${escHtml(goal.id)}">
+      <h3>${escHtml(goal.label)}</h3>
+      <dl>${CW_PROFILE_FIELDS.map(([field, label]) => {
+        const value = plan[field];
+        const candidate = value.trim();
+        const url = field === 'tracking' && !/\s/.test(candidate) ? hsSafeUrl(candidate) : '';
+        const text = url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(value)}</a>` : escHtml(value || '—');
+        return `<dt>${escHtml(label)}</dt><dd class="cw-text">${text}</dd>`;
+      }).join('')}</dl>
+    </section>`;
+  }).join('');
+}
+
+function cwProfileModalOpen() { return document.getElementById('cwProfileModal').classList.contains('open'); }
+function cwOpenProfileModal(id = null) {
+  if (!window._session || !window._fbReady || document.querySelector('.modal-overlay.open')) return;
+  if (id === null ? !cwCanAddClient() : !cwProfiles[id]?.active) return;
+  cwProfileEditId = id;
+  cwProfileOpener = document.activeElement;
+  const select = document.getElementById('cwProfileClient');
+  const options = clients.filter(client => cwIsClientId(cwHealthClientId(client)) && !cwProfiles[cwHealthClientId(client)]?.active)
+    .map(client => [cwHealthClientId(client), cwClientName(client) + (cwProfiles[cwHealthClientId(client)] ? ' (parado)' : '')])
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  select.innerHTML = cmOptionsHtml([['', 'Selecione o cliente'], ...options]);
+  document.getElementById('cwProfileClientGroup').hidden = id !== null;
+  document.getElementById('cwProfileStop').hidden = id === null;
+  cwPopulateProfileGoals();
+  document.getElementById('cwProfileModal').classList.add('open');
+  (id === null ? select : document.querySelector('#cwProfileGoals input')).focus();
+}
+function cwPopulateProfileGoals() {
+  const id = cwProfileEditId ?? document.getElementById('cwProfileClient').value;
+  const profile = cwProfiles[id];
+  document.getElementById('cwProfileGoals').innerHTML = CW_GOALS.map(goal => {
+    const plan = profile?.goals.find(item => item.goalId === goal.id);
+    const enabled = profile ? plan?.enabled === true : true;
+    return `<fieldset class="cw-profile-goal" data-testid="cw-profile-goal" data-goal-id="${escHtml(goal.id)}">
+      <legend>${escHtml(goal.label)}</legend>
+      <label class="cw-goal-enabled"><input type="checkbox" name="enabled" value="${escHtml(goal.id)}" data-testid="cw-goal-enabled"${enabled ? ' checked' : ''}> Este cliente tem esse objetivo</label>
+      ${CW_PROFILE_FIELDS.map(([field, label]) => `<label class="form-group cw-profile-field"><span class="form-label">${escHtml(label)}</span><textarea class="form-input cw-text" name="${escHtml(field)}" maxlength="1000" rows="2" data-testid="cw-p-${escHtml(field)}">${escHtml(plan?.[field])}</textarea></label>`).join('')}
+    </fieldset>`;
+  }).join('');
+  document.getElementById('cwProfileError').textContent = '';
+  const draft = cwReadProfileDraft();
+  cwProfileGoalBaseline = draft.goals;
+  cwInitialProfileDraft ??= draft;
+}
+function cwReadProfileDraft() {
+  const clientId = cwProfileEditId ?? document.getElementById('cwProfileClient').value;
+  const goals = [...document.querySelectorAll('#cwProfileGoals fieldset')].map(block => ({
+    goalId:block.dataset.goalId,
+    enabled:block.querySelector('[name="enabled"]').checked,
+    ...Object.fromEntries(CW_PROFILE_FIELDS.map(([field]) => [field, block.querySelector('[name="' + field + '"]').value]))
+  }));
+  return {clientId, goals};
+}
+function cwDismissProfileModal() {
+  if (!cwProfileModalOpen()) return;
+  if (JSON.stringify(cwReadProfileDraft()) !== JSON.stringify(cwInitialProfileDraft)
+    && !confirm('Descartar as alterações da ficha?')) return;
+  cwCloseProfileModal();
+}
+function cwCloseProfileModal() {
+  document.getElementById('cwProfileModal').classList.remove('open');
+  const opener = cwProfileOpener;
+  cwProfileEditId = null; cwInitialProfileDraft = null; cwProfileGoalBaseline = []; cwProfileOpener = null;
+  cwRefreshIfVisible();
+  if (opener?.isConnected && !opener.disabled) opener.focus();
+  else if (!document.getElementById('cwAddClient').disabled) document.getElementById('cwAddClient').focus();
+  else document.getElementById('cwWeekToday').focus();
+}
+function cwSaveProfile() {
+  if (!window._session || !window._fbReady || !cwProfileModalOpen()) return;
+  const draft = cwReadProfileDraft();
+  const {clientId} = draft;
+  const previous = cwProfiles[clientId];
+  const editing = cwProfileEditId !== null;
+  const error = document.getElementById('cwProfileError');
+  if (!cwIsClientId(clientId) || (!editing && (previous?.active || !clients.some(client => cwHealthClientId(client) === clientId)))) {
+    error.textContent = 'Escolha o cliente.';
+    return;
+  }
+  // Releia a ficha atual e preserve objetivos desconhecidos e campos que a pessoa não editou.
+  const goals = new Map(previous?.goals.map(plan => [plan.goalId, plan]));
+  const fields = ['enabled', ...CW_PROFILE_FIELDS.map(([field]) => field)];
+  draft.goals.forEach(plan => {
+    const latest = goals.get(plan.goalId);
+    const initial = cwProfileGoalBaseline.find(item => item.goalId === plan.goalId);
+    if (previous && initial) {
+      const merged = latest ? {...latest} : cwReadGoalPlan({goalId:plan.goalId});
+      for (const field of fields) {
+        if (plan[field] !== initial[field]) merged[field] = plan[field];
+      }
+      if (latest || JSON.stringify(plan) !== JSON.stringify(initial)) goals.set(plan.goalId, merged);
+    } else {
+      goals.set(plan.goalId, plan);
+    }
+  });
+  if (!CW_GOALS.some(goal => goals.get(goal.id)?.enabled)) {
+    error.textContent = 'Escolha pelo menos um objetivo.';
+    return;
+  }
+  if (goals.size > 20) {
+    error.textContent = 'A ficha pode ter até 20 objetivos.';
+    return;
+  }
+  cwWriteProfile({
+    clientId, active:editing ? (previous?.active ?? true) : true, goals:[...goals.values()],
+    startedAt:previous ? previous.startedAt : hsToday(),
+    createdBy:previous ? previous.createdBy : meId()
+  });
+  cwCloseProfileModal();
+  toast('Ficha salva', 'success');
+}
+function cwStopProfile() {
+  const profile = cwProfiles[cwProfileEditId];
+  if (!window._session || !window._fbReady || !cwProfileModalOpen() || !profile?.active) return;
+  const name = cwClientName(clients.find(client => cwHealthClientId(client) === profile.clientId));
+  if (!confirm(`Parar de acompanhar ${name}? O histórico continua guardado e dá para voltar depois.`)) return;
+  cwWriteProfile({...profile, active:false});
+  cwCloseProfileModal();
+}
+function cwWriteProfile(profile) {
+  cwProfiles[profile.clientId] = profile;
+  persistCachedData('fluxo_cw_profiles', Object.values(cwProfiles));
+  fbWrite(['fluxo_cw_profiles', profile.clientId], profile);
+}
+
+
+function cwWeekGoals(profile, week) {
+  const active = cwActiveGoals(profile);
+  return CW_GOALS.filter(goal => active.includes(goal)
+    || cwEntryHasContent(week?.entries.find(entry => entry.goalId === goal.id)));
+}
+function cwEntryHasContent(entry) {
+  return !!entry && CW_NUMBER_FIELDS.some(({key}) => typeof entry[key] === 'string' ? !!entry[key].trim() : entry[key] != null);
+}
+function cwWeekCost(entry, goal) {
+  return cwGoalFilled(entry) && entry.result > 0 ? entry.investment / entry.result * goal.factor : null;
+}
+function cwWeekFieldLabel(field, goal) { return field.label || goal.resultLabel; }
+function cwWeekFieldHtml(field, value) {
+  if (field.key === 'investment') return escHtml(cwMoney(value));
+  if (field.type === 'number') return escHtml(value.toLocaleString('pt-BR'));
+  const candidate = value.trim();
+  const url = field.key === 'bestCreative' && !/\s/.test(candidate) ? hsSafeUrl(candidate) : '';
+  return url
+    ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(value)}</a>`
+    : escHtml(value);
+}
+function cwRenderWeeklyGoal(goal, entry) {
+  const cost = cwWeekCost(entry, goal);
+  const values = CW_NUMBER_FIELDS.filter(({key}) => typeof entry?.[key] === 'string' ? !!entry[key].trim() : entry?.[key] != null);
+  return `<section class="card cw-week-goal" data-testid="cw-goal-card" data-goal-id="${escHtml(goal.id)}">
+    <h4>${escHtml(goal.label)}</h4>
+    <dl>${values.map(field => `<dt>${escHtml(cwWeekFieldLabel(field, goal))}</dt><dd class="cw-text">${cwWeekFieldHtml(field, entry[field.key])}</dd>`).join('')}
+      <dt>${escHtml(goal.costLabel)}</dt><dd data-testid="cw-cost">${cost === null ? '—' : escHtml(cwMoney(cost))}</dd>
+    </dl>
+  </section>`;
+}
+function cwCheckKey(weekId, itemId) { return weekId + ':' + itemId; }
+function cwRenderChecklist(weekId, done, late) {
+  const groups = ['Para o cliente', 'Na agência'];
+  const days = DIAS_LONGO.slice(1, 6);
+  return days.map((label, index) => {
+    const items = CW_CHECKLIST.filter(item => item.day === index + 1);
+    return `<section class="card cw-routine-day">
+      <h4>${escHtml(label)}</h4>
+      ${groups.map(group => {
+        const groupItems = items.filter(item => item.group === group);
+        if (!groupItems.length) return '';
+        return `<fieldset class="cw-routine-group">
+          <legend>${escHtml(group)}</legend>
+          ${groupItems.map(item => {
+            const key = cwCheckKey(weekId, item.id);
+            const checked = cwPendingChecks.get(key) ?? done.includes(item.id);
+            const isLate = late.has(item.id);
+            return `<label class="cw-check-row">
+              <input type="checkbox" data-testid="cw-check" data-item-id="${escHtml(item.id)}"${checked ? ' checked' : ''}${!cwWeekReady() || cwPendingChecks.has(key) ? ' disabled' : ''}${isLate ? ' data-late="true"' : ''}>
+              <span>${escHtml(item.label)}${isLate ? ' <span class="cw-late">atrasado</span>' : ''}</span>
+            </label>`;
+          }).join('')}
+        </fieldset>`;
+      }).join('')}
+    </section>`;
+  }).join('');
+}
+function cwRenderWeek(profile) {
+  const weekId = cwWeekId(cwSelectedWeek, profile.clientId);
+  const week = cwWeeks[weekId];
+  const done = week?.checklistDone ?? [];
+  const late = new Set(cwLateItems(cwSelectedWeek, done, hsToday(), profile.startedAt).map(item => item.id));
+  const goals = cwWeekGoals(profile, week);
+  document.getElementById('cwWeekPanel').innerHTML = `
+    <div class="cw-week-section-head"><h3>Rotina</h3></div>
+    <div class="cw-week-grid">${cwRenderChecklist(weekId, done, late)}</div>
+    <div class="cw-week-section-head">
+      <h3>Números da semana</h3>
+      <button type="button" class="btn btn-outline cw-week-action" id="cwEditNumbers" data-testid="cw-edit-numbers" onclick="cwOpenNumbersModal()"${cwWeekReady() ? '' : ' disabled'}>Preencher números</button>
+    </div>
+    <div class="cw-week-grid">${goals.map(goal => cwRenderWeeklyGoal(goal, week?.entries.find(entry => entry.goalId === goal.id))).join('')}</div>
+    <div class="cw-week-section-head"><button type="button" class="btn btn-outline cw-week-action" id="cwCopyAi" data-testid="cw-copy-ai" onclick="cwCopyAi()"${cwWeekReady() ? '' : ' disabled'}>Copiar para IA</button></div>`;
+}
+
+function cwMonthTotals(entries, goal) {
+  const sum = key => {
+    const values = entries.map(entry => entry?.[key]).filter(value => typeof value === 'number');
+    return values.length ? values.reduce((total, value) => total + value, 0) : null;
+  };
+  const newCreatives = sum('newCreatives'), result = sum('result'), investment = sum('investment');
+  const cost = result !== null && result > 0 && investment !== null ? investment / result * goal.factor : null;
+  return {newCreatives, result, investment, cost};
+}
+function cwRenderMonth(profile) {
+  const {year, month} = cwWeekMonth(cwSelectedWeek);
+  const dates = cwWeeksOfMonth(year, month);
+  const weeks = dates.map(date => cwWeeks[cwWeekId(date, profile.clientId)]);
+  const goals = CW_GOALS.filter(goal => cwActiveGoals(profile).includes(goal)
+    || weeks.some(week => cwEntryHasContent(week?.entries.find(entry => entry.goalId === goal.id))));
+  const fields = ['testDone', 'testResult', 'newCreatives', 'bestCreative', 'clientRequest', 'clientAction', 'result', 'investment', 'cost', 'note'];
+  const number = value => value === null ? '—' : escHtml(value.toLocaleString('pt-BR'));
+  const money = value => value === null ? '—' : escHtml(cwMoney(value));
+  document.getElementById('cwMonthPanel').innerHTML = goals.map(goal => {
+    const entries = weeks.map(week => week?.entries.find(entry => entry.goalId === goal.id));
+    const totals = cwMonthTotals(entries, goal);
+    const headers = ['Semana', 'Teste', 'Resultado do teste', 'Criativos', 'Melhor criativo', 'Solicitação ao cliente', 'Ação do cliente', goal.resultLabel, 'Investimento', goal.costLabel, 'Observação'];
+    const rows = dates.map((date, index) => {
+      const entry = entries[index];
+      const cells = fields.map(key => {
+        const value = key === 'cost' ? cwWeekCost(entry, goal) : entry?.[key];
+        if (value == null || (typeof value === 'string' && !value.trim())) return '—';
+        if (key === 'cost' || key === 'investment') return money(value);
+        if (typeof value === 'number') return number(value);
+        return escHtml(value);
+      });
+      return `<tr data-testid="cw-month-row" data-week-start="${escHtml(date)}"><th scope="row"><button type="button" class="cw-month-week-button" data-week-start="${escHtml(date)}">${escHtml(`Semana ${index + 1} · ${hsFmtDate(date).slice(0, 5)}`)}</button></th>${cells.map(cell => `<td class="cw-text">${cell}</td>`).join('')}</tr>`;
+    }).join('');
+    return `<section><h3>${escHtml(goal.label)}</h3><div class="cw-month-table-wrap"><table class="cw-month-table" data-testid="cw-month-table" data-goal-id="${escHtml(goal.id)}"><thead><tr>${headers.map(label => `<th scope="col">${escHtml(label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody><tfoot><tr data-testid="cw-month-total"><th scope="row">Total</th><td>—</td><td>—</td><td>${number(totals.newCreatives)}</td><td>—</td><td>—</td><td>—</td><td>${number(totals.result)}</td><td>${money(totals.investment)}</td><td>${money(totals.cost)}</td><td>—</td></tr></tfoot></table></div></section>`;
+  }).join('');
+}
+function cwMonthAction(event) {
+  const date = event.target.closest('[data-week-start]')?.dataset.weekStart;
+  const {year, month} = cwWeekMonth(cwSelectedWeek);
+  const dates = cwWeeksOfMonth(year, month);
+  const index = dates.indexOf(date), current = dates.indexOf(cwSelectedWeek);
+  if (index < 0 || current < 0) return;
+  if (index !== current) cwSelectWeek(index - current);
+  cwSetTab('week');
+}
+function cwBuildAiText(profile, week, previous, clientName) {
+  const done = CW_CHECKLIST.filter(item => week?.checklistDone.includes(item.id));
+  if (!done.length && !week?.entries.some(cwEntryHasContent)) return '';
+  const {year, month} = cwWeekMonth(week.weekStart);
+  const number = cwWeeksOfMonth(year, month).indexOf(week.weekStart) + 1;
+  const label = `${MESES[month - 1]} · Semana ${number} (${hsFmtDate(week.weekStart).slice(0, 5)} a ${hsFmtDate(cwShiftDate(week.weekStart, 4)).slice(0, 5)})`;
+  const blocks = [CW_AI_PROMPT, `Cliente: ${clientName}\nSemana: ${label}`];
+  const hasValue = value => typeof value === 'string' ? !!value.trim() : value != null;
+  const quantity = value => value.toLocaleString('pt-BR');
+  CW_GOALS.forEach(goal => {
+    const entry = week.entries.find(item => item.goalId === goal.id);
+    if (!cwEntryHasContent(entry)) return;
+    const old = previous?.entries.find(item => item.goalId === goal.id);
+    const plan = profile.goals.find(item => item.goalId === goal.id);
+    const lines = [`Objetivo: ${goal.label}`];
+    const add = (name, value, format = String, oldValue = null) => {
+      if (!hasValue(value)) return;
+      lines.push(`${name}: ${format(value)}${hasValue(oldValue) ? ` (semana anterior: ${format(oldValue)})` : ''}`);
+    };
+    add('Desafio', plan?.challenge); add('Estratégias', plan?.strategies);
+    add('Teste realizado', entry.testDone); add('Resultado do teste', entry.testResult);
+    add('Novos criativos testados', entry.newCreatives, quantity); add('Melhor criativo', entry.bestCreative);
+    add('Solicitação feita ao cliente', entry.clientRequest); add('Ação tomada pelo cliente', entry.clientAction);
+    add(goal.resultLabel, entry.result, quantity, old?.result);
+    add('Investimento', entry.investment, cwMoney, old?.investment);
+    add(goal.costLabel, cwWeekCost(entry, goal), cwMoney, cwWeekCost(old, goal));
+    add('Observação', entry.note);
+    blocks.push(lines.join('\n'));
+  });
+  if (done.length) blocks.push('Ações da semana:\n' + done.map(item => '• ' + item.label).join('\n'));
+  return blocks.join('\n\n');
+}
+async function cwCopyAi() {
+  const profile = cwProfiles[cwClientId];
+  if (!profile) return;
+  const week = cwWeeks[cwWeekId(cwSelectedWeek, profile.clientId)];
+  const previous = cwWeeks[cwWeekId(cwShiftDate(cwSelectedWeek, -7), profile.clientId)];
+  const name = cwClientName(clients.find(client => cwHealthClientId(client) === profile.clientId));
+  const text = cwBuildAiText(profile, week, previous, name);
+  if (!text) { toast('Preencha a semana antes de copiar.', 'warning'); return; }
+  try { await hsCopyText(text); toast('Texto copiado. Cole na IA que preferir.', 'success'); }
+  catch (_) { toast('Não foi possível copiar.', 'warning'); }
+}
+
+function cwApplyCheck(week, itemId, checked) {
+  const done = new Set(week.checklistDone);
+  if (checked) done.add(itemId);
+  else done.delete(itemId);
+  return {...week, checklistDone:[...done]};
+}
+function cwApplyEntries(week, changes) {
+  const entries = new Map(week.entries.map(entry => [entry.goalId, entry]));
+  changes.forEach(entry => entries.set(entry.goalId, entry));
+  return {...week, entries:[...entries.values()]};
+}
+function cwWeekWriteError(offline) {
+  const message = offline
+    ? 'Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar.'
+    : 'Não foi possível salvar a semana. Tente de novo.';
+  if (!SYNC.writeFailed) syncSet('err', message);
+  toast(message, 'warning');
+}
+async function cwSaveWeek(weekId, mutate) {
+  const session = window._session;
+  if (!session || !window._fbReady) return false;
+  if (navigator.onLine === false) {
+    cwWeekWriteError(true);
+    return false;
+  }
+  if (!cwWeekReady()) {
+    toast('Carregando a semana…', 'warning');
+    return false;
+  }
+  const {db, doc, runTransaction, serverTimestamp} = window._fb;
+  const ref = doc(db, 'fluxo_cw_weeks', weekId);
+  const before = cwWeeks[weekId];
+  const p = runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (session !== window._session) throw new Error('Sessão encerrada');
+    let week;
+    if (snap.exists()) {
+      const stored = parseStored(snap, value => isClientWeekData(value, snap.id));
+      if (!stored) throw Object.assign(new Error(), {code:'cw-week-unreadable'});
+      week = cwReadWeek(stored);
+    } else {
+      week = {id:weekId, weekStart:weekId.slice(0, 10), clientId:weekId.slice(11), entries:[], checklistDone:[]};
+    }
+    const updated = mutate(week);
+    if (updated.entries.length > 20 || updated.checklistDone.length > 50) throw new RangeError();
+    tx.set(ref, {data:JSON.stringify(updated), updatedBy:session.uid, updatedAt:serverTimestamp()});
+    return updated;
+  });
+  syncTrack(p, {silentError:true});
+  return p.then(week => {
+    if (session !== window._session) return false;
+    // Preserve um snapshot mais recente que tenha chegado enquanto a transação rodava.
+    if (cwWeeks[weekId] === before) {
+      cwWeeks[weekId] = week;
+      persistCachedData('fluxo_cw_weeks', Object.values(cwWeeks));
+    }
+    return true;
+  }).catch(e => {
+    if (session !== window._session) return false;
+    if (e.code === 'cw-week-unreadable') syncUnreadable('semana do cliente');
+    else cwWeekWriteError(navigator.onLine === false || e.code === 'unavailable');
+    return false;
+  });
+}
+async function cwChangeCheck(event) {
+  const checkbox = event.target.closest('input[data-item-id]');
+  const item = CW_CHECKLIST.find(task => task.id === checkbox?.dataset.itemId);
+  const session = window._session;
+  if (!session || !item || !cwProfiles[cwClientId]?.active) return;
+  const weekId = cwWeekId(cwSelectedWeek, cwClientId);
+  const key = cwCheckKey(weekId, item.id);
+  const checked = checkbox.checked;
+  const before = !!cwWeeks[weekId]?.checklistDone.includes(item.id);
+  if (cwPendingChecks.has(key)) {
+    checkbox.checked = cwPendingChecks.get(key);
+    return;
+  }
+  cwPendingChecks.set(key, checked);
+  checkbox.disabled = true;
+  const saved = await cwSaveWeek(weekId, week => cwApplyCheck(week, item.id, checked));
+  if (session !== window._session) return;
+  cwPendingChecks.delete(key);
+  if (!saved) checkbox.checked = before;
+  cwRenderWeekStatus();
+  cwRefreshIfVisible();
+}
+
+function cwNumbersModalOpen() { return document.getElementById('cwNumbersModal').classList.contains('open'); }
+function cwNumbersField(field, goal, entry) {
+  const label = cwWeekFieldLabel(field, goal);
+  const value = escHtml(entry?.[field.key]);
+  const attrs = `class="form-input${field.type === 'textarea' ? ' cw-text' : ''}" name="${escHtml(field.key)}" data-testid="${escHtml(field.testId)}" ${field.attrs}`;
+  const control = field.type === 'textarea'
+    ? `<textarea ${attrs} rows="2">${value}</textarea>`
+    : `<input ${attrs} type="${escHtml(field.type)}" value="${value}">`;
+  const privacy = field.key === 'note' ? '<small class="cw-privacy">Não registre dados pessoais de clientes ou do público.</small>' : '';
+  return `<label class="form-group cw-week-field"><span class="form-label">${escHtml(label)}</span>${control}${privacy}</label>`;
+}
+function cwOpenNumbersModal() {
+  const profile = cwProfiles[cwClientId];
+  if (!window._session || !cwWeekReady() || !profile?.active || document.querySelector('.modal-overlay.open')) return;
+  cwNumbersWeekId = cwWeekId(cwSelectedWeek, cwClientId);
+  const week = cwWeeks[cwNumbersWeekId];
+  const groups = document.getElementById('cwNumbersGoals');
+  groups.innerHTML = cwWeekGoals(profile, week).map(goal => {
+    const entry = week?.entries.find(item => item.goalId === goal.id);
+    return `<fieldset class="cw-numbers-group" data-testid="cw-numbers-goal" data-goal-id="${escHtml(goal.id)}">
+      <legend>${escHtml(goal.label)}</legend>
+      ${CW_NUMBER_FIELDS.map(field => cwNumbersField(field, goal, entry)).join('')}
+    </fieldset>`;
+  }).join('');
+  document.getElementById('cwNumbersError').textContent = '';
+  cwInitialNumbersDraft = cwReadNumbersDraft();
+  document.getElementById('cwNumbersModal').classList.add('open');
+  (groups.querySelector('textarea') || document.getElementById('cwNumbersSave')).focus();
+}
+function cwReadNumbersDraft() {
+  return [...document.querySelectorAll('#cwNumbersGoals fieldset')].map(block => {
+    const invalid = [];
+    const values = Object.fromEntries(CW_NUMBER_FIELDS.map(({key}) => {
+      const input = block.elements.namedItem(key);
+      if (input.validity.badInput) invalid.push(key);
+      return [key, input.value];
+    }));
+    return {goalId:block.dataset.goalId, values, invalid};
+  });
+}
+function cwValidateNumbers(draft, goal) {
+  const {values, invalid} = draft;
+  const number = key => values[key] === '' ? null : Number(values[key]);
+  const investment = number('investment');
+  const result = number('result');
+  const newCreatives = number('newCreatives');
+  let error = '';
+  if (invalid.includes('investment') || (investment !== null && (!Number.isFinite(investment) || investment < 0))) {
+    error = 'o investimento precisa ser um número igual ou maior que zero.';
+  } else if (invalid.includes('result') || (result !== null && (!Number.isSafeInteger(result) || result < 0))) {
+    error = 'o resultado precisa ser um número inteiro igual ou maior que zero.';
+  } else if (invalid.includes('newCreatives') || (newCreatives !== null && (!Number.isInteger(newCreatives) || newCreatives < 0 || newCreatives > 999))) {
+    error = 'a quantidade de criativos precisa ser um número inteiro de 0 a 999.';
+  }
+  if (error) return {error:goal.label + ': ' + error};
+  return {entry:{
+    goalId:goal.id, ...values, result, newCreatives,
+    investment:investment === null ? null : Number(investment.toLocaleString('en-US', {useGrouping:false, maximumFractionDigits:2}))
+  }};
+}
+function cwDismissNumbersModal() {
+  if (!cwNumbersModalOpen() || cwNumbersSaving) return;
+  const changed = JSON.stringify(cwReadNumbersDraft()) !== JSON.stringify(cwInitialNumbersDraft);
+  if (!changed || confirm('Descartar as alterações desta semana?')) cwCloseNumbersModal();
+}
+function cwCloseNumbersModal() {
+  document.getElementById('cwNumbersModal').classList.remove('open');
+  cwNumbersWeekId = null;
+  cwInitialNumbersDraft = [];
+  cwRefreshIfVisible();
+  const button = document.getElementById('cwEditNumbers');
+  if (button && !button.disabled && button.getClientRects().length) button.focus();
+  else document.getElementById('cwWeekToday').focus();
+}
+async function cwSubmitNumbers() {
+  const session = window._session;
+  if (!session || !cwNumbersModalOpen() || cwNumbersSaving) return;
+  if (navigator.onLine === false) { cwWeekWriteError(true); return; }
+  const error = document.getElementById('cwNumbersError');
+  error.textContent = '';
+  const draft = cwReadNumbersDraft();
+  const changes = [];
+  for (const item of draft) {
+    const goal = CW_GOALS.find(goal => goal.id === item.goalId);
+    const validated = cwValidateNumbers(item, goal);
+    if (validated.error) { error.textContent = validated.error; return; }
+    const initial = cwInitialNumbersDraft.find(entry => entry.goalId === item.goalId);
+    if (JSON.stringify(item) !== JSON.stringify(initial)) changes.push(validated.entry);
+  }
+  if (changes.length) {
+    const controls = document.getElementById('cwNumbersControls');
+    cwNumbersSaving = true;
+    controls.disabled = true;
+    const saved = await cwSaveWeek(cwNumbersWeekId, week => cwApplyEntries(week, changes));
+    if (session !== window._session) return;
+    cwNumbersSaving = false;
+    controls.disabled = false;
+    if (!saved) return;
+  }
+  cwCloseNumbersModal();
+  toast('Semana salva', 'success');
+}
+
 // --- MONTH POPUP + CEO ---
 function openMonthPopup(ds, e) {
   e.stopPropagation();
@@ -5599,7 +6609,10 @@ function openModal(owner){
 }
 
 function closeModal(){
-  document.getElementById('taskModal').classList.remove('open');
+  const modal = document.getElementById('taskModal');
+  if (!modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  cwRefreshIfVisible();
 }
 
 function selectPriority(p, btn){
@@ -5650,6 +6663,7 @@ function renderCurrentPage(){
   else if(id==='comercial') renderCommercial();
   else if(id==='social') renderSocial();
   else if(id==='smapproval') smRenderApproval();
+  else if(id==='clientweek') renderClientWeek();
   else if(id==='tarefas') renderTasks();
   else if(id==='kanban') renderKanban();
   else if(id==='health') renderHealth();
@@ -5664,6 +6678,16 @@ document.addEventListener('keydown', e=>{
   const taskShortcut = (e.ctrlKey || e.metaKey) && e.key === 'k';
   if (document.getElementById('cmDealModal').classList.contains('open')) {
     if (e.key === 'Escape') cmCloseDealModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
+  if (cwNumbersModalOpen()) {
+    if (e.key === 'Escape') cwDismissNumbersModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
+  if (cwProfileModalOpen()) {
+    if (e.key === 'Escape') cwDismissProfileModal();
     if (e.key === 'Escape' || taskShortcut) e.preventDefault();
     return;
   }
@@ -6653,6 +7677,7 @@ function startSessionUi() {
   loadCachedArray('fluxo_sm_reviews', []).filter(isSocialReviewData).forEach(review => {
     smReviews.set(review.postId, smReadReview(review));
   });
+  cwLoadCache();
   routineData = loadRoutine();
   sessionAbort = new AbortController();
   restoreActiveTimers();
