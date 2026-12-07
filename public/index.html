@@ -1419,6 +1419,24 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
 .cw-profile-actions { flex-wrap:wrap; }
 .cw-profile-stop { margin-right:auto; }
 .cw-error:empty { display:none; }
+
+.cw-week-section-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin:16px 0 8px; }
+.cw-week-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 184px),1fr)); gap:10px; align-items:start; }
+.cw-routine-day, .cw-week-goal { min-width:0; }
+.cw-routine-group, .cw-numbers-controls { min-width:0; border:0; }
+.cw-routine-group { margin-top:12px; }
+.cw-routine-group legend { font-size:13px; font-weight:600; color:var(--text2); }
+.cw-check-row { display:flex; align-items:flex-start; gap:8px; margin-top:6px; font-size:13px; overflow-wrap:anywhere; }
+.cw-check-row input { flex-shrink:0; margin-top:3px; accent-color:var(--accent); }
+.cw-check-row input:disabled + span, .cw-week-action:disabled { opacity:.65; }
+.cw-week-action:disabled { cursor:default; }
+.cw-week-goal dt, .cw-privacy { color:var(--text2); font-size:13px; }
+.cw-week-goal dt { margin-top:8px; font-weight:600; }
+.cw-week-goal dd { margin:0; }
+.cw-numbers-group { min-width:0; margin-bottom:12px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; }
+.cw-numbers-group legend { font-weight:700; }
+.cw-week-field, .cw-privacy { display:block; }
+.cw-privacy { margin-top:4px; }
 </style>
 </head>
 <body>
@@ -1716,7 +1734,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
         <button type="button" data-testid="cw-tab-month" aria-controls="cwMonthPanel" onclick="cwSetTab('month')">Mês</button>
         <button type="button" data-testid="cw-tab-profile" aria-controls="cwProfilePanel" onclick="cwSetTab('profile')">Ficha</button>
       </div>
-      <div id="cwWeekPanel"></div>
+      <div id="cwWeekPanel" onchange="cwChangeCheck(event)"></div>
       <div id="cwMonthPanel" hidden></div>
       <div id="cwProfilePanel" hidden>
         <button type="button" class="btn btn-outline cw-edit-profile" data-testid="cw-edit-profile" onclick="cwOpenProfileModal(cwClientId)">Editar ficha</button>
@@ -2048,7 +2066,19 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     </div>
   </form>
 </div>
-<div class="modal-overlay" id="cwNumbersModal" data-testid="cw-numbers-modal"></div>
+<div class="modal-overlay" id="cwNumbersModal" data-testid="cw-numbers-modal" onclick="if(event.target===this)cwDismissNumbersModal()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cwNumbersTitle" novalidate onsubmit="event.preventDefault();cwSubmitNumbers()">
+    <div class="modal-title" id="cwNumbersTitle">Números da semana</div>
+    <fieldset class="cw-numbers-controls" id="cwNumbersControls">
+      <div id="cwNumbersGoals"></div>
+      <p class="cw-error" id="cwNumbersError" data-testid="cw-numbers-error" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="cwDismissNumbersModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="cwNumbersSave" data-testid="cw-numbers-save">Salvar</button>
+      </div>
+    </fieldset>
+  </form>
+</div>
 
 <!-- SOCIAL MEDIA MODAL -->
 <div class="modal-overlay" id="smPostModal" data-testid="sm-modal" onclick="if(event.target===this)smDismissPostModal()">
@@ -2603,16 +2633,36 @@ function syncOk() {
 function syncDetail() { toast(SYNC.msg, SYNC.state === 'err' ? 'warning' : 'info'); }
 // Acompanha uma gravação no Firestore (fbWrite/deleteDoc) e reflete o resultado no indicador.
 // Resolve true se o servidor confirmou a gravação, false se falhou ou a sessão mudou.
-function syncTrack(promise) {
+function syncTrack(promise, {silentError = false} = {}) {
   const session = window._session;
   SYNC.pending++;
   if (SYNC.state !== 'err') syncSet('saving', 'Salvando no banco de dados…');
-  const slow = sessionTimeout(() => syncSet('warn', 'O servidor não confirmou a gravação em 10s. Pode estar sem internet; o que você salvou ainda não chegou ao time.'), 10000);
-  return promise.then(() => { clearTimeout(slow); sessionTimeouts.delete(slow); if (session !== window._session) return false; SYNC.pending--; SYNC.writeFailed = false; syncOk(); return true; })
-    .catch(e => { clearTimeout(slow); sessionTimeouts.delete(slow); if (session !== window._session) return false; SYNC.pending--; SYNC.writeFailed = true; console.error(e.code);
-      const showWriteError = () => syncSet('err', 'Não foi possível salvar no banco (' + (e.code || 'erro') + '). O que você salvou fica só neste navegador e o time não vê.');
-      if (e.code === 'permission-denied') { verifyAccessAfterDenied(session, showWriteError); return false; }
-      showWriteError(); return false; });
+  const slowMessage = 'O servidor não confirmou a gravação em 10s. Pode estar sem internet.';
+  const slow = sessionTimeout(() => syncSet('warn', silentError ? slowMessage : slowMessage + ' O que você salvou ainda não chegou ao time.'), 10000);
+  const settle = () => {
+    clearTimeout(slow);
+    sessionTimeouts.delete(slow);
+    if (session !== window._session) return false;
+    SYNC.pending--;
+    return true;
+  };
+  return promise.then(() => {
+    if (!settle()) return false;
+    if (!silentError) SYNC.writeFailed = false;
+    if (!silentError || !SYNC.writeFailed) syncOk();
+    return true;
+  }, e => {
+    if (!settle()) return false;
+    console.error(e.code || e.name);
+    if (!silentError) SYNC.writeFailed = true;
+    const showWriteError = () => {
+      if (silentError) return;
+      syncSet('err', 'Não foi possível salvar no banco (' + (e.code || 'erro') + '). O que você salvou fica só neste navegador e o time não vê.');
+    };
+    if (e.code === 'permission-denied') verifyAccessAfterDenied(session, showWriteError);
+    else showWriteError();
+    return false;
+  });
 }
 // Única porta de escrita de dados no Firestore (RF-11, spec §3.3): sempre o documento inteiro,
 // no envelope { data, updatedBy, updatedAt } que as regras exigem. Nunca update parcial (teste X15).
@@ -2649,7 +2699,10 @@ window.addEventListener('offline', () => {
   if (!window._session) return;
   cwRangeReady = false;
   cwRenderWeekStatus();
-  syncSet('err', 'Sem conexão com a internet. O que você salvar fica só neste navegador.');
+  const message = document.getElementById('page-clientweek').classList.contains('active')
+    ? 'Sem conexão com a internet.'
+    : 'Sem conexão com a internet. O que você salvar fica só neste navegador.';
+  syncSet('err', message);
 });
 window.addEventListener('online', () => {
   if (!window._session) return;
@@ -4608,11 +4661,26 @@ const CW_PROFILE_FIELDS = [
   ['strategies', 'Estratégias']
 ];
 
+
+const CW_NUMBER_FIELDS = [
+  {key:'testDone', label:'Teste realizado', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-testDone'},
+  {key:'testResult', label:'Resultado do teste', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-testResult'},
+  {key:'newCreatives', label:'Novos criativos testados', type:'number', attrs:'min="0" max="999" step="1"', testId:'cw-f-newCreatives'},
+  {key:'bestCreative', label:'Melhor criativo', type:'text', attrs:'maxlength="500"', testId:'cw-f-bestCreative'},
+  {key:'clientRequest', label:'Solicitação feita ao cliente', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-clientRequest'},
+  {key:'clientAction', label:'Ação tomada pelo cliente', type:'textarea', attrs:'maxlength="500"', testId:'cw-f-clientAction'},
+  {key:'result', type:'number', attrs:'min="0" step="1"', testId:'cw-f-result'},
+  {key:'investment', label:'Investimento (R$)', type:'number', attrs:'min="0" step="0.01" inputmode="decimal"', testId:'cw-f-investment'},
+  {key:'note', label:'Observação', type:'textarea', attrs:'maxlength="1000"', testId:'cw-f-note'}
+];
+
 let cwProfiles = Object.create(null);
 const cwWeeks = Object.create(null);
 let cwSelectedWeek = null, cwClientId = null, cwTab = 'week';
 let cwWeeksUnsub = null, cwRangeKey = null, cwRangeReady = false;
 let cwProfileEditId = null, cwInitialProfileDraft = null, cwProfileGoalBaseline = [], cwProfileOpener = null;
+const cwPendingChecks = new Map();
+let cwNumbersWeekId = null, cwInitialNumbersDraft = [], cwNumbersSaving = false;
 
 function cwDate(value) {
   const [year, month, day] = value.split('-').map(Number);
@@ -4782,6 +4850,8 @@ function cwResetSession() {
   cwProfiles = Object.create(null);
   Object.keys(cwWeeks).forEach(id => delete cwWeeks[id]);
   cwSelectedWeek = null; cwClientId = null; cwTab = 'week';
+  cwPendingChecks.clear();
+  cwNumbersWeekId = null; cwInitialNumbersDraft = []; cwNumbersSaving = false;
   cwProfileEditId = null; cwInitialProfileDraft = null; cwProfileGoalBaseline = []; cwProfileOpener = null;
 }
 function cwLoadCache() {
@@ -4820,6 +4890,12 @@ function cwRenderWeekStatus() {
   status.hidden = ready;
   const text = ready ? '' : message;
   if (status.textContent !== text) status.textContent = text;
+  const weekId = cwWeekId(cwSelectedWeek, cwClientId);
+  document.querySelectorAll('#cwWeekPanel input[data-item-id]').forEach(input => {
+    input.disabled = !ready || cwPendingChecks.has(cwCheckKey(weekId, input.dataset.itemId));
+  });
+  const button = document.getElementById('cwEditNumbers');
+  if (button) button.disabled = !ready;
 }
 function cwRefreshIfVisible() {
   if (document.getElementById('page-clientweek').classList.contains('active')) renderClientWeek();
@@ -4902,6 +4978,7 @@ function cwRenderDetail(profile, detail) {
     button.setAttribute('aria-pressed', String(active));
     document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
   });
+  if (cwTab === 'week') cwRenderWeek(profile);
   if (cwTab === 'profile') cwRenderProfile(profile);
 }
 function cwRenderProfile(profile) {
@@ -5033,6 +5110,271 @@ function cwWriteProfile(profile) {
   cwProfiles[profile.clientId] = profile;
   persistCachedData('fluxo_cw_profiles', Object.values(cwProfiles));
   fbWrite(['fluxo_cw_profiles', profile.clientId], profile);
+}
+
+
+function cwWeekGoals(profile, week) {
+  const active = cwActiveGoals(profile);
+  return CW_GOALS.filter(goal => active.includes(goal)
+    || cwEntryHasContent(week?.entries.find(entry => entry.goalId === goal.id)));
+}
+function cwEntryHasContent(entry) {
+  return !!entry && CW_NUMBER_FIELDS.some(({key}) => typeof entry[key] === 'string' ? !!entry[key].trim() : entry[key] != null);
+}
+function cwWeekCost(entry, goal) {
+  return cwGoalFilled(entry) && entry.result > 0 ? entry.investment / entry.result * goal.factor : null;
+}
+function cwWeekFieldLabel(field, goal) { return field.label || goal.resultLabel; }
+function cwWeekFieldHtml(field, value) {
+  if (field.key === 'investment') return escHtml(cwMoney(value));
+  if (field.type === 'number') return escHtml(value.toLocaleString('pt-BR'));
+  const candidate = value.trim();
+  const url = field.key === 'bestCreative' && !/\s/.test(candidate) ? hsSafeUrl(candidate) : '';
+  return url
+    ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(value)}</a>`
+    : escHtml(value);
+}
+function cwRenderWeeklyGoal(goal, entry) {
+  const cost = cwWeekCost(entry, goal);
+  const values = CW_NUMBER_FIELDS.filter(({key}) => typeof entry?.[key] === 'string' ? !!entry[key].trim() : entry?.[key] != null);
+  return `<section class="card cw-week-goal" data-testid="cw-goal-card" data-goal-id="${escHtml(goal.id)}">
+    <h4>${escHtml(goal.label)}</h4>
+    <dl>${values.map(field => `<dt>${escHtml(cwWeekFieldLabel(field, goal))}</dt><dd class="cw-text">${cwWeekFieldHtml(field, entry[field.key])}</dd>`).join('')}
+      <dt>${escHtml(goal.costLabel)}</dt><dd data-testid="cw-cost">${cost === null ? '—' : escHtml(cwMoney(cost))}</dd>
+    </dl>
+  </section>`;
+}
+function cwCheckKey(weekId, itemId) { return weekId + ':' + itemId; }
+function cwRenderChecklist(weekId, done, late) {
+  const groups = ['Para o cliente', 'Na agência'];
+  const days = DIAS_LONGO.slice(1, 6);
+  return days.map((label, index) => {
+    const items = CW_CHECKLIST.filter(item => item.day === index + 1);
+    return `<section class="card cw-routine-day">
+      <h4>${escHtml(label)}</h4>
+      ${groups.map(group => {
+        const groupItems = items.filter(item => item.group === group);
+        if (!groupItems.length) return '';
+        return `<fieldset class="cw-routine-group">
+          <legend>${escHtml(group)}</legend>
+          ${groupItems.map(item => {
+            const key = cwCheckKey(weekId, item.id);
+            const checked = cwPendingChecks.get(key) ?? done.includes(item.id);
+            const isLate = late.has(item.id);
+            return `<label class="cw-check-row">
+              <input type="checkbox" data-testid="cw-check" data-item-id="${escHtml(item.id)}"${checked ? ' checked' : ''}${!cwWeekReady() || cwPendingChecks.has(key) ? ' disabled' : ''}${isLate ? ' data-late="true"' : ''}>
+              <span>${escHtml(item.label)}${isLate ? ' <span class="cw-late">atrasado</span>' : ''}</span>
+            </label>`;
+          }).join('')}
+        </fieldset>`;
+      }).join('')}
+    </section>`;
+  }).join('');
+}
+function cwRenderWeek(profile) {
+  const weekId = cwWeekId(cwSelectedWeek, profile.clientId);
+  const week = cwWeeks[weekId];
+  const done = week?.checklistDone ?? [];
+  const late = new Set(cwLateItems(cwSelectedWeek, done, hsToday(), profile.startedAt).map(item => item.id));
+  const goals = cwWeekGoals(profile, week);
+  document.getElementById('cwWeekPanel').innerHTML = `
+    <div class="cw-week-section-head"><h3>Rotina</h3></div>
+    <div class="cw-week-grid">${cwRenderChecklist(weekId, done, late)}</div>
+    <div class="cw-week-section-head">
+      <h3>Números da semana</h3>
+      <button type="button" class="btn btn-outline cw-week-action" id="cwEditNumbers" data-testid="cw-edit-numbers" onclick="cwOpenNumbersModal()"${cwWeekReady() ? '' : ' disabled'}>Preencher números</button>
+    </div>
+    <div class="cw-week-grid">${goals.map(goal => cwRenderWeeklyGoal(goal, week?.entries.find(entry => entry.goalId === goal.id))).join('')}</div>`;
+}
+
+function cwApplyCheck(week, itemId, checked) {
+  const done = new Set(week.checklistDone);
+  if (checked) done.add(itemId);
+  else done.delete(itemId);
+  return {...week, checklistDone:[...done]};
+}
+function cwApplyEntries(week, changes) {
+  const entries = new Map(week.entries.map(entry => [entry.goalId, entry]));
+  changes.forEach(entry => entries.set(entry.goalId, entry));
+  return {...week, entries:[...entries.values()]};
+}
+function cwWeekWriteError(offline) {
+  const message = offline
+    ? 'Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar.'
+    : 'Não foi possível salvar a semana. Tente de novo.';
+  if (!SYNC.writeFailed) syncSet('err', message);
+  toast(message, 'warning');
+}
+async function cwSaveWeek(weekId, mutate) {
+  const session = window._session;
+  if (!session || !window._fbReady) return false;
+  if (navigator.onLine === false) {
+    cwWeekWriteError(true);
+    return false;
+  }
+  if (!cwWeekReady()) {
+    toast('Carregando a semana…', 'warning');
+    return false;
+  }
+  const {db, doc, runTransaction, serverTimestamp} = window._fb;
+  const ref = doc(db, 'fluxo_cw_weeks', weekId);
+  const before = cwWeeks[weekId];
+  const p = runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (session !== window._session) throw new Error('Sessão encerrada');
+    let week;
+    if (snap.exists()) {
+      const stored = parseStored(snap, value => isClientWeekData(value, snap.id));
+      if (!stored) throw Object.assign(new Error(), {code:'cw-week-unreadable'});
+      week = cwReadWeek(stored);
+    } else {
+      week = {id:weekId, weekStart:weekId.slice(0, 10), clientId:weekId.slice(11), entries:[], checklistDone:[]};
+    }
+    const updated = mutate(week);
+    if (updated.entries.length > 20 || updated.checklistDone.length > 50) throw new RangeError();
+    tx.set(ref, {data:JSON.stringify(updated), updatedBy:session.uid, updatedAt:serverTimestamp()});
+    return updated;
+  });
+  syncTrack(p, {silentError:true});
+  return p.then(week => {
+    if (session !== window._session) return false;
+    // Preserve um snapshot mais recente que tenha chegado enquanto a transação rodava.
+    if (cwWeeks[weekId] === before) {
+      cwWeeks[weekId] = week;
+      persistCachedData('fluxo_cw_weeks', Object.values(cwWeeks));
+    }
+    return true;
+  }).catch(e => {
+    if (session !== window._session) return false;
+    if (e.code === 'cw-week-unreadable') syncUnreadable('semana do cliente');
+    else cwWeekWriteError(navigator.onLine === false || e.code === 'unavailable');
+    return false;
+  });
+}
+async function cwChangeCheck(event) {
+  const checkbox = event.target.closest('input[data-item-id]');
+  const item = CW_CHECKLIST.find(task => task.id === checkbox?.dataset.itemId);
+  const session = window._session;
+  if (!session || !item || !cwProfiles[cwClientId]?.active) return;
+  const weekId = cwWeekId(cwSelectedWeek, cwClientId);
+  const key = cwCheckKey(weekId, item.id);
+  const checked = checkbox.checked;
+  const before = !!cwWeeks[weekId]?.checklistDone.includes(item.id);
+  if (cwPendingChecks.has(key)) {
+    checkbox.checked = cwPendingChecks.get(key);
+    return;
+  }
+  cwPendingChecks.set(key, checked);
+  checkbox.disabled = true;
+  const saved = await cwSaveWeek(weekId, week => cwApplyCheck(week, item.id, checked));
+  if (session !== window._session) return;
+  cwPendingChecks.delete(key);
+  if (!saved) checkbox.checked = before;
+  cwRenderWeekStatus();
+  cwRefreshIfVisible();
+}
+
+function cwNumbersModalOpen() { return document.getElementById('cwNumbersModal').classList.contains('open'); }
+function cwNumbersField(field, goal, entry) {
+  const label = cwWeekFieldLabel(field, goal);
+  const value = escHtml(entry?.[field.key]);
+  const attrs = `class="form-input${field.type === 'textarea' ? ' cw-text' : ''}" name="${escHtml(field.key)}" data-testid="${escHtml(field.testId)}" ${field.attrs}`;
+  const control = field.type === 'textarea'
+    ? `<textarea ${attrs} rows="2">${value}</textarea>`
+    : `<input ${attrs} type="${escHtml(field.type)}" value="${value}">`;
+  const privacy = field.key === 'note' ? '<small class="cw-privacy">Não registre dados pessoais de clientes ou do público.</small>' : '';
+  return `<label class="form-group cw-week-field"><span class="form-label">${escHtml(label)}</span>${control}${privacy}</label>`;
+}
+function cwOpenNumbersModal() {
+  const profile = cwProfiles[cwClientId];
+  if (!window._session || !cwWeekReady() || !profile?.active || document.querySelector('.modal-overlay.open')) return;
+  cwNumbersWeekId = cwWeekId(cwSelectedWeek, cwClientId);
+  const week = cwWeeks[cwNumbersWeekId];
+  const groups = document.getElementById('cwNumbersGoals');
+  groups.innerHTML = cwWeekGoals(profile, week).map(goal => {
+    const entry = week?.entries.find(item => item.goalId === goal.id);
+    return `<fieldset class="cw-numbers-group" data-testid="cw-numbers-goal" data-goal-id="${escHtml(goal.id)}">
+      <legend>${escHtml(goal.label)}</legend>
+      ${CW_NUMBER_FIELDS.map(field => cwNumbersField(field, goal, entry)).join('')}
+    </fieldset>`;
+  }).join('');
+  document.getElementById('cwNumbersError').textContent = '';
+  cwInitialNumbersDraft = cwReadNumbersDraft();
+  document.getElementById('cwNumbersModal').classList.add('open');
+  (groups.querySelector('textarea') || document.getElementById('cwNumbersSave')).focus();
+}
+function cwReadNumbersDraft() {
+  return [...document.querySelectorAll('#cwNumbersGoals fieldset')].map(block => {
+    const invalid = [];
+    const values = Object.fromEntries(CW_NUMBER_FIELDS.map(({key}) => {
+      const input = block.elements.namedItem(key);
+      if (input.validity.badInput) invalid.push(key);
+      return [key, input.value];
+    }));
+    return {goalId:block.dataset.goalId, values, invalid};
+  });
+}
+function cwValidateNumbers(draft, goal) {
+  const {values, invalid} = draft;
+  const number = key => values[key] === '' ? null : Number(values[key]);
+  const investment = number('investment');
+  const result = number('result');
+  const newCreatives = number('newCreatives');
+  let error = '';
+  if (invalid.includes('investment') || (investment !== null && (!Number.isFinite(investment) || investment < 0))) {
+    error = 'o investimento precisa ser um número igual ou maior que zero.';
+  } else if (invalid.includes('result') || (result !== null && (!Number.isSafeInteger(result) || result < 0))) {
+    error = 'o resultado precisa ser um número inteiro igual ou maior que zero.';
+  } else if (invalid.includes('newCreatives') || (newCreatives !== null && (!Number.isInteger(newCreatives) || newCreatives < 0 || newCreatives > 999))) {
+    error = 'a quantidade de criativos precisa ser um número inteiro de 0 a 999.';
+  }
+  if (error) return {error:goal.label + ': ' + error};
+  return {entry:{
+    goalId:goal.id, ...values, result, newCreatives,
+    investment:investment === null ? null : Number(investment.toLocaleString('en-US', {useGrouping:false, maximumFractionDigits:2}))
+  }};
+}
+function cwDismissNumbersModal() {
+  if (!cwNumbersModalOpen() || cwNumbersSaving) return;
+  const changed = JSON.stringify(cwReadNumbersDraft()) !== JSON.stringify(cwInitialNumbersDraft);
+  if (!changed || confirm('Descartar as alterações desta semana?')) cwCloseNumbersModal();
+}
+function cwCloseNumbersModal() {
+  document.getElementById('cwNumbersModal').classList.remove('open');
+  cwNumbersWeekId = null;
+  cwInitialNumbersDraft = [];
+  cwRefreshIfVisible();
+  const button = document.getElementById('cwEditNumbers');
+  if (button && !button.disabled && button.getClientRects().length) button.focus();
+  else document.getElementById('cwWeekToday').focus();
+}
+async function cwSubmitNumbers() {
+  const session = window._session;
+  if (!session || !cwNumbersModalOpen() || cwNumbersSaving) return;
+  if (navigator.onLine === false) { cwWeekWriteError(true); return; }
+  const error = document.getElementById('cwNumbersError');
+  error.textContent = '';
+  const draft = cwReadNumbersDraft();
+  const changes = [];
+  for (const item of draft) {
+    const goal = CW_GOALS.find(goal => goal.id === item.goalId);
+    const validated = cwValidateNumbers(item, goal);
+    if (validated.error) { error.textContent = validated.error; return; }
+    const initial = cwInitialNumbersDraft.find(entry => entry.goalId === item.goalId);
+    if (JSON.stringify(item) !== JSON.stringify(initial)) changes.push(validated.entry);
+  }
+  if (changes.length) {
+    const controls = document.getElementById('cwNumbersControls');
+    cwNumbersSaving = true;
+    controls.disabled = true;
+    const saved = await cwSaveWeek(cwNumbersWeekId, week => cwApplyEntries(week, changes));
+    if (session !== window._session) return;
+    cwNumbersSaving = false;
+    controls.disabled = false;
+    if (!saved) return;
+  }
+  cwCloseNumbersModal();
+  toast('Semana salva', 'success');
 }
 
 // --- MONTH POPUP + CEO ---
@@ -6237,6 +6579,11 @@ document.addEventListener('keydown', e=>{
   const taskShortcut = (e.ctrlKey || e.metaKey) && e.key === 'k';
   if (document.getElementById('cmDealModal').classList.contains('open')) {
     if (e.key === 'Escape') cmCloseDealModal();
+    if (e.key === 'Escape' || taskShortcut) e.preventDefault();
+    return;
+  }
+  if (cwNumbersModalOpen()) {
+    if (e.key === 'Escape') cwDismissNumbersModal();
     if (e.key === 'Escape' || taskShortcut) e.preventDefault();
     return;
   }
