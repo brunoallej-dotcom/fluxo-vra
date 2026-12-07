@@ -131,7 +131,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 
 | ID | Requisito |
 |---|---|
-| RCW-28 | Fichas e semanas alteradas por outra pessoa aparecem sem recarregar (painel, rotina, cartões, mês). Nada é redesenhado com um modal aberto; atualiza ao fechar. |
+| RCW-28 | Fichas e semanas alteradas por outra pessoa aparecem sem recarregar (painel, rotina, cartões, mês). Nada é redesenhado com um modal aberto; atualiza ao fechar. Mudar só o estado de carregamento (`cwRangeReady`: o `disabled` da rotina e de "Preencher números" e o texto do `cw-week-loading`) **não conta como redesenho**: acontece na hora, mesmo com modal aberto. |
 | RCW-29 | Só lê e grava com sessão válida. Ao sair: para de ouvir o banco, zera estado (semana, cliente aberto, sub-aba) e apaga os caches locais (`fluxo_cw_profiles`, `fluxo_cw_weeks`, já cobertos pela limpeza das chaves `fluxo_*`). |
 
 ### 2.2 Não funcionais
@@ -251,8 +251,9 @@ Duas coleções novas, um documento por item, no envelope de sempre
     (edição pequena, RNCW-05): com `silentError`, ele só desconta a gravação
     pendente; não marca `SYNC.writeFailed` e não mostra o texto "fica só neste
     navegador" (que seria falso: a transação não guarda nada);
-    `permission-denied` continua indo para `verifyAccessAfterDenied`. As outras
-    chamadas do app não mudam.
+    `permission-denied` continua indo para `verifyAccessAfterDenied`, mas com um
+    callback que **não** mostra esse texto (a mensagem da RCW-12b já cobre o
+    caso de quem continua membro). As outras chamadas do app não mudam.
   - **Marcar item** (RCW-12): `mutate` coloca o id em `checklistDone` se a
     caixa ficou marcada, ou tira se ficou desmarcada (estado desejado, nunca
     inverter).
