@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { PROJECT_ID, readStoredDoc } from './emulator.ts';
 
 export const CLIENT_WEEK_TEST_IDS = [
-  'nav-clientweek', 'cw-week-prev', 'cw-week-next', 'cw-week-today', 'cw-week-label',
+  'nav-clientweek', 'cw-week-prev', 'cw-week-next', 'cw-week-today', 'cw-week-label', 'cw-week-loading',
   'cw-add-client', 'cw-empty', 'cw-board', 'cw-row', 'cw-row-progress', 'cw-row-late',
   'cw-row-numbers', 'cw-row-summary', 'cw-detail', 'cw-back', 'cw-tab-week', 'cw-tab-month',
   'cw-tab-profile', 'cw-check', 'cw-goal-card', 'cw-cost', 'cw-edit-numbers', 'cw-copy-ai',
