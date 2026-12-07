@@ -1435,7 +1435,8 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
 .cw-month-table th, .cw-month-table td { padding:8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; min-width:110px; }
 .cw-month-table tbody tr { cursor:pointer; }
 .cw-month-table tbody tr:hover { background:var(--bg3); }
-.cw-month-table tbody tr:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
+.cw-month-week-button { background:transparent; border:0; padding:0; color:inherit; font:inherit; text-align:inherit; cursor:pointer; }
+.cw-month-week-button:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
 .cw-week-goal dt, .cw-privacy { color:var(--text2); font-size:13px; }
 .cw-week-goal dt { margin-top:8px; font-weight:600; }
 .cw-week-goal dd { margin:0; }
@@ -1741,7 +1742,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
         <button type="button" data-testid="cw-tab-profile" aria-controls="cwProfilePanel" onclick="cwSetTab('profile')">Ficha</button>
       </div>
       <div id="cwWeekPanel" onchange="cwChangeCheck(event)"></div>
-      <div id="cwMonthPanel" data-testid="cw-month" onclick="cwMonthAction(event)" onkeydown="cwMonthAction(event)" hidden></div>
+      <div id="cwMonthPanel" data-testid="cw-month" onclick="cwMonthAction(event)" hidden></div>
       <div id="cwProfilePanel" hidden>
         <button type="button" class="btn btn-outline cw-edit-profile" data-testid="cw-edit-profile" onclick="cwOpenProfileModal(cwClientId)">Editar ficha</button>
         <div class="cw-profile-view" id="cwProfileView" data-testid="cw-profile-view"></div>
@@ -4898,6 +4899,8 @@ function cwRenderWeekStatus() {
   });
   const button = document.getElementById('cwEditNumbers');
   if (button) button.disabled = !ready;
+  const copy = document.getElementById('cwCopyAi');
+  if (copy) copy.disabled = !ready;
 }
 function cwRefreshIfVisible() {
   if (document.getElementById('page-clientweek').classList.contains('active')) renderClientWeek();
@@ -5188,7 +5191,7 @@ function cwRenderWeek(profile) {
       <button type="button" class="btn btn-outline cw-week-action" id="cwEditNumbers" data-testid="cw-edit-numbers" onclick="cwOpenNumbersModal()"${cwWeekReady() ? '' : ' disabled'}>Preencher números</button>
     </div>
     <div class="cw-week-grid">${goals.map(goal => cwRenderWeeklyGoal(goal, week?.entries.find(entry => entry.goalId === goal.id))).join('')}</div>
-    <div class="cw-week-section-head"><button type="button" class="btn btn-outline" data-testid="cw-copy-ai" onclick="cwCopyAi()">Copiar para IA</button></div>`;
+    <div class="cw-week-section-head"><button type="button" class="btn btn-outline cw-week-action" id="cwCopyAi" data-testid="cw-copy-ai" onclick="cwCopyAi()"${cwWeekReady() ? '' : ' disabled'}>Copiar para IA</button></div>`;
 }
 
 function cwMonthTotals(entries, goal) {
@@ -5222,19 +5225,17 @@ function cwRenderMonth(profile) {
         if (typeof value === 'number') return number(value);
         return escHtml(value);
       });
-      return `<tr tabindex="0" role="button" data-testid="cw-month-row" data-week-start="${escHtml(date)}"><th scope="row">${escHtml(`Semana ${index + 1} · ${hsFmtDate(date).slice(0, 5)}`)}</th>${cells.map(cell => `<td class="cw-text">${cell}</td>`).join('')}</tr>`;
+      return `<tr data-testid="cw-month-row" data-week-start="${escHtml(date)}"><th scope="row"><button type="button" class="cw-month-week-button" data-week-start="${escHtml(date)}">${escHtml(`Semana ${index + 1} · ${hsFmtDate(date).slice(0, 5)}`)}</button></th>${cells.map(cell => `<td class="cw-text">${cell}</td>`).join('')}</tr>`;
     }).join('');
     return `<section><h3>${escHtml(goal.label)}</h3><div class="cw-month-table-wrap"><table class="cw-month-table" data-testid="cw-month-table" data-goal-id="${escHtml(goal.id)}"><thead><tr>${headers.map(label => `<th scope="col">${escHtml(label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody><tfoot><tr data-testid="cw-month-total"><th scope="row">Total</th><td>—</td><td>—</td><td>${number(totals.newCreatives)}</td><td>—</td><td>—</td><td>—</td><td>${number(totals.result)}</td><td>${money(totals.investment)}</td><td>${money(totals.cost)}</td><td>—</td></tr></tfoot></table></div></section>`;
   }).join('');
 }
 function cwMonthAction(event) {
-  if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
   const date = event.target.closest('[data-week-start]')?.dataset.weekStart;
   const {year, month} = cwWeekMonth(cwSelectedWeek);
   const dates = cwWeeksOfMonth(year, month);
   const index = dates.indexOf(date), current = dates.indexOf(cwSelectedWeek);
   if (index < 0 || current < 0) return;
-  if (event.type === 'keydown') event.preventDefault();
   if (index !== current) cwSelectWeek(index - current);
   cwSetTab('week');
 }
