@@ -160,11 +160,11 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 |------|---------|----------|---------|--------|
 | CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | ✅ (#39) |
 | CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ✅ (#40, não publicada) |
-| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | 🟡 aprovada; entra com a CW3 |
-| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | 🔄 |
-| CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ⏳ |
-| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | 🔄 ajustes da revisão |
-| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ⏳ |
+| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
+| CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | 🔄 E2E 50/50, regras 52/52 |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
@@ -229,6 +229,11 @@ Detalhes e propostas na spec, §8.
   telas. Dado novo exclusivo de CEO exige documento próprio com regra por `role`.
 - **Última gravação vence em `fluxo/tasks`** (documento único): edição
   offline de uma pessoa pode sobrescrever a de outra ao reconectar. Fase 2.
+- **Semana do Cliente: dados órfãos e ids fora do padrão** (auditoria da CW6):
+  ninguém apaga fichas e semanas (Q-CW7), então as de um cliente apagado do
+  Health Score ficam no banco (o painel mostra "(cliente removido)"). Um
+  cliente cujo id não passe em `^[A-Za-z0-9_-]{1,64}$` não aparece na aba, e
+  sem aviso. Hoje não acontece: todo id do Health Score é numérico (`hsId()`).
 - ~~Banco aberto em produção~~ — **encerrado no cutover de 2026-11-18**:
   regras completas no ar; sem login, leitura e escrita recebem 403. (Histórico:
   totalmente aberto até 2026-11-16; regras de contenção de 2026-11-16 a
@@ -321,6 +326,16 @@ Detalhes e propostas na spec, §8.
   de chave. Por decisão do usuário, edições desse tipo passam a usar a
   ferramenta normal de edição de arquivo (`apply_patch` no Codex, Edit no
   Claude Code); a trava não foi alterada.
+- CW3 (`wk1`) aprovada pelo `wk4`; o `wk3` voltou aos textos originais da
+  barra de sincronização, que a CW3 tinha mudado sem a spec pedir. CW5
+  aprovada na 2ª revisão, com um ajuste do `wk3` (o texto "atrasado" é
+  conferido no `<label>` da caixa; a §9 ficou explícita). CW4 (`wk2`)
+  aprovada; na integração, a linha do mês ganhou um botão no rótulo (a
+  tabela continua tabela para o leitor de tela), e o "Copiar para IA" fica
+  desabilitado enquanto a semana carrega (RCW-12a e RCW-25 atualizadas).
+- CW6, integração (`integ/clientweek`): `test:e2e` 50/50, `test:rules`
+  52/52, `test:hooks` 46/46, `test:hosting` ok; `firestore-rules-auditor`
+  sem bloqueantes (as notas foram para os riscos e a §6).
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 

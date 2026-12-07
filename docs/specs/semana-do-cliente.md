@@ -89,7 +89,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-11 | Na sub-aba Semana, a rotina aparece **por dia** (Segunda a Sexta) e, em cada dia, em dois grupos: **"Para o cliente"** e **"Na agência"**, com os itens do catálogo `CW_CHECKLIST` (§4.4), cada um com uma caixa de marcar. |
 | RCW-12 | **Marcar ou desmarcar** grava na hora (sem botão Salvar) **o estado da caixa** (marcada → o item entra; desmarcada → o item sai; nunca "inverte"), por uma transação que lê a versão do servidor antes de gravar (§3.3), para não apagar o que outra pessoa marcou ou preencheu. A caixa fica desabilitada enquanto grava. |
-| RCW-12a | **Semana carregando**: rotina e "Preencher números" ficam **desabilitados** até o listener do intervalo atual entregar uma resposta do servidor (`snap.metadata.fromCache === false`); enquanto isso aparece **"Carregando a semana…"** (`cw-week-loading`), ou, sem internet (`navigator.onLine === false`), **"Sem conexão: a semana fica só para leitura."** no mesmo elemento. Vale ao abrir a página, ao trocar de mês, sem internet e depois de reconectar. |
+| RCW-12a | **Semana carregando**: rotina, "Preencher números" e "Copiar para IA" (para não copiar números velhos do cache) ficam **desabilitados** até o listener do intervalo atual entregar uma resposta do servidor (`snap.metadata.fromCache === false`); enquanto isso aparece **"Carregando a semana…"** (`cw-week-loading`), ou, sem internet (`navigator.onLine === false`), **"Sem conexão: a semana fica só para leitura."** no mesmo elemento. Vale ao abrir a página, ao trocar de mês, sem internet e depois de reconectar. |
 | RCW-12b | **Falha ao gravar a semana**: sem internet → **"Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."**; outro erro → **"Não foi possível salvar a semana. Tente de novo."** Nada é gravado e o modal de números continua aberto com o que foi digitado; se a falha acontecer durante a gravação de uma caixa, ela volta ao estado anterior (sem internet antes de clicar, a caixa já está desabilitada pela RCW-12a). O aviso da barra de sincronização **não** diz que algo ficou guardado no navegador. `permission-denied` segue o fluxo atual (`verifyAccessAfterDenied`). |
 | RCW-13 | **Atrasado**: item não marcado de um dia que já passou (semana anterior à de hoje; ou semana de hoje com o dia da semana de hoje depois do dia do item, contando segunda = 1 … sábado = 6 e **domingo = 7**) aparece com a marca **"atrasado"**. Semana futura nunca tem atrasado, nem semana cuja sexta-feira é anterior ao `startedAt` da ficha (antes de começar a acompanhar). É essa a contagem do painel (RCW-05). |
 
@@ -118,7 +118,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-23 | A sub-aba **Mês** mostra o mês da semana escolhida: uma **tabela por objetivo** (os ativos e os que têm números no mês), com uma linha por semana do mês ("Semana 1 · 30/11") e as colunas: Teste, Resultado do teste, Criativos, Melhor criativo, Solicitação ao cliente, Ação do cliente, <Resultado>, Investimento, <Custo> e Observação. Célula vazia → "—". |
 | RCW-24 | Linha de **total do mês** em cada tabela: soma de criativos, soma do resultado, soma do investimento e custo do mês (soma do investimento ÷ soma do resultado, com o mesmo fator da §4.3). |
-| RCW-25 | Clicar numa linha de semana leva para aquela semana na sub-aba Semana. No celular a tabela rola de lado. |
+| RCW-25 | Clicar numa linha de semana leva para aquela semana na sub-aba Semana; pelo teclado, o rótulo "Semana N · dd/mm" é um botão (a linha continua linha de tabela, sem `role`). No celular a tabela rola de lado. |
 
 **Copiar para a IA**
 
@@ -526,7 +526,8 @@ match /fluxo_cw_weeks/{weekId} {
 |---|---|
 | Documento ilegível no banco | Ignorado (ficha ou semana); os outros aparecem |
 | Semana sem ficha (cliente nunca acompanhado ou ficha ilegível) | Ignorada no painel |
-| Cliente removido do Health Score | Continua no painel como "(cliente removido)"; ficha e histórico abrem normalmente |
+| Cliente removido do Health Score | Continua no painel como "(cliente removido)"; ficha e histórico abrem normalmente. Ficha e semanas ficam no banco (ninguém apaga, Q-CW7) |
+| Cliente do Health Score com id fora de `^[A-Za-z0-9_-]{1,64}$` | Não aparece na lista para acompanhar (a regra negaria a gravação). Hoje não acontece: os ids são numéricos (`hsId()`) |
 | Objetivo desmarcado na ficha com números já gravados | Os números continuam aparecendo nas semanas e no mês em que existem |
 | Semana futura | Pode marcar e preencher (planejamento); nunca tem atrasado |
 | Mudança de mês no seletor | Troca o listener do intervalo; enquanto o servidor não responde, mostra o que já está no mapa, mas rotina e números ficam desabilitados com "Carregando a semana…" (RCW-12a) |
@@ -630,7 +631,7 @@ manager.
 | `cw-row` | Cada linha do painel, com `data-client-id`; dentro dela `cw-row-progress` (texto "n/12"), `cw-row-late` (quantidade; ausente quando zero), `cw-row-numbers` (bolinhas, cada uma com `data-goal-id` e `data-filled="true\|false"`) e `cw-row-summary` (presente quando o resumo foi enviado) |
 | `cw-detail` | Contêiner do cliente aberto; `cw-back` ("← Todos os clientes") |
 | `cw-tab-week`, `cw-tab-month`, `cw-tab-profile` | Sub-abas |
-| `cw-check` | Cada caixa da rotina, com `data-item-id`; o item atrasado tem `data-late="true"` e o texto "atrasado" |
+| `cw-check` | Cada caixa da rotina (o próprio `<input type="checkbox">`), com `data-item-id`; o item atrasado tem `data-late="true"` na caixa e o texto "atrasado" no `<label>` que a contém |
 | `cw-goal-card` | Cartão de objetivo na semana, com `data-goal-id`; custo em `cw-cost` |
 | `cw-edit-numbers` | "Preencher números" |
 | `cw-copy-ai` | "Copiar para IA" |
