@@ -108,7 +108,7 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-18 | Modal **"Ficha do cliente"**. Ao acompanhar um cliente novo, o primeiro campo é **Cliente**: lista do Health Score em ordem alfabética, sem os já acompanhados ativos; os que foram parados aparecem como "<Nome> (parado)" e, escolhidos, voltam com a ficha antiga. Em ficha existente o cliente não muda. |
 | RCW-19 | Para **cada objetivo** do `CW_GOALS`: caixa **"Este cliente tem esse objetivo"** e os campos **Desafio**, **Campanhas utilizadas**, **Acompanhamento detalhado** e **Estratégias** (§4.1). Cliente novo começa com os 3 objetivos marcados. |
-| RCW-20 | **Validar**: sem cliente → **"Escolha o cliente."**; nenhum objetivo marcado → **"Escolha pelo menos um objetivo."** Salvar grava a ficha e avisa **"Ficha salva"**; cliente novo entra no painel. Fechar com alterações pergunta **"Descartar as alterações da ficha?"**. |
+| RCW-20 | **Validar**: sem cliente → **"Escolha o cliente."**; nenhum objetivo marcado → **"Escolha pelo menos um objetivo."**; mais de 20 objetivos na ficha (só possível com ids desconhecidos de versão futura) → **"A ficha pode ter até 20 objetivos."** Salvar grava a ficha e avisa **"Ficha salva"**; cliente novo entra no painel. Fechar com alterações pergunta **"Descartar as alterações da ficha?"**. |
 | RCW-21 | A sub-aba **Ficha** mostra a ficha em modo leitura (só os objetivos marcados) com o botão "Editar ficha". |
 | RCW-22 | **Parar de acompanhar** (botão na ficha existente), com `confirm`: **"Parar de acompanhar <Cliente>? O histórico continua guardado e dá para voltar depois."** Grava `active: false`; o cliente sai do painel e o histórico fica. Ninguém apaga fichas nem semanas pelo app. |
 
@@ -212,8 +212,12 @@ Duas coleções novas, um documento por item, no envelope de sempre
   dezembro de 2026: `from = '2026-11-23'`, `to = '2027-01-04'`. As semanas
   recebidas **somam** ao mapa `cwWeeks` (semanas de outros meses já vistas na
   sessão continuam no mapa). `cwRangeReady` fica `false` ao trocar de
-  intervalo e ao perder a conexão, e só vira `true` quando chega um snapshot
-  desse intervalo com `snap.metadata.fromCache === false` (RCW-12a): o mapa
+  intervalo e quando chega um snapshot com `fromCache === true`, e só vira
+  `true` quando chega um snapshot desse intervalo com
+  `snap.metadata.fromCache === false`. A prontidão efetiva (RCW-12a) é
+  `cwRangeReady && navigator.onLine`: sem internet ela cai na hora, sem zerar
+  o `cwRangeReady` no evento `offline`, que pode ser alarme falso (aí nenhum
+  snapshot novo o devolveria a `true` e a tela ficaria presa): o mapa
   pode vir do cache local (de ontem) ou de outro mês, e a tela não deixa agir
   sobre ele. O `includeMetadataChanges: true` é obrigatório: sem ele o
   Firestore não avisa quando só o `fromCache` passa de `true` para `false` (os

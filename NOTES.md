@@ -158,12 +158,12 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
-| CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | 🟡 |
-| CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ⏳ |
-| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | ⏳ |
-| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | ⏳ |
+| CW0 | Spec aprovada, contrato 1.3.0, plano | Manager | `wk4` | ✅ (#39) |
+| CW1 | Regras `fluxo_cw_profiles` / `fluxo_cw_weeks` + CW01–CW07 | `wk2` | `wk4` + auditor | ✅ (#40, não publicada) |
+| CW2 | Base da aba: menu, semana, listeners por intervalo, painel, ficha | `wk1` | `wk4` | 🟡 aprovada; entra com a CW3 |
+| CW3 | Rotina com "atrasado" e números da semana (gravação que junta) | `wk1` | `wk4` | 🔄 |
 | CW4 | Mês e "Copiar para IA" | `wk2` | `wk4` | ⏳ |
-| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ⏳ |
+| CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | 🔄 ajustes da revisão |
 | CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ⏳ |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
@@ -300,6 +300,27 @@ Detalhes e propostas na spec, §8.
   sem internet; `validity.badInput` nos campos numéricos) e as sugestões
   adotadas (domingo = 7, sem atrasado antes do `startedAt`, `cwMoney`,
   listener de semanas ao abrir a página, E2E CWE15–CWE16 e asserts extras).
+- CW0 aprovada pelo `wk4` na 3ª rodada (RCW-28: mudar só o estado de
+  carregamento acontece na hora, mesmo com modal aberto; com `silentError`, o
+  `permission-denied` não mostra "fica só neste navegador") e mesclada (#39).
+- CW1 (`wk2`, ajustes do `wk3`): o CW03 passou a usar `setDoc` (o `updateDoc`
+  herdava o `updatedBy` do documento semeado, e o teste não provava nada);
+  52/52 no emulador e no CI; aprovada pelo `wk4` e mesclada (#40). Regras
+  **não publicadas** (CW7).
+- CW2 aprovada pelo `wk4` sem bloqueantes. Ajustes para o commit seguinte: não
+  zerar `cwRangeReady` no evento `offline` (a §3.3 foi reescrita: a prontidão
+  efetiva é `cwRangeReady && navigator.onLine`) e tirar o
+  `includeMetadataChanges` do listener de fichas. A RCW-20 ganhou a mensagem
+  do limite de 20 objetivos.
+- CW5 reprovada na 1ª revisão: o CWE14 não provava "volta com a ficha antiga",
+  e o CWE10 não provava a volta à sub-aba Semana. Na integração (main + CW2 +
+  CW5), o E2E deu 40 passed: os CWE da CW2 já passam contra a tela real.
+- Falso positivo do `secrets-guard` do AISAC: a regra "key file" leu a
+  propriedade de tecla dos handlers de teclado (texto terminado em `.key`),
+  dentro de um heredoc que editava o `index.html`, como se fosse um arquivo
+  de chave. Por decisão do usuário, edições desse tipo passam a usar a
+  ferramenta normal de edição de arquivo (`apply_patch` no Codex, Edit no
+  Claude Code); a trava não foi alterada.
 
 ### 2026-12-03 (tarde) — Social Media: conversa, spec e ondas
 
