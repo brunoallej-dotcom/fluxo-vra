@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // REGRAS COMPLETAS — docs/specs/autenticacao-multiusuario.md §5.2 (Fase 1),
-// docs/specs/kanban-comercial.md §5.2 e docs/specs/social-media.md §5.2.
+// docs/specs/kanban-comercial.md §5.2, docs/specs/social-media.md §5.2 e
+// docs/specs/semana-do-cliente.md §5.2.
 //
 // Só membros ativos (perfil em fluxo_users/{uid} com active == true) leem e
 // gravam; a rotina é restrita ao dono do routineId; decisões de aprovação da
@@ -99,6 +100,26 @@ service cloud.firestore {
         && postId.matches('^[A-Za-z0-9_-]{1,64}$')
         && validPayload();
       allow delete: if isCeo();
+    }
+
+    // Semana do Cliente — docs/specs/semana-do-cliente.md §3.1
+    // Fichas: todo membro ativo lê, cria e edita; ninguém apaga pelo app
+    // ("Parar de acompanhar" só desativa).
+    match /fluxo_cw_profiles/{clientId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && clientId.matches('^[A-Za-z0-9_-]{1,64}$')
+        && validPayload();
+      allow delete: if false;
+    }
+
+    // Semanas: id = <segunda-feira AAAA-MM-DD>_<clientId>.
+    match /fluxo_cw_weeks/{weekId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && weekId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[A-Za-z0-9_-]{1,64}$')
+        && validPayload();
+      allow delete: if false;
     }
 
     match /{document=**} {

@@ -13,13 +13,16 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  documentId,
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   setLogLevel,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { loadUsers, userByKey, type FixtureKey } from '../fixtures/users.ts';
 
@@ -621,5 +624,90 @@ describe('Social Media — fluxo_sm_posts e fluxo_sm_reviews (spec social-media 
     const db = dbOf('staff');
     await assertSucceeds(getDoc(doc(db, `fluxo_sm_reviews/${id}`)));
     await assertSucceeds(getDocs(collection(db, 'fluxo_sm_reviews')));
+  });
+});
+
+describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-do-cliente §7.1)', () => {
+  const paths = ['fluxo_cw_profiles/1', 'fluxo_cw_weeks/2026-12-07_1'];
+  const seed = async () => env.withSecurityRulesDisabled(async (ctx) => {
+    for (const path of paths) await setDoc(doc(ctx.firestore(), path), { data: '{}' });
+  });
+
+  it('CW01 anônimo, sem perfil e inativo não acessam as coleções', async () => {
+    await seed();
+    for (const key of ['anon', 'noprofile', 'inactive'] as const) {
+      const db = key === 'anon' ? anonDb() : dbOf(key);
+      const payload = key === 'anon' ? valid('ceo', '{}') : valid(key, '{}');
+      for (const path of paths) {
+        const [name, id] = path.split('/');
+        await assertDenied(getDoc(doc(db, path)));
+        await assertDenied(getDocs(collection(db, name!)));
+        await assertDenied(setDoc(doc(db, `${name}/${id}-novo`), payload));
+        await assertDenied(updateDoc(doc(db, path), payload));
+        await assertDenied(deleteDoc(doc(db, path)));
+      }
+    }
+  });
+
+  it('CW02 membros ativos leem, listam, criam e editam', async () => {
+    for (const key of ['ceo', 'staff'] as const) {
+      const db = dbOf(key);
+      for (const base of paths) {
+        const path = `${base}-${key}`;
+        await assertSucceeds(setDoc(doc(db, path), valid(key, '{}')));
+        await assertSucceeds(getDoc(doc(db, path)));
+        await assertSucceeds(getDocs(collection(db, path.split('/')[0]!)));
+        await assertSucceeds(updateDoc(doc(db, path), valid(key, '{"editado":true}')));
+      }
+    }
+  });
+
+  it('CW03 payload inválido é negado em criação e edição', async () => {
+    await seed();
+    const db = dbOf('ceo');
+    const payloads = [
+      { data: '{}', updatedAt: serverTimestamp() },
+      { ...valid('ceo'), updatedBy: userByKey('staff').uid },
+      { ...valid('ceo'), updatedAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00Z')) },
+      { ...valid('ceo'), extra: true },
+      { ...valid('ceo'), data: 123 },
+      valid('ceo', 'x'.repeat(900_001)),
+    ];
+    for (const path of paths) for (const payload of payloads) {
+      await assertDenied(setDoc(doc(db, `${path}-novo`), payload));
+      await assertDenied(updateDoc(doc(db, path), payload));
+    }
+  });
+
+  it('CW04 valida ids, limites e subcoleções', async () => {
+    const db = dbOf('ceo');
+    const limit = 'a'.repeat(62) + '_-';
+    for (const id of ['com espaço', 'com.ponto', 'a'.repeat(65)])
+      await assertDenied(setDoc(doc(db, `fluxo_cw_profiles/${id}`), valid('ceo')));
+    for (const id of ['1733500000123', '2026-12-07', '2026-12-07_', '2026-12-07_a.b', `2026-12-07_${'a'.repeat(65)}`])
+      await assertDenied(setDoc(doc(db, `fluxo_cw_weeks/${id}`), valid('ceo')));
+    for (const path of paths) {
+      await assertDenied(getDoc(doc(db, `${path}/sub/1`)));
+      await assertDenied(setDoc(doc(db, `${path}/sub/1`), valid('ceo')));
+    }
+    await assertSucceeds(setDoc(doc(db, `fluxo_cw_profiles/${limit}`), valid('ceo')));
+    await assertSucceeds(setDoc(doc(db, `fluxo_cw_weeks/2026-12-07_${limit}`), valid('ceo')));
+  });
+
+  it('CW05 ninguém apaga ficha ou semana existentes', async () => {
+    await seed();
+    for (const key of ['ceo', 'staff'] as const)
+      for (const path of paths) await assertDenied(deleteDoc(doc(dbOf(key), path)));
+  });
+
+  it('CW06 equipe consulta semanas do intervalo do app', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const id of ['2026-11-16_1', '2026-12-07_1', '2027-01-04_1'])
+        await setDoc(doc(ctx.firestore(), `fluxo_cw_weeks/${id}`), { data: '{}' });
+    });
+    const db = dbOf('staff');
+    const result = await assertSucceeds(getDocs(query(collection(db, 'fluxo_cw_weeks'),
+      where(documentId(), '>=', '2026-11-23'), where(documentId(), '<', '2027-01-04'))));
+    expect(result.docs.map((item) => item.id)).toEqual(['2026-12-07_1']);
   });
 });
