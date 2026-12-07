@@ -2697,7 +2697,6 @@ function syncListenError(e) {
 function syncSnapshotOk(snap) { if (!snap.metadata.fromCache && !SYNC.writeFailed) syncOk(); }
 window.addEventListener('offline', () => {
   if (!window._session) return;
-  cwRangeReady = false;
   cwRenderWeekStatus();
   const message = document.getElementById('page-clientweek').classList.contains('active')
     ? 'Sem conexão com a internet.'
@@ -4788,7 +4787,7 @@ function cwLateItems(weekStart, checklistDone = [], today = hsToday(), startedAt
 }
 
 function cwListenProfiles(db, collection, onSnapshot, session, onError) {
-  return onSnapshot(collection(db, 'fluxo_cw_profiles'), { includeMetadataChanges: true }, snap => {
+  return onSnapshot(collection(db, 'fluxo_cw_profiles'), snap => {
     if (session !== window._session) return;
     syncSnapshotOk(snap);
     const remote = Object.create(null);
@@ -4824,7 +4823,7 @@ function cwListenWeeks(weekStart) {
   cwWeeksUnsub = onSnapshot(range, { includeMetadataChanges: true }, snap => {
     if (!isCurrent()) return;
     syncSnapshotOk(snap);
-    cwRangeReady = snap.metadata.fromCache === false && navigator.onLine !== false;
+    cwRangeReady = snap.metadata.fromCache === false;
     cwRenderWeekStatus();
     const changes = snap.docChanges();
     if (!changes.length) return;
