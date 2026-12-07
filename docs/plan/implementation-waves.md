@@ -585,8 +585,9 @@ garante a 5500 livre ou servindo a worktree certa.
 - **Escopo**: só `public/index.html`, nos pontos da spec §3.2. Funções de data
   da §4.5 (`cwWeekStart`, `cwWeekMonth`, `cwWeeksOfMonth`, rótulo) com datas
   locais (regra de datas da RNCW-03); `cwMoney` (§4.3); listener de semanas
-  criado na primeira abertura da página, com `cwRangeReady` só depois de
-  snapshot com `fromCache === false`; leitor `isClientWeekData` exigindo
+  criado na primeira abertura da página, com `includeMetadataChanges: true` e
+  `cwRangeReady` só depois de snapshot com `fromCache === false` (e o texto
+  sem internet no `cw-week-loading`); leitor `isClientWeekData` exigindo
   `id === snap.id`; catálogos `CW_GOALS` e `CW_CHECKLIST` completos; leitores tolerantes
   que preservam itens desconhecidos. O painel já mostra rotina, atrasados,
   números e resumo a partir das semanas lidas (a contagem é a mesma que a CW3
@@ -608,7 +609,8 @@ garante a 5500 livre ou servindo a worktree certa.
 - **Escopo**: `public/index.html`: sub-aba Semana (rotina por dia e grupo, com
   "atrasado"; cartões dos objetivos com custo da §4.3), `#cwNumbersModal` com
   validação (inclusive `validity.badInput`), aviso de descarte e
-  `cwSaveWeek(weekId, mutate)` com `runTransaction` (§3.3): marcar item grava o
+  `cwSaveWeek(weekId, mutate)` com `runTransaction`, `mutate` pura e
+  `syncTrack(p, { silentError: true })` (§3.3): marcar item grava o
   estado da caixa; salvar números troca só os objetivos alterados; sem internet
   não grava e avisa.
 - **Depende de / paralela com**: CW2 (mesmo arquivo) / paralela com CW1 e CW5.
@@ -618,7 +620,10 @@ garante a 5500 livre ou servindo a worktree certa.
   um item já marcado no servidor continua marcado); (b) `mutate` de números
   sobre uma versão do servidor com item marcado e outro objetivo preenchido
   mantém os dois; (c) semana vinda do cache, com o listener do intervalo ainda
-  sem resposta do servidor → rotina e "Preencher números" desabilitados;
+  sem resposta do servidor → rotina e "Preencher números" desabilitados, e
+  um snapshot só de metadados com `fromCache === false` os habilita; (e) com a
+  transação falhando, a barra de sincronização não mostra "fica só neste
+  navegador";
   (d) custo: 40 e 100 → R$ 2,50; alcance 10 000 e 50 → R$ 5,00 por mil;
   resultado 0 → "—";
   aprovação do `wk4`.

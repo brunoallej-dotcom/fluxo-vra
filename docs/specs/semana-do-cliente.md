@@ -89,8 +89,8 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-11 | Na sub-aba Semana, a rotina aparece **por dia** (Segunda a Sexta) e, em cada dia, em dois grupos: **"Para o cliente"** e **"Na agência"**, com os itens do catálogo `CW_CHECKLIST` (§4.4), cada um com uma caixa de marcar. |
 | RCW-12 | **Marcar ou desmarcar** grava na hora (sem botão Salvar) **o estado da caixa** (marcada → o item entra; desmarcada → o item sai; nunca "inverte"), por uma transação que lê a versão do servidor antes de gravar (§3.3), para não apagar o que outra pessoa marcou ou preencheu. A caixa fica desabilitada enquanto grava. |
-| RCW-12a | **Semana carregando**: rotina e "Preencher números" ficam **desabilitados** até o listener do intervalo atual entregar uma resposta do servidor (`snap.metadata.fromCache === false`); enquanto isso aparece **"Carregando a semana…"** (`cw-week-loading`). Vale ao abrir a página, ao trocar de mês e depois de reconectar. |
-| RCW-12b | **Falha ao gravar a semana**: sem internet → **"Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."**; outro erro → **"Não foi possível salvar a semana. Tente de novo."** Nada é gravado, a caixa volta ao estado anterior e o modal de números continua aberto com o que foi digitado. `permission-denied` segue o fluxo atual (`verifyAccessAfterDenied`). |
+| RCW-12a | **Semana carregando**: rotina e "Preencher números" ficam **desabilitados** até o listener do intervalo atual entregar uma resposta do servidor (`snap.metadata.fromCache === false`); enquanto isso aparece **"Carregando a semana…"** (`cw-week-loading`), ou, sem internet (`navigator.onLine === false`), **"Sem conexão: a semana fica só para leitura."** no mesmo elemento. Vale ao abrir a página, ao trocar de mês, sem internet e depois de reconectar. |
+| RCW-12b | **Falha ao gravar a semana**: sem internet → **"Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."**; outro erro → **"Não foi possível salvar a semana. Tente de novo."** Nada é gravado e o modal de números continua aberto com o que foi digitado; se a falha acontecer durante a gravação de uma caixa, ela volta ao estado anterior (sem internet antes de clicar, a caixa já está desabilitada pela RCW-12a). O aviso da barra de sincronização **não** diz que algo ficou guardado no navegador. `permission-denied` segue o fluxo atual (`verifyAccessAfterDenied`). |
 | RCW-13 | **Atrasado**: item não marcado de um dia que já passou (semana anterior à de hoje; ou semana de hoje com o dia da semana de hoje depois do dia do item, contando segunda = 1 … sábado = 6 e **domingo = 7**) aparece com a marca **"atrasado"**. Semana futura nunca tem atrasado, nem semana cuja sexta-feira é anterior ao `startedAt` da ficha (antes de começar a acompanhar). É essa a contagem do painel (RCW-05). |
 
 **Números da semana**
@@ -205,7 +205,7 @@ Duas coleções novas, um documento por item, no envelope de sempre
   regrava cache quando a lista mudou).
 - **Semanas, por intervalo**: na primeira abertura da página na sessão e
   sempre que o **mês** da semana escolhida mudar, o app troca o listener:
-  `onSnapshot(query(collection(db, 'fluxo_cw_weeks'), where(documentId(), '>=', from), where(documentId(), '<', to)))`,
+  `onSnapshot(query(collection(db, 'fluxo_cw_weeks'), where(documentId(), '>=', from), where(documentId(), '<', to)), { includeMetadataChanges: true }, …)`,
   com `from` = primeira segunda-feira do mês − 7 dias (para a comparação com a
   semana anterior) e `to` = última segunda-feira do mês + 7 dias, ambos
   `AAAA-MM-DD` (§4.5). O listener anterior é desligado (`cwWeeksUnsub`). Em
@@ -215,7 +215,12 @@ Duas coleções novas, um documento por item, no envelope de sempre
   intervalo e ao perder a conexão, e só vira `true` quando chega um snapshot
   desse intervalo com `snap.metadata.fromCache === false` (RCW-12a): o mapa
   pode vir do cache local (de ontem) ou de outro mês, e a tela não deixa agir
-  sobre ele.
+  sobre ele. O `includeMetadataChanges: true` é obrigatório: sem ele o
+  Firestore não avisa quando só o `fromCache` passa de `true` para `false` (os
+  dados do servidor iguais aos do cache, ao reconectar ou na semana que dois
+  intervalos vizinhos dividem), e a tela ficaria em "Carregando a semana…" para
+  sempre. Snapshot sem documento mudado (`snap.docChanges().length === 0`) só
+  atualiza `cwRangeReady` e os controles; não soma ao mapa nem regrava o cache.
 - **Leitores tolerantes**: `isClientWeekProfileData` (objeto com `clientId`
   texto não vazio e `goals` lista) e `isClientWeekData` (objeto com `id`,
   `clientId` e `weekStart` textos, `id === snap.id`,
@@ -226,23 +231,37 @@ Duas coleções novas, um documento por item, no envelope de sempre
   documento ao gravar (um navegador com versão antiga não apaga dado de versão
   nova).
 - **Escrita da semana — transação sobre a versão do servidor**: toda
-  gravação de semana passa por uma função só, `cwSaveWeek(weekId, mutate)`:
-  `syncTrack(runTransaction(db, async tx => { … }))`, que (1) lê o documento
+  gravação de semana passa por uma função só, `cwSaveWeek(weekId, mutate)`,
+  que guarda a promise `const p = runTransaction(db, async tx => { … })`, que
+  (1) lê o documento
   com `tx.get` (a versão do servidor, não a do mapa); (2) parte dele, ou de
   uma semana vazia se não existir; se existir e estiver ilegível, **não grava**
   e avisa como `syncUnreadable`; (3) aplica `mutate`, que mexe só no que a
   pessoa mudou; (4) grava com `tx.set` no envelope de sempre (`data`,
   `updatedBy` = uid, `updatedAt` = `serverTimestamp()`), o mesmo que as regras
   já exigem. Se outra pessoa gravar no meio, o Firestore repete a transação
-  sozinho com a versão nova.
+  sozinho com a versão nova; por isso **`mutate` é pura**: só calcula a semana
+  nova a partir da recebida, sem aviso, sem mexer no DOM nem no rascunho.
+  Avisos, redesenho e fechar o modal só depois que `p` resolver.
+  - **Indicador e erro**: `cwSaveWeek` passa `p` ao
+    `syncTrack(p, { silentError: true })` só para o "Salvando…", e trata o erro
+    na própria `p` (`p.catch`), escolhendo a mensagem da RCW-12b por
+    `navigator.onLine === false` ou `e.code === 'unavailable'` (sem conexão) ou
+    outro código (falha genérica). O `syncTrack` ganha esse parâmetro opcional
+    (edição pequena, RNCW-05): com `silentError`, ele só desconta a gravação
+    pendente; não marca `SYNC.writeFailed` e não mostra o texto "fica só neste
+    navegador" (que seria falso: a transação não guarda nada);
+    `permission-denied` continua indo para `verifyAccessAfterDenied`. As outras
+    chamadas do app não mudam.
   - **Marcar item** (RCW-12): `mutate` coloca o id em `checklistDone` se a
     caixa ficou marcada, ou tira se ficou desmarcada (estado desejado, nunca
     inverter).
   - **Salvar números** (RCW-16): ao abrir o modal, guarda os valores de cada
     objetivo; ao salvar, compara e pega **só os objetivos alterados**; `mutate`
     troca só as entradas desses objetivos e mantém as outras e a rotina.
-  - **Sem internet** a transação não roda: com `navigator.onLine === false` o
-    app nem tenta e mostra a mensagem da RCW-12b; se a transação falhar
+  - **Sem internet** a transação não roda: a rotina já fica desabilitada
+    (RCW-12a); no modal de números, com `navigator.onLine === false` o app nem
+    tenta e mostra a mensagem da RCW-12b; se a transação falhar
     (`unavailable`, `failed-precondition` ou outro código), mesma regra. Nada
     fica "pendente" para gravar depois: é isso que impede uma gravação velha de
     desfazer, ao reconectar, o que outra pessoa fez.
@@ -556,7 +575,7 @@ Dados conferidos pelo REST do emulador.
 | CWE13 | Campos com `<img src=x onerror="window.__xss=1">`; melhor criativo `javascript:alert(1)`; depois melhor criativo `https://exemplo.com/criativo` | Texto literal; `window.__xss` indefinido; o `javascript:` não vira link; o `https://` vira link com `target="_blank"` e `rel="noopener noreferrer"` |
 | CWE14 | "Parar de acompanhar" e depois acompanhar de novo pelo "(parado)" | O `confirm` tem o texto exato da RCW-22; some do painel; volta com a ficha antiga; documento com `active` false e depois true |
 | CWE15 | Dois clientes acompanhados (relógio em 2026-12-09): A com todos os itens de segunda e terça marcados, B sem nada; ficha de A só com Mensagens | Painel com B antes de A (mais atrasados primeiro); a sub-aba Ficha de A mostra só o objetivo Mensagens, em modo leitura, com "Editar ficha" |
-| CWE16 | Página aberta e semana carregada; `context.setOffline(true)`; marcar um item | Mensagem "Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."; a caixa volta a desmarcada; depois de `setOffline(false)`, nada foi gravado no documento |
+| CWE16 | Página aberta e semana carregada; abrir "Preencher números", digitar resultado 10 em Mensagens; `context.setOffline(true)`; clicar Salvar | Mensagem "Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."; o modal continua aberto com o 10; as caixas da rotina ficam desabilitadas e `cw-week-loading` mostra "Sem conexão: a semana fica só para leitura."; depois de `setOffline(false)`, nada foi gravado no documento e a rotina volta a habilitar |
 
 Os E2E de login (E01–E09), do Kanban Comercial (KE01–KE10) e da Social Media
 (SE01–SE15) continuam verdes.
@@ -592,14 +611,14 @@ manager.
   (§4.4); regra de semana e mês (§4.5).
 - Página `#page-clientweek` / `data-page="clientweek"` (título "Semana do
   Cliente").
-- Mensagens exatas das RCW-08, RCW-12a, RCW-12b, RCW-15, RCW-16, RCW-20, RCW-22, RCW-26 e RCW-27. Nas mensagens, as aspas internas são `"` (U+0022) e o "＋" é U+FF0B.
+- Mensagens exatas das RCW-08, RCW-12a, RCW-12b, RCW-15, RCW-16, RCW-20, RCW-22, RCW-26 e RCW-27. Nas mensagens, as aspas internas são `"` (U+0022), o "＋" é U+FF0B e o "…" é U+2026.
 - Seletores `data-testid` (além dos da §4.7):
 
 | `data-testid` | Elemento |
 |---|---|
 | `nav-clientweek` | Item da barra lateral |
 | `cw-week-prev`, `cw-week-next`, `cw-week-today`, `cw-week-label` | Seletor de semana |
-| `cw-week-loading` | "Carregando a semana…" (presente só enquanto o intervalo não teve resposta do servidor) |
+| `cw-week-loading` | "Carregando a semana…" ou, sem internet, "Sem conexão: a semana fica só para leitura." (presente só enquanto o intervalo não teve resposta do servidor) |
 | `cw-add-client` | "＋ Acompanhar cliente" da barra de ferramentas |
 | `cw-empty` | Mensagem de painel vazio |
 | `cw-board` | Contêiner do painel |
