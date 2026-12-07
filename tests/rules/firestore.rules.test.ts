@@ -630,7 +630,7 @@ describe('Social Media — fluxo_sm_posts e fluxo_sm_reviews (spec social-media 
 describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-do-cliente §7.1)', () => {
   const paths = ['fluxo_cw_profiles/1', 'fluxo_cw_weeks/2026-12-07_1'];
   const seed = async () => env.withSecurityRulesDisabled(async (ctx) => {
-    for (const path of paths) await setDoc(doc(ctx.firestore(), path), { data: '{}' });
+    for (const path of paths) await setDoc(doc(ctx.firestore(), path), valid('ceo', '{}'));
   });
 
   it('CW01 anônimo, sem perfil e inativo não acessam as coleções', async () => {
@@ -684,7 +684,7 @@ describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-
     const limit = 'a'.repeat(62) + '_-';
     for (const id of ['com espaço', 'com.ponto', 'a'.repeat(65)])
       await assertDenied(setDoc(doc(db, `fluxo_cw_profiles/${id}`), valid('ceo')));
-    for (const id of ['1733500000123', '2026-12-07', '2026-12-07_', '2026-12-07_a.b', `2026-12-07_${'a'.repeat(65)}`])
+    for (const id of ['1733500000123', '2026-12-07', '2026-12-07_', '2026-12-07_a.b', '2026-1-07_1', 'x_1', `2026-12-07_${'a'.repeat(65)}`])
       await assertDenied(setDoc(doc(db, `fluxo_cw_weeks/${id}`), valid('ceo')));
     for (const path of paths) {
       await assertDenied(getDoc(doc(db, `${path}/sub/1`)));
@@ -702,12 +702,12 @@ describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-
 
   it('CW06 equipe consulta semanas do intervalo do app', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      for (const id of ['2026-11-16_1', '2026-12-07_1', '2027-01-04_1'])
-        await setDoc(doc(ctx.firestore(), `fluxo_cw_weeks/${id}`), { data: '{}' });
+      for (const id of ['2026-11-16_1', '2026-11-23_1', '2026-12-07_1', '2027-01-04_1'])
+        await setDoc(doc(ctx.firestore(), `fluxo_cw_weeks/${id}`), valid('ceo', '{}'));
     });
     const db = dbOf('staff');
     const result = await assertSucceeds(getDocs(query(collection(db, 'fluxo_cw_weeks'),
       where(documentId(), '>=', '2026-11-23'), where(documentId(), '<', '2027-01-04'))));
-    expect(result.docs.map((item) => item.id)).toEqual(['2026-12-07_1']);
+    expect(result.docs.map((item) => item.id)).toEqual(['2026-11-23_1', '2026-12-07_1']);
   });
 });
