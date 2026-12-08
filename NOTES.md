@@ -102,9 +102,8 @@ Leia antes de começar; atualize antes de encerrar.
   **Leva 1.1 (2026-12-08)**: botão "Excluir" na página do cliente, só CEO,
   que tira o cliente da lista e guarda o histórico (substitui o "Parar de
   acompanhar"). `active` de topo na ficha, garantido pela regra (contrato
-  1.4.0). Ondas CW10a–CW10c prontas na `feat/cw-exclude` (E2E 53/53, regras
-  55/55); falta PR, merge e publicar (regras antes do Hosting, com
-  confirmação).
+  1.4.0). **No ar desde 2026-12-08** (CW10d), da `main` `715e7d7` (#45),
+  com confirmação do usuário: regras primeiro, depois o Hosting.
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -177,7 +176,7 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ✅ (#41; E2E 50/50, regras 52/52) |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ✅ (no ar, `1318e32`) |
 | CW10a–c | Leva 1.1: "Excluir" só CEO (regras, tela, E2E) | `wk2`, `wk1`, `wk2` | Manager | ✅ (E2E 53/53, regras 55/55) |
-| CW10d | PR, merge e publicar (regras antes do Hosting) | Manager + usuário confirma | — | ⏳ |
+| CW10d | PR, merge e publicar (regras antes do Hosting) | Manager + usuário confirma | — | ✅ (no ar, `715e7d7`) |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
@@ -309,6 +308,11 @@ Detalhes e propostas na spec, §8.
   tudo de novo: regras 55/55; E2E 53/53 (uma rodada teve o SE08, da Social
   Media, com `page.goto` em timeout; passou 3/3 sozinho e na suíte seguinte).
   Prints conferidos (CEO vê "Excluir", equipe não).
+- CW10d: PR #45 com CI verde, squash merge (`715e7d7`), CI da `main` verde.
+  Publicado com confirmação do usuário: regras primeiro (sem login, 403 em
+  `fluxo_cw_profiles` e `fluxo_cw_weeks`), depois o Hosting.
+  `crm.somosvra.com.br` e `fluxo-app-59174.web.app` servem o mesmo sha256 do
+  `public/index.html` da `main`.
 
 ### 2026-12-07 — Semana do Cliente: conversa, spec e ondas
 
