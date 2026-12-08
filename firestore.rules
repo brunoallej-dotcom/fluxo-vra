@@ -44,6 +44,17 @@ service cloud.firestore {
       return isMember() && get(profilePath()).data.role == 'ceo';
     }
 
+    // Envelope da ficha: o de sempre mais o `active` de topo, opcional (§3.1.1).
+    function validCwProfilePayload() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['data', 'updatedBy', 'updatedAt', 'active'])
+        && (!('active' in d) || d.active is bool)
+        && d.data is string
+        && d.data.size() <= 900000
+        && d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+
     // Perfis. get: o próprio usuário (logado, mesmo sem perfil ou inativo) lê
     // só o próprio perfil, para o app decidir RF-04 (não existe / active !=
     // true) sem receber permission-denied; membros ativos leem qualquer perfil.
@@ -103,13 +114,14 @@ service cloud.firestore {
     }
 
     // Semana do Cliente — docs/specs/semana-do-cliente.md §3.1
-    // Fichas: todo membro ativo lê, cria e edita; ninguém apaga pelo app
-    // ("Parar de acompanhar" só desativa).
+    // Fichas: todo membro ativo lê, cria e edita; ninguém apaga pelo app.
     match /fluxo_cw_profiles/{clientId} {
       allow read: if isMember();
+      // Tirar da lista (active == false) só CEO (RCW-30); pôr de volta, todos.
       allow create, update: if isMember()
         && clientId.matches('^[A-Za-z0-9_-]{1,64}$')
-        && validPayload();
+        && validCwProfilePayload()
+        && (request.resource.data.get('active', true) == true || isCeo());
       allow delete: if false;
     }
 

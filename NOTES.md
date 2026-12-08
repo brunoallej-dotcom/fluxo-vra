@@ -99,6 +99,12 @@ Leia antes de começar; atualize antes de encerrar.
   regras primeiro, depois o Hosting, com confirmação do usuário. Falta só o
   uso real pela equipe (acompanhar um cliente, marcar, preencher, copiar).
   Leva 2 (CW8–CW9) só depois da Leva 1 em uso.
+  **Leva 1.1 (2026-12-08)**: botão "Excluir" na página do cliente, só CEO,
+  que tira o cliente da lista e guarda o histórico (substitui o "Parar de
+  acompanhar"). `active` de topo na ficha, garantido pela regra (contrato
+  1.4.0). Ondas CW10a–CW10c prontas na `feat/cw-exclude` (E2E 53/53, regras
+  55/55); falta PR, merge e publicar (regras antes do Hosting, com
+  confirmação).
 - **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -170,6 +176,8 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW5 | E2E CWE01–CWE16 (test-first) | `wk2` | `wk4` | ✅ aprovada (PR da CW6) |
 | CW6 | Integração, prints, PRs e merge | Manager + `wk1`/`wk3` | `wk4` (final) | ✅ (#41; E2E 50/50, regras 52/52) |
 | CW7 | Publicar: regras, depois Hosting (com confirmação) | Usuário confirma | — | ✅ (no ar, `1318e32`) |
+| CW10a–c | Leva 1.1: "Excluir" só CEO (regras, tela, E2E) | `wk2`, `wk1`, `wk2` | Manager | ✅ (E2E 53/53, regras 55/55) |
+| CW10d | PR, merge e publicar (regras antes do Hosting) | Manager + usuário confirma | — | ⏳ |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
@@ -285,6 +293,22 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-08 — Semana do Cliente: botão "Excluir" (Leva 1.1)
+
+- Pedido do usuário: "um botão para excluir na Semana do Cliente; lá só dá
+  pra adicionar". Respostas: excluir = tirar da lista (histórico fica, dá
+  para trazer de volta); só os CEOs, com a regra do banco garantindo.
+- Como as regras não leem dentro do JSON, a ficha ganhou `active` de topo
+  (spec §3.1.1, §5.2.1; contrato 1.4.0). A leitura passou a ignorar o
+  `active` do JSON, senão a equipe conseguiria "excluir" sem a regra ver.
+  Efeito aceito: fichas paradas antes pelo "Parar de acompanhar" voltam a
+  aparecer (produção não foi conferida: o MCP do Firebase não conectou).
+- Execução: `wk2` regras + CW08–CW10 (com prova de que o teste pega o erro)
+  e E2E CWE14/CWE17–CWE19; `wk1` a tela. O manager revisou cada diff e rodou
+  tudo de novo: regras 55/55; E2E 53/53 (uma rodada teve o SE08, da Social
+  Media, com `page.goto` em timeout; passou 3/3 sozinho e na suíte seguinte).
+  Prints conferidos (CEO vê "Excluir", equipe não).
 
 ### 2026-12-07 — Semana do Cliente: conversa, spec e ondas
 

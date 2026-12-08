@@ -1,9 +1,9 @@
-// CWE01–CWE16: aceitação test-first da Semana do Cliente.
+// CWE01–CWE19: aceitação test-first da Semana do Cliente (CWE17–CWE19: Leva 1.1).
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs } from './support/app.ts';
-import { resetEmulators, seedAll, seedStoredDoc } from './support/emulator.ts';
-import { cw, readCw, listCw, type Entry, type Profile, type Week } from './support/clientweek.ts';
+import { readStoredDoc, resetEmulators, seedAll, seedStoredDoc } from './support/emulator.ts';
+import { cw, readCw, listCw, readProfileActive, seedProfileWithActive, type Entry, type Profile, type Week } from './support/clientweek.ts';
 
 const timeout = AUTH_TIMEOUT;
 const clientId = '1733500000123';
@@ -144,15 +144,60 @@ test('CWE13 texto inseguro aparece literal e não vira link', async ({ page }) =
   await expect(view).toContainText(payload); await expect(view).toContainText('javascript:alert(1)');
   await expect(view.locator('a[href^="javascript:"]')).toHaveCount(0); expect(await page.evaluate(() => (window as Window & { __xss?: number }).__xss)).toBeUndefined();
 });
-test('CWE14 para e retoma acompanhamento com ficha preservada', async ({ page }) => {
+test('CWE14 CEO exclui e equipe retoma acompanhamento com ficha e semanas preservadas', async ({ page, browser, baseURL }) => {
   const oldProfile = { ...profile(), goals: profile().goals.map(g => g.goalId === 'messages' ? { ...g, challenge: 'Desafio antigo' } : g.goalId === 'awareness' ? { ...g, enabled: false } : g) };
-  await seedStoredDoc(`fluxo_cw_profiles/${clientId}`, oldProfile); await open(page); await detail(page); await cw(page, 'cw-tab-profile').click(); await cw(page, 'cw-edit-profile').click();
-  await confirmCancel(page, cw(page, 'cw-profile-stop'), `Parar de acompanhar ${clientName}? O histórico continua guardado e dá para voltar depois.`);
-  await expect(row(page)).toHaveCount(0, { timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(false);
-  await cw(page, 'cw-add-client').click(); await expect(cw(page, 'cw-profile-client').locator(`option[value="${clientId}"]`)).toContainText('(parado)'); await cw(page, 'cw-profile-client').selectOption(clientId);
-  const messages = page.locator('[data-testid="cw-profile-goal"][data-goal-id="messages"]');
-  await expect(messages.getByTestId('cw-p-challenge')).toHaveValue('Desafio antigo'); await cw(page, 'cw-profile-save').click();
-  await expect(row(page)).toBeVisible({ timeout }); await expect.poll(async () => (await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.active, { timeout }).toBe(true); expect((await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.goals).toEqual(oldProfile.goals);
+  await seedProfileWithActive(clientId, oldProfile, true);
+  await seedWeek(today, [entry('messages', 40, 100)], ['mon_report_prepared']);
+  await seedWeek('2026-11-30', [entry('followers', 10, 50)]);
+  const weeksBefore = await listCw<Week>('fluxo_cw_weeks');
+  const weekDocsBefore = await Promise.all([today, '2026-11-30'].map(date => readStoredDoc(`fluxo_cw_weeks/${weekId(date)}`)));
+  await open(page, 'ceo'); await detail(page);
+  await confirmCancel(page, cw(page, 'cw-exclude'), `Excluir ${clientName} da Semana do Cliente? O histórico continua guardado e dá para acompanhar de novo depois.`);
+  await expect(page.getByText('Cliente excluído da lista', { exact: true })).toBeVisible({ timeout });
+  await expect(cw(page, 'cw-board')).toBeVisible({ timeout }); await expect(row(page)).toHaveCount(0, { timeout });
+  await expect.poll(() => readProfileActive(clientId), { timeout }).toBe(false);
+  expect(await listCw<Week>('fluxo_cw_weeks')).toEqual(weeksBefore);
+  expect(await Promise.all([today, '2026-11-30'].map(date => readStoredDoc(`fluxo_cw_weeks/${weekId(date)}`)))).toEqual(weekDocsBefore);
+  const context = await browser.newContext({ baseURL, timezoneId: 'America/Sao_Paulo' });
+  try {
+    const staff = await context.newPage(); await open(staff);
+    await cw(staff, 'cw-add-client').click();
+    await expect(cw(staff, 'cw-profile-client').locator(`option[value="${clientId}"]`)).toHaveText(`${clientName} (excluído)`);
+    await cw(staff, 'cw-profile-client').selectOption(clientId);
+    const messages = staff.locator('[data-testid="cw-profile-goal"][data-goal-id="messages"]');
+    await expect(messages.getByTestId('cw-p-challenge')).toHaveValue('Desafio antigo'); await cw(staff, 'cw-profile-save').click();
+    await expect(row(staff)).toBeVisible({ timeout }); await expect.poll(() => readProfileActive(clientId), { timeout }).toBe(true);
+    expect((await readCw<Profile>('fluxo_cw_profiles', clientId))?.data.goals).toEqual(oldProfile.goals);
+    expect(await listCw<Week>('fluxo_cw_weeks')).toEqual(weeksBefore);
+    expect(await Promise.all([today, '2026-11-30'].map(date => readStoredDoc(`fluxo_cw_weeks/${weekId(date)}`)))).toEqual(weekDocsBefore);
+  } finally { await context.close(); }
+});
+
+test('CWE17 equipe não vê excluir nem parar de acompanhar', async ({ page }) => {
+  await seedProfileWithActive(clientId, profile(), true); await open(page); await detail(page);
+  await expect(cw(page, 'cw-exclude')).toHaveCount(0);
+  await cw(page, 'cw-tab-profile').click(); await cw(page, 'cw-edit-profile').click();
+  await expect(cw(page, 'cw-profile-modal')).toBeVisible();
+  await expect(cw(page, 'cw-profile-modal').getByTestId('cw-profile-stop')).toHaveCount(0);
+});
+
+test('CWE18 CEO cancela exclusão sem alterar a ficha', async ({ page }) => {
+  await seedProfileWithActive(clientId, profile(), true);
+  const before = await readStoredDoc(`fluxo_cw_profiles/${clientId}`);
+  await open(page, 'ceo'); await detail(page);
+  const message = new Promise<string>(resolve => page.once('dialog', dialog => { resolve(dialog.message()); void dialog.dismiss(); }));
+  await cw(page, 'cw-exclude').click();
+  expect(await message).toBe(`Excluir ${clientName} da Semana do Cliente? O histórico continua guardado e dá para acompanhar de novo depois.`);
+  await expect(cw(page, 'cw-detail')).toBeVisible();
+  await cw(page, 'cw-back').click(); await expect(row(page)).toBeVisible({ timeout });
+  expect(await readProfileActive(clientId)).toBe(true);
+  expect(await readStoredDoc(`fluxo_cw_profiles/${clientId}`)).toEqual(before);
+});
+
+test('CWE19 ficha legada com active false só no JSON aparece no painel', async ({ page }) => {
+  await seedStoredDoc(`fluxo_cw_profiles/${clientId}`, profile(false));
+  expect(await readProfileActive(clientId)).toBeUndefined();
+  await open(page); await expect(row(page)).toBeVisible({ timeout });
 });
 
 test('CWE15 ordena atrasos e mostra somente objetivos ativos na ficha', async ({ page }) => {

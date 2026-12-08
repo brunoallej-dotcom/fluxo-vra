@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.3.0
+  version: 1.4.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
@@ -169,11 +169,21 @@ components:
     ClientWeekProfileDocument:
       allOf:
         - $ref: '#/components/schemas/StoredDocument'
+        - type: object
+          properties:
+            active:
+              type: boolean
+              description: |
+                Desde a v1.4.0 (aditivo, opcional): fonte da verdade de "na
+                lista". Ausente = true. false só um CEO grava (regra). O
+                `active` de dentro de `data` é gravado igual e ignorado na
+                leitura. Spec semana-do-cliente §3.1.1.
       x-firestore-path: fluxo_cw_profiles/{clientId}
       description: |
         Ficha de um cliente acompanhado na aba Semana do Cliente (desde a
         v1.3.0, só aditivo). {clientId} = String(client.id) de fluxo_clients.
-        Todo membro ativo lê e grava; ninguém apaga. Spec:
+        Todo membro ativo lê e grava; ninguém apaga do banco. Tirar da lista
+        (active: false) só CEO, desde a v1.4.0. Spec:
         docs/specs/semana-do-cliente.md.
       x-decoded-schema:
         $ref: '#/components/schemas/ClientWeekProfile'

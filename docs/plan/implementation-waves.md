@@ -504,6 +504,20 @@ garante a 5500 livre ou servindo a worktree certa.
 | CW6 | Integração: E2E CWE01–CWE16 + SE01–SE15 + KE01–KE10 + E01–E09 verdes, regras verdes, auditoria, revisão final, prints, PRs e squash merge | Manager + `wk1` (correções) + `wk3` (ajustes pequenos) | `wk4` (aprovação final) | CW1–CW5 | — | ✅ (#41, 2026-12-07; E2E 50/50, regras 52/52, auditoria OK) |
 | CW7 | Publicar em produção: **regras primeiro, depois o Hosting** | Usuário confirma | — | CW6 | — | ✅ (2026-12-07, `main` `1318e32`; 403 sem login; sha256 do domínio = `main`) |
 
+### Leva 1.1 — botão "Excluir" (só CEO), pedido em 2026-12-08
+
+Spec: §2.1.1 (RCW-30 a RCW-34), §3.1.1, §5.2.1, CW08–CW10 e CWE14/CWE17–CWE19.
+Workers desta rodada: só `wk1` e `wk2`; **o manager revisa toda entrega**
+(não há `wk4`), relendo o diff e rodando os testes ele mesmo, sem confiar no
+relatório do worker.
+
+| Onda | Entrega | Executor | Revisão | Depende de | Paralela com | Status |
+|------|---------|----------|---------|------------|--------------|--------|
+| CW10a | Regras da ficha com `active` de topo (`validCwProfilePayload`, false só CEO) + testes CW08–CW10 (`firestore.rules`, `tests/rules/`) | `wk2` (regra já escrita na §5.2.1: tarefa mastigada) | Manager | spec 1.1 | CW10b, CW10c | ✅ (regras 55/55; teste pega `isMember` no lugar de `isCeo`) |
+| CW10b | Tela: `fbWrite(path, value, extra)`, leitura do `active` de topo no listener e no cache, botão "Excluir" no `cw-detail` só para CEO com `confirm` e aviso, tirar `cw-profile-stop`, "(excluído)" no "Acompanhar cliente" (`public/index.html`) | `wk1` (cruza escrita, listener, sessão, modal e permissão) | Manager | spec 1.1 | CW10a, CW10c | ✅ (diff revisado; prints CEO/equipe) |
+| CW10c | E2E: CWE14 reescrito + CWE17–CWE19 (`tests/e2e/clientweek.spec.ts`) | `wk2` | Manager | spec 1.1 | CW10a, CW10b | ✅ (E2E 53/53 integrado) |
+| CW10d | Integração (E2E inteiro e regras verdes), PR com CI verde, squash merge; publicar **regras antes do Hosting**, só com confirmação do usuário | Manager | — | CW10a–c | — | ⏳ |
+
 ### Leva 2 — só depois da Leva 1 em uso (detalhar a spec antes)
 
 | Onda | Entrega | Executor sugerido | Depende de | Status |
