@@ -1392,7 +1392,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
 .cw-week-label { font-weight:700; }
 .cw-week-loading { margin-bottom:12px; color:var(--text2); }
 .cw-board, .cw-profile-view { display:grid; gap:10px; }
-.cw-board[hidden], .cw-profile-stop[hidden] { display:none; }
+.cw-board[hidden] { display:none; }
 .cw-row { display:flex; flex-wrap:wrap; width:100%; align-items:center; gap:10px 18px; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
 .cw-row:hover { border-color:var(--accent); }
 .cw-row:focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }
@@ -1403,7 +1403,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
 .cw-numbers { display:inline-flex; align-items:center; flex-wrap:wrap; gap:5px; }
 .cw-dot { display:inline-block; width:9px; height:9px; border:1px solid var(--accent-text); border-radius:50%; }
 .cw-dot[data-filled="true"] { background:var(--accent-text); }
-.cw-late, .cw-error, .cw-profile-stop { color:var(--urgent); }
+.cw-late, .cw-error, .cw-exclude { color:var(--urgent); }
 .cw-summary { color:var(--calm); }
 .cw-add-client:disabled { cursor:default; opacity:.55; }
 .cw-tabs { width:max-content; margin:12px 0; }
@@ -1419,8 +1419,6 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
 .cw-goal-enabled input { accent-color:var(--accent); }
 .cw-text { resize:vertical; white-space:pre-wrap; overflow-wrap:anywhere; }
 .cw-text a { color:var(--accent-text); }
-.cw-profile-actions { flex-wrap:wrap; }
-.cw-profile-stop { margin-right:auto; }
 .cw-error:empty { display:none; }
 
 .cw-week-section-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin:16px 0 8px; }
@@ -1738,6 +1736,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="cw-board" id="cwBoard" data-testid="cw-board" onclick="cwOpenRow(event)"></div>
     <div id="cwDetail" data-testid="cw-detail" hidden>
       <button type="button" class="btn btn-ghost" data-testid="cw-back" onclick="cwBack()">← Todos os clientes</button>
+      <span id="cwDetailActions"></span>
       <h2 class="cw-detail-name" id="cwClientName"></h2>
       <div class="seg cw-tabs" role="group" aria-label="Visão do cliente">
         <button type="button" data-testid="cw-tab-week" aria-controls="cwWeekPanel" onclick="cwSetTab('week')">Semana</button>
@@ -2069,8 +2068,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     </div>
     <div class="cw-profile-goals" id="cwProfileGoals"></div>
     <p class="cw-error" id="cwProfileError" data-testid="cw-profile-error" role="alert"></p>
-    <div class="modal-actions cw-profile-actions">
-      <button type="button" class="btn btn-ghost cw-profile-stop" id="cwProfileStop" data-testid="cw-profile-stop" onclick="cwStopProfile()" hidden>Parar de acompanhar</button>
+    <div class="modal-actions">
       <button type="button" class="btn btn-ghost" onclick="cwDismissProfileModal()">Cancelar</button>
       <button type="submit" class="btn btn-primary" data-testid="cw-profile-save">Salvar</button>
     </div>
@@ -2676,12 +2674,13 @@ function syncTrack(promise, {silentError = false} = {}) {
 }
 // Única porta de escrita de dados no Firestore (RF-11, spec §3.3): sempre o documento inteiro,
 // no envelope { data, updatedBy, updatedAt } que as regras exigem. Nunca update parcial (teste X15).
-function fbWrite(path, value) {
+function fbWrite(path, value, extra = {}) {
   const { db, doc, setDoc, serverTimestamp } = window._fb;
   return syncTrack(setDoc(doc(db, ...path), {
     data: JSON.stringify(value),
     updatedBy: window._session.uid,
     updatedAt: serverTimestamp(),
+    ...extra,
   }));
 }
 // Leitura segura de um documento { data: "<JSON>" }: dado ilegível ou fora do formato esperado
@@ -4756,10 +4755,10 @@ function cwReadGoalPlan(plan) {
     ...Object.fromEntries(CW_PROFILE_FIELDS.map(([field]) => [field, cwReadText(plan[field], 1000)]))
   };
 }
-function cwReadProfile(profile) {
+function cwReadProfile(profile, active) {
   return {
     clientId:profile.clientId,
-    active:profile.active !== false,
+    active:typeof active === 'boolean' ? active : true,
     goals:cwReadGoals(profile.goals, cwReadGoalPlan),
     startedAt:cwReadDate(profile.startedAt),
     createdBy:cwReadText(profile.createdBy)
@@ -4800,14 +4799,14 @@ function cwListenProfiles(db, collection, onSnapshot, session, onError) {
     const remote = Object.create(null);
     snap.docs.forEach(doc => {
       const profile = parseStored(doc, isClientWeekProfileData);
-      if (profile?.clientId === doc.id) remote[doc.id] = cwReadProfile(profile);
+      if (profile?.clientId === doc.id) remote[doc.id] = cwReadProfile(profile, doc.data().active);
     });
     const profiles = Object.values(remote);
     if (snap.metadata.fromCache && !profiles.length) return;
     if (profiles.length === Object.keys(cwProfiles).length
       && profiles.every(profile => JSON.stringify(profile) === JSON.stringify(cwProfiles[profile.clientId]))) return;
     cwProfiles = remote;
-    persistCachedData('fluxo_cw_profiles', profiles);
+    cwPersistProfileCache();
     cwRefreshIfVisible();
   }, onError);
 }
@@ -4862,11 +4861,17 @@ function cwResetSession() {
 }
 function cwLoadCache() {
   loadCachedArray('fluxo_cw_profiles', []).filter(isClientWeekProfileData).forEach(profile => {
-    cwProfiles[profile.clientId] = cwReadProfile(profile);
+    cwProfiles[profile.clientId] = cwReadProfile(profile, profile.effectiveActive);
   });
   loadCachedArray('fluxo_cw_weeks', []).filter(week => isClientWeekData(week, week.id)).forEach(week => {
     cwWeeks[week.id] = cwReadWeek(week);
   });
+}
+
+function cwPersistProfileCache() {
+  // Entradas antigas guardavam o active do JSON; só aproveite o valor efetivo.
+  const profiles = Object.values(cwProfiles).map(({active, ...profile}) => ({...profile, effectiveActive:active}));
+  persistCachedData('fluxo_cw_profiles', profiles);
 }
 
 function cwClientName(client) {
@@ -4921,6 +4926,9 @@ function renderClientWeek() {
   const detail = document.getElementById('cwDetail');
   board.hidden = cwClientId !== null;
   detail.hidden = !board.hidden;
+  document.getElementById('cwDetailActions').innerHTML = board.hidden && iAmCeo()
+    ? '<button type="button" class="btn btn-ghost cw-exclude" data-testid="cw-exclude" onclick="cwExcludeProfile()">Excluir</button>'
+    : '';
   document.getElementById('cwAddClient').disabled = !cwCanAddClient();
   if (board.hidden) cwRenderDetail(profile, detail);
   else cwRenderBoard(board);
@@ -5014,11 +5022,10 @@ function cwOpenProfileModal(id = null) {
   cwProfileOpener = document.activeElement;
   const select = document.getElementById('cwProfileClient');
   const options = clients.filter(client => cwIsClientId(cwHealthClientId(client)) && !cwProfiles[cwHealthClientId(client)]?.active)
-    .map(client => [cwHealthClientId(client), cwClientName(client) + (cwProfiles[cwHealthClientId(client)] ? ' (parado)' : '')])
+    .map(client => [cwHealthClientId(client), cwClientName(client) + (cwProfiles[cwHealthClientId(client)] ? ' (excluído)' : '')])
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   select.innerHTML = cmOptionsHtml([['', 'Selecione o cliente'], ...options]);
   document.getElementById('cwProfileClientGroup').hidden = id !== null;
-  document.getElementById('cwProfileStop').hidden = id === null;
   cwPopulateProfileGoals();
   document.getElementById('cwProfileModal').classList.add('open');
   (id === null ? select : document.querySelector('#cwProfileGoals input')).focus();
@@ -5107,18 +5114,20 @@ function cwSaveProfile() {
   cwCloseProfileModal();
   toast('Ficha salva', 'success');
 }
-function cwStopProfile() {
-  const profile = cwProfiles[cwProfileEditId];
-  if (!window._session || !window._fbReady || !cwProfileModalOpen() || !profile?.active) return;
+function cwExcludeProfile() {
+  if (!window._session || !window._fbReady || !iAmCeo() || navigator.onLine === false) return;
+  const profile = cwProfiles[cwClientId];
+  if (!profile?.active) return;
   const name = cwClientName(clients.find(client => cwHealthClientId(client) === profile.clientId));
-  if (!confirm(`Parar de acompanhar ${name}? O histórico continua guardado e dá para voltar depois.`)) return;
+  if (!confirm(`Excluir ${name} da Semana do Cliente? O histórico continua guardado e dá para acompanhar de novo depois.`)) return;
   cwWriteProfile({...profile, active:false});
-  cwCloseProfileModal();
+  cwBack();
+  toast('Cliente excluído da lista', 'success');
 }
 function cwWriteProfile(profile) {
   cwProfiles[profile.clientId] = profile;
-  persistCachedData('fluxo_cw_profiles', Object.values(cwProfiles));
-  fbWrite(['fluxo_cw_profiles', profile.clientId], profile);
+  cwPersistProfileCache();
+  fbWrite(['fluxo_cw_profiles', profile.clientId], profile, {active:profile.active === true});
 }
 
 
