@@ -11,7 +11,8 @@
   objetivos são fixos por enquanto, com **espaço para acrescentar outros**
   depois.
 - **Plano de ondas**: [`docs/plan/implementation-waves.md`](../plan/implementation-waves.md), ondas CW0–CW9.
-- **Contrato**: [`contracts/openapi.v1.yaml`](../../contracts/openapi.v1.yaml), schemas `ClientWeek*` (v1.3.0, na CW0).
+- **Contrato**: [`contracts/openapi.v1.yaml`](../../contracts/openapi.v1.yaml), schemas `ClientWeek*` (v1.3.0, na CW0; v1.4.0 na Leva 1.1, com o `active` de topo da ficha).
+- **Leva 1.1 (2026-12-08)**: botão "Excluir" para tirar o cliente da lista, só CEO (§2.1.1, §3.1.1, §5.2.1; ondas CW10a–CW10d).
 
 ## 1. Visão geral
 
@@ -106,11 +107,11 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 
 | ID | Requisito |
 |---|---|
-| RCW-18 | Modal **"Ficha do cliente"**. Ao acompanhar um cliente novo, o primeiro campo é **Cliente**: lista do Health Score em ordem alfabética, sem os já acompanhados ativos; os que foram parados aparecem como "<Nome> (parado)" e, escolhidos, voltam com a ficha antiga. Em ficha existente o cliente não muda. |
+| RCW-18 | Modal **"Ficha do cliente"**. Ao acompanhar um cliente novo, o primeiro campo é **Cliente**: lista do Health Score em ordem alfabética, sem os já acompanhados ativos; os que foram excluídos da lista aparecem como "<Nome> (excluído)" e, escolhidos, voltam com a ficha antiga (qualquer membro pode trazer de volta, RCW-33). Em ficha existente o cliente não muda. |
 | RCW-19 | Para **cada objetivo** do `CW_GOALS`: caixa **"Este cliente tem esse objetivo"** e os campos **Desafio**, **Campanhas utilizadas**, **Acompanhamento detalhado** e **Estratégias** (§4.1). Cliente novo começa com os 3 objetivos marcados. |
 | RCW-20 | **Validar**: sem cliente → **"Escolha o cliente."**; nenhum objetivo marcado → **"Escolha pelo menos um objetivo."**; mais de 20 objetivos na ficha (só possível com ids desconhecidos de versão futura) → **"A ficha pode ter até 20 objetivos."** Salvar grava a ficha e avisa **"Ficha salva"**; cliente novo entra no painel. Fechar com alterações pergunta **"Descartar as alterações da ficha?"**. |
 | RCW-21 | A sub-aba **Ficha** mostra a ficha em modo leitura (só os objetivos marcados) com o botão "Editar ficha". |
-| RCW-22 | **Parar de acompanhar** (botão na ficha existente), com `confirm`: **"Parar de acompanhar <Cliente>? O histórico continua guardado e dá para voltar depois."** Grava `active: false`; o cliente sai do painel e o histórico fica. Ninguém apaga fichas nem semanas pelo app. |
+| RCW-22 | ~~Parar de acompanhar~~ (botão no modal da ficha): **substituído pela RCW-30** (Leva 1.1, 2026-12-08). Ninguém apaga fichas nem semanas do banco pelo app. |
 
 **Mês**
 
@@ -133,6 +134,21 @@ tudo. Não há dado exclusivo de CEO nesta aba.
 |---|---|
 | RCW-28 | Fichas e semanas alteradas por outra pessoa aparecem sem recarregar (painel, rotina, cartões, mês). Nada é redesenhado com um modal aberto; atualiza ao fechar. Mudar só o estado de carregamento (`cwRangeReady`: o `disabled` da rotina e de "Preencher números" e o texto do `cw-week-loading`) **não conta como redesenho**: acontece na hora, mesmo com modal aberto. |
 | RCW-29 | Só lê e grava com sessão válida. Ao sair: para de ouvir o banco, zera estado (semana, cliente aberto, sub-aba) e apaga os caches locais (`fluxo_cw_profiles`, `fluxo_cw_weeks`, já cobertos pela limpeza das chaves `fluxo_*`). |
+
+### 2.1.1 Leva 1.1 — Excluir cliente da lista (pedido do usuário, 2026-12-08)
+
+Pedido: "um botão para excluir na Semana do Cliente; lá só dá pra adicionar".
+Respostas do usuário: **excluir = tirar o cliente da lista** (o histórico fica
+guardado e dá para trazer de volta), e **só os CEOs** excluem, com a regra do
+banco garantindo isso.
+
+| ID | Requisito |
+|---|---|
+| RCW-30 | Na página do cliente aberto (`cw-detail`), ao lado de "← Todos os clientes", botão **"Excluir"** (`cw-exclude`, estilo de perigo discreto, como os outros botões de excluir do app). Só aparece para **CEO** (`iAmCeo()`); para a equipe o botão nem é desenhado. |
+| RCW-31 | Clique → `confirm` com o texto exato **"Excluir <Cliente> da Semana do Cliente? O histórico continua guardado e dá para acompanhar de novo depois."** Cancelar não faz nada. Confirmar grava a ficha com `active: false` (§3.1.1), volta ao painel, onde o cliente não aparece mais, e avisa **"Cliente excluído da lista"**. As semanas não mudam. |
+| RCW-32 | O botão "Parar de acompanhar" (`cw-profile-stop`) **sai** do modal da ficha: a única forma de tirar um cliente da lista é a RCW-30. |
+| RCW-33 | Trazer de volta: "Acompanhar cliente" lista o excluído como "<Nome> (excluído)"; escolhido, volta com a ficha e o histórico antigos e `active: true`. **Qualquer membro** pode (acrescentar continua livre para todos). |
+| RCW-34 | Sem internet, ou sem o app pronto (`_fbReady`), o botão não age (mesma guarda das outras gravações da ficha). A gravação é a de sempre da ficha (`fbWrite`, otimista, com o aviso da barra se falhar). |
 
 ### 2.2 Não funcionais
 
@@ -180,6 +196,30 @@ Duas coleções novas, um documento por item, no envelope de sempre
   clientes num intervalo de datas com uma consulta só, pela ordem do id
   (§3.3), sem precisar de campo fora do envelope (as regras só aceitam
   `data`, `updatedBy` e `updatedAt`).
+
+### 3.1.1 `active` fora do JSON (Leva 1.1)
+
+As regras do Firestore não conseguem ler dentro do texto JSON do campo
+`data`. Para a regra garantir que **só CEO tira um cliente da lista**, a ficha
+ganha um campo de topo, fora do JSON:
+
+`fluxo_cw_profiles/{clientId}` = `{ data, updatedBy, updatedAt, active }`,
+com `active` booleano.
+
+- **Fonte da verdade**: o `active` **de topo**. Leitura: `snap.data().active`
+  se for booleano; se faltar (fichas gravadas antes da Leva 1.1), vale
+  **`true`**. O `active` de dentro do JSON passa a ser **ignorado na leitura**
+  (senão um membro conseguiria "excluir" gravando só o JSON, sem a regra
+  ver).
+- **Gravação**: toda gravação de ficha manda o `active` de topo e o mesmo valor
+  dentro do JSON (compatibilidade com o contrato 1.3.0). `fbWrite` ganha um
+  terceiro parâmetro opcional com campos extras de topo
+  (`fbWrite(path, value, extra)`); as outras chamadas não mudam.
+- **Efeito colateral aceito**: uma ficha parada pelo "Parar de acompanhar"
+  antigo (só no JSON, entre 2026-12-07 e a publicação da Leva 1.1) volta a
+  aparecer como acompanhada. Um CEO a exclui de novo pelo botão.
+- **Regra** (§5.2.1): cria ou edita ficha com `active` ausente ou `true`
+  qualquer membro; com `active: false`, só CEO.
 
 ### 3.2 Pontos de mudança no `public/index.html`
 
@@ -307,7 +347,7 @@ O app **sempre grava todos os campos** (texto vazio `""`, número vazio `null`).
 | Campo | Tipo | Regra | Padrão na leitura |
 |---|---|---|---|
 | `clientId` | string | = id do documento = `String(client.id)` | — (obrigatório) |
-| `active` | boolean | `false` = parou de acompanhar | `true` |
+| `active` | boolean | `false` = excluído da lista. **Desde a Leva 1.1 vale o `active` de topo do documento (§3.1.1)**; este é gravado igual e ignorado na leitura | `true` |
 | `goals` | `ClientWeekGoalPlan[]` | até 20, um por `goalId`, sem repetir | `[]` |
 | `startedAt` | DateString | dia em que começou a acompanhar | `null` |
 | `createdBy` | string | `personId` de quem criou | `""` |
@@ -480,8 +520,8 @@ Botões: "Salvar" (`cw-numbers-save`), "Cancelar". Mensagem de validação em
 | Acompanhamento detalhado | `tracking` | `textarea maxlength="1000"` | `cw-p-tracking` |
 | Estratégias | `strategies` | `textarea maxlength="1000"` | `cw-p-strategies` |
 
-Botões: "Salvar" (`cw-profile-save`), "Cancelar", "Parar de acompanhar"
-(`cw-profile-stop`, só em ficha existente). Mensagem de validação em
+Botões: "Salvar" (`cw-profile-save`) e "Cancelar". O "Parar de acompanhar"
+(`cw-profile-stop`) saiu na Leva 1.1 (RCW-32). Mensagem de validação em
 `cw-profile-error`.
 
 ## 5. Contratos
@@ -520,6 +560,35 @@ match /fluxo_cw_weeks/{weekId} {
 }
 ```
 
+### 5.2.1 Regras da ficha na Leva 1.1 (substitui o bloco de `fluxo_cw_profiles` acima)
+
+```
+// Envelope da ficha: o de sempre mais o `active` de topo, opcional (§3.1.1).
+function validCwProfilePayload() {
+  let d = request.resource.data;
+  return d.keys().hasOnly(['data', 'updatedBy', 'updatedAt', 'active'])
+    && (!('active' in d) || d.active is bool)
+    && d.data is string
+    && d.data.size() <= 900000
+    && d.updatedBy == request.auth.uid
+    && d.updatedAt == request.time;
+}
+
+match /fluxo_cw_profiles/{clientId} {
+  allow read: if isMember();
+  // Tirar da lista (active == false) só CEO (RCW-30); pôr de volta, todos.
+  allow create, update: if isMember()
+    && clientId.matches('^[A-Za-z0-9_-]{1,64}$')
+    && validCwProfilePayload()
+    && (request.resource.data.get('active', true) == true || isCeo());
+  allow delete: if false;
+}
+```
+
+Ordem de publicação: **regras antes do Hosting**. As regras novas aceitam a
+gravação do app atual (sem `active` de topo) e a do app novo; o app novo
+precisa delas para gravar o campo extra.
+
 ## 6. Edge cases e tratamento de erros
 
 | Caso | Comportamento |
@@ -554,6 +623,9 @@ match /fluxo_cw_weeks/{weekId} {
 | CW05 | `ceo` e `staff` apagam ficha e semana existentes | Nega |
 | CW06 | `staff` faz a consulta do app: `where(documentId(), '>=', '2026-11-23')` e `where(documentId(), '<', '2027-01-04')` em `fluxo_cw_weeks` | Permite; volta só as semanas do intervalo |
 | CW07 | Suíte inteira (R01–R13, X01–X17, K01–K07, SM01–SM09) continua verde | Verde |
+| CW08 | Leva 1.1, ficha: `staff` cria e edita com `active: true` e sem `active` de topo; `staff` traz de volta (update `active: true` numa ficha com `active: false`) | Permite |
+| CW09 | Leva 1.1, ficha: `staff` cria ou edita com `active: false` | Nega; `ceo` com `active: false` em create e update: permite |
+| CW10 | Leva 1.1, ficha: `active` não booleano (`'false'`, `0`, `null`) ou chave extra além de `active` | Nega, também para `ceo`; semanas continuam sem aceitar `active` de topo (chave extra) |
 
 ### 7.2 Ponta a ponta (Playwright, emuladores) — `tests/e2e/clientweek.spec.ts`
 
@@ -579,7 +651,10 @@ Dados conferidos pelo REST do emulador.
 | CWE11 | "Copiar para IA" com a semana anterior preenchida (permissão de clipboard concedida) | Texto contém a instrução, o nome do cliente, "Mensagens recebidas: 60 (semana anterior: 40)" e os itens marcados; aviso "Texto copiado. Cole na IA que preferir." |
 | CWE12 | "Copiar para IA" numa semana vazia | Aviso "Preencha a semana antes de copiar."; nada copiado |
 | CWE13 | Campos com `<img src=x onerror="window.__xss=1">`; melhor criativo `javascript:alert(1)`; depois melhor criativo `https://exemplo.com/criativo` | Texto literal; `window.__xss` indefinido; o `javascript:` não vira link; o `https://` vira link com `target="_blank"` e `rel="noopener noreferrer"` |
-| CWE14 | "Parar de acompanhar" e depois acompanhar de novo pelo "(parado)" | O `confirm` tem o texto exato da RCW-22; some do painel; volta com a ficha antiga; documento com `active` false e depois true |
+| CWE14 | Leva 1.1: `ceo` abre o cliente, clica "Excluir" e confirma; depois `staff` acompanha de novo pelo "(excluído)" | O `confirm` tem o texto exato da RCW-31; aviso "Cliente excluído da lista"; volta ao painel sem o cliente; documento com `active` de topo `false` e as semanas intactas; ao voltar, a ficha antiga aparece no modal e o documento fica com `active` de topo `true` |
+| CWE17 | Leva 1.1: `staff` abre um cliente | Não existe `cw-exclude` na página; o modal da ficha não tem `cw-profile-stop` |
+| CWE18 | Leva 1.1: `ceo` clica "Excluir" e **cancela** o `confirm` | Nada gravado; cliente continua aberto e no painel |
+| CWE19 | Leva 1.1: ficha semeada com `active: false` só no JSON e sem `active` de topo (legado) | Aparece no painel (vale o de topo, ausente = `true`) |
 | CWE15 | Dois clientes acompanhados (relógio em 2026-12-09): A com todos os itens de segunda e terça marcados, B sem nada; ficha de A só com Mensagens | Painel com B antes de A (mais atrasados primeiro); a sub-aba Ficha de A mostra só o objetivo Mensagens, em modo leitura, com "Editar ficha" |
 | CWE16 | Página aberta e semana carregada; abrir "Preencher números", digitar resultado 10 em Mensagens; `context.setOffline(true)`; clicar Salvar | Mensagem "Sem conexão: não foi possível salvar. Tente de novo quando a internet voltar."; o modal continua aberto com o 10; as caixas da rotina ficam desabilitadas e `cw-week-loading` mostra "Sem conexão: a semana fica só para leitura."; depois de `setOffline(false)`, nada foi gravado no documento e a rotina volta a habilitar |
 
@@ -602,7 +677,7 @@ quem cuida do tráfego, se possível.
 | Q-CW4 | Os 12 itens da rotina (§4.4) servem? | Tirados da aba "Rotinas" — **validar com a equipe**; mudar os textos é barato |
 | Q-CW5 | Clientes = os do Health Score? | Sim; cliente novo é cadastrado lá primeiro |
 | Q-CW6 | Texto da instrução para a IA | O da planilha, com a grafia corrigida; editar pela tela fica para a CW8 |
-| Q-CW7 | Apagar semana ou ficha | Ninguém apaga pelo app; "Parar de acompanhar" guarda o histórico |
+| Q-CW7 | Apagar semana ou ficha | Ninguém apaga do banco pelo app. Desde a Leva 1.1 (decisão do usuário, 2026-12-08), "Excluir" tira o cliente da lista, só CEO, e guarda o histórico |
 | Q-CW8 | Quando o objetivo conta como "preenchido" no painel | Resultado e investimento preenchidos |
 
 ## 9. Interfaces congeladas
@@ -617,7 +692,7 @@ manager.
   (§4.4); regra de semana e mês (§4.5).
 - Página `#page-clientweek` / `data-page="clientweek"` (título "Semana do
   Cliente").
-- Mensagens exatas das RCW-08, RCW-12a, RCW-12b, RCW-15, RCW-16, RCW-20, RCW-22, RCW-26 e RCW-27. Nas mensagens, as aspas internas são `"` (U+0022), o "＋" é U+FF0B e o "…" é U+2026.
+- Mensagens exatas das RCW-08, RCW-12a, RCW-12b, RCW-15, RCW-16, RCW-20, RCW-26, RCW-27 e RCW-31. Nas mensagens, as aspas internas são `"` (U+0022), o "＋" é U+FF0B e o "…" é U+2026.
 - Seletores `data-testid` (além dos da §4.7):
 
 | `data-testid` | Elemento |
@@ -629,7 +704,7 @@ manager.
 | `cw-empty` | Mensagem de painel vazio |
 | `cw-board` | Contêiner do painel |
 | `cw-row` | Cada linha do painel, com `data-client-id`; dentro dela `cw-row-progress` (texto "n/12"), `cw-row-late` (quantidade; ausente quando zero), `cw-row-numbers` (bolinhas, cada uma com `data-goal-id` e `data-filled="true\|false"`) e `cw-row-summary` (presente quando o resumo foi enviado) |
-| `cw-detail` | Contêiner do cliente aberto; `cw-back` ("← Todos os clientes") |
+| `cw-detail` | Contêiner do cliente aberto; `cw-back` ("← Todos os clientes"); `cw-exclude` ("Excluir", só CEO, Leva 1.1) |
 | `cw-tab-week`, `cw-tab-month`, `cw-tab-profile` | Sub-abas |
 | `cw-check` | Cada caixa da rotina (o próprio `<input type="checkbox">`), com `data-item-id`; o item atrasado tem `data-late="true"` na caixa e o texto "atrasado" no `<label>` que a contém |
 | `cw-goal-card` | Cartão de objetivo na semana, com `data-goal-id`; custo em `cw-cost` |
