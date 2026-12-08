@@ -710,4 +710,38 @@ describe('Semana do Cliente — fluxo_cw_profiles e fluxo_cw_weeks (spec semana-
       where(documentId(), '>=', '2026-11-23'), where(documentId(), '<', '2027-01-04'))));
     expect(result.docs.map((item) => item.id)).toEqual(['2026-11-23_1', '2026-12-07_1']);
   });
+
+  it('CW08 equipe cria, edita e reativa fichas', async () => {
+    const db = dbOf('staff');
+    const path = 'fluxo_cw_profiles/1';
+    await assertSucceeds(setDoc(doc(db, path), { ...valid('staff'), active: true }));
+    await assertSucceeds(setDoc(doc(db, 'fluxo_cw_profiles/2'), valid('staff')));
+    await assertSucceeds(setDoc(doc(db, path), { ...valid('staff', '{"editado":true}'), active: true }));
+    await assertSucceeds(setDoc(doc(db, path), valid('staff')));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), path), { ...valid('ceo'), active: false });
+    });
+    await assertSucceeds(setDoc(doc(db, path), { ...valid('staff'), active: true }));
+  });
+
+  it('CW09 somente CEO cria ou edita ficha com active false', async () => {
+    const path = 'fluxo_cw_profiles/1';
+    const staff = dbOf('staff');
+    const ceo = dbOf('ceo');
+    await assertDenied(setDoc(doc(staff, path), { ...valid('staff'), active: false }));
+    await assertSucceeds(setDoc(doc(staff, path), { ...valid('staff'), active: true }));
+    await assertDenied(setDoc(doc(staff, path), { ...valid('staff'), active: false }));
+    await assertSucceeds(setDoc(doc(ceo, 'fluxo_cw_profiles/2'), { ...valid('ceo'), active: false }));
+    await assertSucceeds(setDoc(doc(ceo, path), { ...valid('ceo'), active: false }));
+  });
+
+  it('CW10 rejeita active inválido, chave extra e active em semana', async () => {
+    for (const key of ['ceo', 'staff'] as const) {
+      const db = dbOf(key);
+      for (const active of ['false', 0, null])
+        await assertDenied(setDoc(doc(db, 'fluxo_cw_profiles/1'), { ...valid(key), active }));
+      await assertDenied(setDoc(doc(db, 'fluxo_cw_profiles/1'), { ...valid(key), active: true, foo: 1 }));
+      await assertDenied(setDoc(doc(db, 'fluxo_cw_weeks/2026-12-07_1'), { ...valid(key), active: true }));
+    }
+  });
 });
