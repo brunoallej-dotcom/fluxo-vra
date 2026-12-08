@@ -513,9 +513,9 @@ relatório do worker.
 
 | Onda | Entrega | Executor | Revisão | Depende de | Paralela com | Status |
 |------|---------|----------|---------|------------|--------------|--------|
-| CW10a | Regras da ficha com `active` de topo (`validCwProfilePayload`, false só CEO) + testes CW08–CW10 (`firestore.rules`, `tests/rules/`) | `wk2` (regra já escrita na §5.2.1: tarefa mastigada) | Manager | spec 1.1 | CW10b, CW10c | ⏳ |
-| CW10b | Tela: `fbWrite(path, value, extra)`, leitura do `active` de topo no listener e no cache, botão "Excluir" no `cw-detail` só para CEO com `confirm` e aviso, tirar `cw-profile-stop`, "(excluído)" no "Acompanhar cliente" (`public/index.html`) | `wk1` (cruza escrita, listener, sessão, modal e permissão) | Manager | spec 1.1 | CW10a, CW10c | ⏳ |
-| CW10c | E2E: CWE14 reescrito + CWE17–CWE19 (`tests/e2e/clientweek.spec.ts`) | `wk2` | Manager | spec 1.1 | CW10a, CW10b | ⏳ |
+| CW10a | Regras da ficha com `active` de topo (`validCwProfilePayload`, false só CEO) + testes CW08–CW10 (`firestore.rules`, `tests/rules/`) | `wk2` (regra já escrita na §5.2.1: tarefa mastigada) | Manager | spec 1.1 | CW10b, CW10c | ✅ (regras 55/55; teste pega `isMember` no lugar de `isCeo`) |
+| CW10b | Tela: `fbWrite(path, value, extra)`, leitura do `active` de topo no listener e no cache, botão "Excluir" no `cw-detail` só para CEO com `confirm` e aviso, tirar `cw-profile-stop`, "(excluído)" no "Acompanhar cliente" (`public/index.html`) | `wk1` (cruza escrita, listener, sessão, modal e permissão) | Manager | spec 1.1 | CW10a, CW10c | ✅ (diff revisado; prints CEO/equipe) |
+| CW10c | E2E: CWE14 reescrito + CWE17–CWE19 (`tests/e2e/clientweek.spec.ts`) | `wk2` | Manager | spec 1.1 | CW10a, CW10b | ✅ (E2E 53/53 integrado) |
 | CW10d | Integração (E2E inteiro e regras verdes), PR com CI verde, squash merge; publicar **regras antes do Hosting**, só com confirmação do usuário | Manager | — | CW10a–c | — | ⏳ |
 
 ### Leva 2 — só depois da Leva 1 em uso (detalhar a spec antes)

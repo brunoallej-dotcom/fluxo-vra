@@ -1,4 +1,4 @@
-// CWE01–CWE16: aceitação test-first da Semana do Cliente.
+// CWE01–CWE19: aceitação test-first da Semana do Cliente (CWE17–CWE19: Leva 1.1).
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs } from './support/app.ts';
