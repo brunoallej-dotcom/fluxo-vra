@@ -256,22 +256,42 @@ Fora do escopo do MVP (vai para a fase 2, §10):
 
 ### 2.6 Endurecimento do front antes de receber dados de fora (XSS)
 
-- **RLD-80** — Escapar `subTxt` na linha do tempo da CEO View (`t.time` hoje
-  entra cru) e `when` no cabeçalho da reunião do cliente (`m.start` e `m.end`
-  hoje entram crus).
-- **RLD-81** — Validar ids na leitura das listas guardadas.
-  - Um item de lista vindo do banco só é aceito se o `id` for número finito
-    ou texto que case com `^[A-Za-z0-9_-]{1,64}$`.
-  - Item fora disso é descartado na leitura, com `syncUnreadable(...)` uma
-    vez; não quebra o resto da lista.
-  - Motivo: há 27+ handlers `onclick="...(${x.id})"`, e `escHtml` **não**
-    protege dentro de atributo de evento.
-  - Critério de aceite: rodar o validador sobre a cópia mais recente de
-    `backups/` descarta **0** itens.
-- **RLD-82** — E2E de injeção: semear tarefa, reunião e cliente com
-  `<img src=x onerror="window.__xss=1">` e `'-alert(1)-'` nos campos de
-  texto e de horário, abrir as telas afetadas e conferir `window.__xss` indefinido e nenhum
-  `dialog`.
+- **RLD-80** — Nenhum campo de dado entra cru em HTML. A spec pedia 2
+  pontos; a varredura da LD3, os E2E e a revisão independente acharam mais.
+  Feito em 2026-12-10:
+  - `escHtml` em: horário da tarefa na linha do tempo da CEO View (`subTxt`)
+    e na Dashboard (`.dt-time`); texto de prazo (`due.text`, aba Tarefas e
+    Kanban); cabeçalho da reunião do cliente (`when`); horário dos blocos da
+    Rotina; duração da tarefa no relatório.
+  - Link do Meet no popup da Agenda Mensal: `hsSafeUrl` (só `http(s)`) +
+    `escHtml` + `rel="noopener noreferrer"`. Antes aceitava qualquer valor,
+    inclusive `javascript:`.
+  - `hsFmtLong` e `hsFmtDate` só formatam texto que começa com
+    `AAAA-MM-DD`; o resto vira "—". Cobre datas de reunião, contrato,
+    pagamento e contato de CS.
+  - Prioridade da tarefa só vira classe CSS com valor conhecido (`prioCls`).
+  - `toggleTaskGroup` lê o id de `this.dataset.groupId`, não de texto dentro
+    do handler.
+- **RLD-81** — Validar ids na leitura das listas guardadas, no listener do
+  banco e no cache do `localStorage`:
+  - tarefas, reuniões, clientes e as listas do cliente (`contracts`,
+    `documents`, `payments`, `csContacts`, `meetings`): o id precisa ser
+    **número finito** (vai sem aspas em `onclick="f(${id})"`);
+  - blocos da rotina: texto que case com `^[A-Za-z0-9_-]{1,64}$`;
+  - item fora disso é descartado; o resto da lista aparece. Aviso único por
+    tipo de dado (toast) e log `unsafe-id` só com a contagem;
+  - **efeito colateral aceito:** na próxima gravação do documento inteiro, o
+    item descartado sai do banco;
+  - motivo: há 27+ handlers `onclick="...(${x.id})"`, e `escHtml` **não**
+    protege dentro de atributo de evento;
+  - critério de aceite cumprido: o validador sobre os backups locais (3
+    cópias completas de 16 e 18/11 e as tarefas de 10/12; 306 itens)
+    descarta **0**.
+- **RLD-82** — E2E de injeção em `tests/e2e/xss.spec.ts` (XE01–XE04 e
+  XE02b): `<img src=x onerror="window.__xss=1">` e `'-alert(1)-'` em
+  horários, datas, rotina, prioridade e ids; exige `window.__xss`
+  indefinido e nenhum `dialog`. O XE02b foi conferido falhando com o
+  `hsFmtDate` antigo.
 
 ### 2.7 Infraestrutura e operação
 
@@ -639,8 +659,11 @@ Regras da Meta que valem aqui:
 | LE06 | lead com `notify.status: 'failed'` | selo "aviso não saiu" |
 | LE07 | dois leads com o mesmo telefone | "possível repetido" nos dois |
 | LE08 | lead com id fora do padrão semeado direto | não aparece; aviso de dado ilegível |
-| XE01 | tarefa com `time` malicioso na CEO View; reunião com `start`/`end` maliciosos | nada executa (RLD-80/82) |
-| XE02 | lista de tarefas com um item de id `"1);alert(1);("` | item descartado, resto da lista na tela (RLD-81) |
+| XE01 | tarefa com `time` malicioso na CEO View | vira texto; nada executa |
+| XE02 | reunião do cliente com `start`/`end` e data maliciosos | vira texto; chip sem HTML |
+| XE02b | datas maliciosas em contrato, pagamento e contato de CS | "—" ou data; nada executa |
+| XE03 | bloco de rotina com horário malicioso e outro com id inválido; prioridade com aspas | texto; bloco descartado; nenhum atributo injetado |
+| XE04 | tarefa, contato de CS e reunião com id inválido | descartados com log; o resto aparece e abre ao clicar |
 
 ### 7.4 Manual e publicação (LD8)
 

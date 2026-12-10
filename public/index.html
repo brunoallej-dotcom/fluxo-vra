@@ -2697,6 +2697,36 @@ function parseStored(snap, isValid) {
 }
 const isObjectList = v => Array.isArray(v) && v.every(item => item && typeof item === 'object');
 const isRoutineData = v => Array.isArray(v) && v.length === 7 && v.every(Array.isArray);
+// RLD-81 (spec leads-meta): o id de um item vai parar em handlers inline (onclick="f(${id})"),
+// onde o escHtml não protege. Tarefas, reuniões, clientes e as listas do cliente usam id
+// numérico (sem aspas no handler); os blocos da rotina usam texto curto sem pontuação (com aspas).
+const isNumId = id => typeof id === 'number' && Number.isFinite(id);
+const isTextId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+// Listas de dentro do cliente cujo id entra em handler inline.
+const CLIENT_ID_LISTS = ['contracts', 'documents', 'payments', 'csContacts', 'meetings'];
+// Tira da lista os objetos com id inválido (conta em out.dropped); o resto da lista segue normal.
+// Na próxima gravação do documento inteiro, o item descartado sai do banco.
+function keepSafeIds(list, out, isOk = isNumId) {
+  if (!Array.isArray(list)) return list;
+  const kept = list.filter(item => !item || typeof item !== 'object' || isOk(item.id));
+  out.dropped += list.length - kept.length;
+  return kept;
+}
+function safeClient(c, out) {
+  if (!c || !isNumId(c.id)) { out.dropped++; return null; }
+  CLIENT_ID_LISTS.forEach(k => { if (Array.isArray(c[k])) c[k] = keepSafeIds(c[k], out); });
+  return c;
+}
+const safeRoutine = (days, out) => days.map(day => keepSafeIds(day, out, isTextId));
+// Aviso único por tipo de dado; o log leva só a contagem, nunca o conteúdo.
+const unsafeIdWarned = new Set();
+function warnUnsafeIds(what, out) {
+  if (!out.dropped) return;
+  console.error('unsafe-id', what, out.dropped);
+  if (unsafeIdWarned.has(what)) return;
+  unsafeIdWarned.add(what);
+  toast(out.dropped + ' item(ns) de ' + what + ' com identificador inválido foram ignorados. Avise um CEO.', 'warning');
+}
 function syncUnreadable(what) {
   const msg = 'Os dados de ' + what + ' no banco estão ilegíveis. A tela mantém o que já tinha; avise um CEO.';
   syncSet('err', msg); toast(msg, 'warning');
@@ -2769,9 +2799,11 @@ function syncFromFirebase() {
   // Tarefas
   syncUnsubscribers.push(onSnapshot(doc(db, 'fluxo', 'tasks'), snap => {
     if (session !== window._session) return;
-    const remote = snap.exists() ? parseStored(snap, isObjectList) : null;
+    const idOut = { dropped: 0 };
+    const remote = keepSafeIds(snap.exists() ? parseStored(snap, isObjectList) : null, idOut);
     // Documento ilegível: não vira "carregado" (a migração legada não pode gravar por cima dele).
     if (snap.exists() && !remote) { syncUnreadable('tarefas'); return; }
+    warnUnsafeIds('tarefas', idOut);
     syncSnapshotOk(snap);
     if (remote) {
       // O servidor passou a ser o nosso estado: não há mais alteração local a regravar.
@@ -2793,8 +2825,10 @@ function syncFromFirebase() {
   // Reuniões
   syncUnsubscribers.push(onSnapshot(doc(db, 'fluxo', 'meetings'), snap => {
     if (session !== window._session) return;
-    const remote = snap.exists() ? parseStored(snap, isObjectList) : null;
+    const idOut = { dropped: 0 };
+    const remote = keepSafeIds(snap.exists() ? parseStored(snap, isObjectList) : null, idOut);
     if (snap.exists() && !remote) { syncUnreadable('reuniões'); return; }
+    warnUnsafeIds('reuniões', idOut);
     if (remote) {
       meetings = remote;
       nextMid = meetings.length ? Math.max(...meetings.map(m=>m.id||0))+1 : 1;
@@ -2807,7 +2841,10 @@ function syncFromFirebase() {
   syncUnsubscribers.push(onSnapshot(collection(db, 'fluxo_clients'), snap => {
     if (session !== window._session) return;
     syncSnapshotOk(snap);
-    const remote = snap.docs.map(d => parseStored(d, v => v && typeof v === 'object' && !Array.isArray(v))).filter(Boolean);
+    const idOut = { dropped: 0 };
+    const remote = snap.docs.map(d => parseStored(d, v => v && typeof v === 'object' && !Array.isArray(v)))
+      .filter(Boolean).map(c => safeClient(c, idOut)).filter(Boolean);
+    warnUnsafeIds('clientes', idOut);
     if (snap.metadata.fromCache && remote.length === 0) return; // não apaga o local por causa de um cache vazio
     clients = remote;
     _clientsLoaded = true;
@@ -2883,8 +2920,11 @@ function subscribeRoutine() {
   const session = window._session;
   _routineUnsub = onSnapshot(doc(db, 'fluxo', key), snap => {
     if (session !== window._session || key !== routineKey()) return;
-    const remote = snap.exists() ? parseStored(snap, isRoutineData) : null;
+    const idOut = { dropped: 0 };
+    const parsed = snap.exists() ? parseStored(snap, isRoutineData) : null;
+    const remote = parsed && safeRoutine(parsed, idOut);
     if (snap.exists() && !remote) { syncUnreadable('rotina'); return; }
+    warnUnsafeIds('rotina', idOut);
     if (remote) {
       routineData = remote;
       localStorage.setItem(lsKey, JSON.stringify(routineData));
@@ -3100,6 +3140,7 @@ function getTasksForDate(dateStr) {
 const MESES_ABR = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const DIAS_LONGO = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
 const PRIO_LABEL = {urgent:'Urgente', medium:'Mediano', calm:'Tranquilo'};
+const prioCls = p => PRIO_LABEL[p] ? p : ''; // a prioridade vira classe CSS: só valores conhecidos
 const PRIO_COLOR = {urgent:'var(--urgent)', medium:'var(--medium)', calm:'var(--calm)'};
 const STAT_ICONS = {
   check:'<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l3 3 5-6"/>',
@@ -3121,8 +3162,8 @@ function buildDashTaskRow(t) {
       <div class="dt-sub">${dashSub(t) || '&nbsp;'}</div>
     </div>
     ${avatarHtml(t.owner)}
-    <span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority] || ''}</span>
-    <div class="dt-time">${t.time || ''}</div>
+    <span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority] || ''}</span>
+    <div class="dt-time">${escHtml(t.time || '')}</div>
   </div>`;
 }
 
@@ -3345,7 +3386,7 @@ function buildWeekCard(t){
       <span class="wk-actions"><button onclick="event.stopPropagation();toggleDone(${t.id})" title="${t.done?'Reabrir':'Concluir'}">✓</button><button onclick="event.stopPropagation();deleteTask(${t.id})" title="Excluir">🗑</button></span>
     </div>
     <div class="wk-title">${escHtml(t.title)}</div>
-    <div class="wk-card-bot">${avatarHtml(t.owner)}<span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority]||''}</span></div>
+    <div class="wk-card-bot">${avatarHtml(t.owner)}<span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span></div>
   </div>`;
 }
 
@@ -3418,7 +3459,7 @@ function buildMiniCard(t){
     <div class="kb-main">
       <div class="kb-title">${escHtml(t.title)}</div>
       <div class="kb-sub">${sub}</div>
-      <div class="kb-bot"><span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority]||''}</span><span class="kb-due${due.late?' late':''}">${due.text}</span>${avatarHtml(t.owner)}</div>
+      <div class="kb-bot"><span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span><span class="kb-due${due.late?' late':''}">${escHtml(due.text)}</span>${avatarHtml(t.owner)}</div>
     </div>
   </div>`;
 }
@@ -5513,7 +5554,7 @@ function openMonthPopup(ds, e) {
     <div style="padding:8px 10px;background:rgba(245,158,11,0.08);border-radius:8px;border-left:3px solid var(--medium);margin-bottom:6px;display:flex;align-items:flex-start;gap:8px;">
       <div style="flex:1;"><div style="font-size:13px;font-weight:600;color:var(--medium);">📅 ${escHtml(m.title)}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:4px;">${escHtml(m.time||'')} · ${escHtml((m.participants||[]).join(' & '))}</div>
-        ${m.meetLink?`<a href="${m.meetLink}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 10px;background:#1a73e8;color:#fff;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;">📹 Entrar no Meet</a>`:''}
+        ${(meet => meet ? `<a href="${escHtml(meet)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 10px;background:#1a73e8;color:#fff;border-radius:6px;font-size:11px;font-weight:600;text-decoration:none;">📹 Entrar no Meet</a>` : '')(hsSafeUrl(m.meetLink))}
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button onclick="openMeetingModal('${ds}',${m.id})" style="background:none;border:none;cursor:pointer;font-size:13px;color:var(--text3);">&#9999;</button>
@@ -5630,7 +5671,7 @@ function renderCEOContent(who){
   const blocksHtml = items.map(it => {
     if(it.kind === 'task'){
       const t = it.t, c = getCatColor(t.category || 'Geral');
-      const subTxt = dashSub(t) || (t.time + ' · ' + fmtMinsH(parseDurationToMinutes(t.duration)||60));
+      const subTxt = dashSub(t) || escHtml(t.time + ' · ' + fmtMinsH(parseDurationToMinutes(t.duration)||60));
       return `<div class="timeline-block tl-task${t.done?' done':''}" data-task-id="${t.id}" title="Arraste para mover · puxe a borda inferior para mudar a duração" style="${geo(it)}--c:${c.border};--cbg:${c.bg};">
         <button class="tl-check dt-check${t.done?' done':''}" onclick="event.stopPropagation();toggleDone(${t.id})" aria-label="Concluir tarefa">✓</button>
         <div class="tl-txt"><div class="tl-title">${escHtml(t.title)}</div><div class="tl-sub">${subTxt}</div></div>
@@ -5665,7 +5706,7 @@ function renderCEOContent(who){
   const untimedHtml = untimedTasks.map(t => `<div class="ut-row">
       <button class="dt-check${t.done?' done':''}" onclick="toggleDone(${t.id})" aria-label="Concluir tarefa">✓</button>
       <div class="ut-main" onclick="editTask(${t.id})"><div class="ut-title${t.done?' done':''}">${escHtml(t.title)}</div><div class="ut-sub">${dashSub(t) || '&nbsp;'}</div></div>
-      <span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority]||''}</span>
+      <span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span>
     </div>`).join('') || '<div class="hsm-empty">Nenhuma tarefa sem horário</div>';
 
   document.getElementById('ceoContent').innerHTML = statsHtml + `
@@ -5891,7 +5932,7 @@ function renderMonthPanel(){
       return `<div class="mp-row"><div class="mp-time">${escHtml(t.time||'—')}</div><div class="mp-line"><span style="background:${PRIO_COLOR[t.priority]||'var(--text3)'}"></span></div>
         <div class="mp-body"><div class="mp-title${t.done?' done':''}" onclick="editTask(${t.id})">${escHtml(t.title)}</div>
           <div class="mp-sub">${dashSub(t) || '&nbsp;'}</div>
-          <div class="mp-meta">${avatarHtml(t.owner)}<span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority]||''}</span></div></div></div>`;
+          <div class="mp-meta">${avatarHtml(t.owner)}<span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span></div></div></div>`;
     }
     const m = e.m;
     const link = m.meetLink && /^https?:\/\//i.test(m.meetLink) ? `<a class="mp-meet" href="${escHtml(m.meetLink)}" target="_blank" rel="noopener">Entrar no Meet</a>` : '';
@@ -5959,7 +6000,7 @@ function renderTasks(){
     const collapsed = tkCollapsed.has(c.id);
     const id = escHtml(c.id);
     return `<div class="tk-group" data-testid="tk-group" data-client-id="${id}">
-      <button type="button" class="tk-group-head" data-testid="tk-group-head" aria-expanded="${!collapsed}" onclick="toggleTaskGroup('${id}')">
+      <button type="button" class="tk-group-head" data-testid="tk-group-head" aria-expanded="${!collapsed}" data-group-id="${id}" onclick="toggleTaskGroup(this.dataset.groupId)">
         <span class="tk-group-name">${escHtml(c.name)}</span>
         <span class="tk-group-count" data-testid="tk-group-count">${groups.get(c.id).length}</span>
       </button>
@@ -5994,8 +6035,8 @@ function buildTaskTableRow(t){
     <button class="dt-check${t.done?' done':''}" onclick="toggleDone(${t.id})" title="Marcar como concluída" aria-label="Concluir tarefa">✓</button>
     <div class="tk-main" onclick="editTask(${t.id})"><div class="tk-title">${escHtml(t.title)}</div><div class="tk-sub">${dashSub(t) || '&nbsp;'}</div></div>
     <div class="c">${avatarHtml(t.owner)}</div>
-    <div><span class="prio-pill ${t.priority}">${PRIO_LABEL[t.priority]||''}</span></div>
-    <div class="tk-due${due.late?' late':''}">${due.text}</div>
+    <div><span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span></div>
+    <div class="tk-due${due.late?' late':''}">${escHtml(due.text)}</div>
     <div class="tk-dur">${durLabel(t)}</div>
     <div class="timer-group tk-timer${isRunning?' running':''}${showTimer?' has':''}" id="timer-group-${t.id}">
       <button class="timer-btn${isRunning?' running':''}" id="timer-btn-${t.id}" onclick="toggleTimer(${t.id})" title="${isRunning?'Pausar':'Iniciar'} cronômetro">${isRunning?'⏸':'▶'}</button>
@@ -6083,7 +6124,8 @@ function editTask(id){
   selectedPriority = t.priority;
   selectedOwner = t.owner || 'Bruno';
   document.querySelectorAll('.priority-btn').forEach(b=>b.classList.remove('selected'));
-  document.querySelector(`.priority-btn.${t.priority}`).classList.add('selected');
+  const prioBtn = prioCls(t.priority) && document.querySelector(`.priority-btn.${prioCls(t.priority)}`);
+  if (prioBtn) prioBtn.classList.add('selected');
   document.querySelectorAll('#ownerGroup .owner-btn').forEach(b=>b.classList.remove('selected'));
   const ob = document.getElementById('ob-'+selectedOwner);
   if(ob) ob.classList.add('selected');
@@ -6243,7 +6285,7 @@ function buildRoutineBlock(blk, dayIdx, blkIdx){
   const ic = `<span class="rblk-ic">${svgI(R_ICONS[blk.type] || R_ICONS.free)}</span>`;
   el.innerHTML = `
     <span class="rblk-drag" title="Arrastar">⠿</span>
-    <div class="rblk-head">${ic}${timeLabel ? `<span class="rblk-time">${timeLabel}</span>` : `<span class="rblk-time">${escHtml(blk.title)}</span>`}</div>
+    <div class="rblk-head">${ic}${timeLabel ? `<span class="rblk-time">${escHtml(timeLabel)}</span>` : `<span class="rblk-time">${escHtml(blk.title)}</span>`}</div>
     ${timeLabel ? `<div class="rblk-title">${escHtml(blk.title)}</div>` : ''}
     ${subs.length ? `<div class="rblk-sub">${escHtml(subs.join(' · '))}</div>` : ''}
     <div class="tk-menu-wrap rblk-menu">
@@ -6550,7 +6592,7 @@ function exportPDF() {
       <td style="padding:7px 10px;">${{urgent:'🔴 Urgente',medium:'🟡 Mediano',calm:'🟢 Tranquilo'}[t.priority]}</td>
       <td style="padding:7px 10px;">${escHtml(t.category||'Geral')}</td>
       <td style="padding:7px 10px;">${t.date?fmtDisplay(new Date(t.date+'T12:00:00')):'-'}</td>
-      <td style="padding:7px 10px;text-align:center;">${t.duration||'—'}</td>
+      <td style="padding:7px 10px;text-align:center;">${escHtml(t.duration||'—')}</td>
       <td style="padding:7px 10px;text-align:center;font-weight:600;color:${themeClr};">${fmtS(getTaskElapsed(t.id))}</td>
       <td style="padding:7px 10px;text-align:center;"><span style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:${t.done?'#dcfce7':'#fef3c7'};color:${t.done?'#16a34a':'#d97706'};">${t.done?'✓ Concluída':'Pendente'}</span></td>
     </tr>`).join('');
@@ -6987,8 +7029,10 @@ function hsToday() {
 function hsDaysBetween(a, b) { // dias de a até b (b - a)
   return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
 }
-function hsFmtDate(s) { return s ? s.split('-').reverse().join('/') : '—'; }
-function hsFmtLong(s) { if (!s) return '—'; const [y, m, d] = s.split('-'); return (+d) + ' ' + MESES_ABR[+m - 1] + ' ' + y; }
+// Só formata data válida: a saída entra em HTML sem escape (RLD-80).
+function hsFmtDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10).split('-').reverse().join('/') : '—'; }
+// Só formata data válida: a saída entra em HTML sem escape (RLD-80).
+function hsFmtLong(s) { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(s)) return '—'; const [y, m, d] = s.slice(0, 10).split('-'); return (+d) + ' ' + MESES_ABR[+m - 1] + ' ' + y; }
 function hsAvStyle(id) { const [bg, fg] = HS_AV[Math.abs(Number(id) || 0) % HS_AV.length]; return `--av-bg:${bg};--av-fg:${fg}`; }
 const HS_SVG = {
   back:'<svg viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>',
@@ -7000,7 +7044,7 @@ const HS_SVG = {
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
 };
 function hsMoney(v) { return (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }); }
-function hsSafeUrl(u) { u = (u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+function hsSafeUrl(u) { u = typeof u === 'string' ? u.trim() : ''; return /^https?:\/\//i.test(u) ? u : ''; }
 function hsGet(id) { return clients.find(c => c.id === id); }
 function hsCur() { return hsGet(hsOpenClientId); }
 function driveToPreview(url) {
@@ -7387,7 +7431,7 @@ function hsMeetingsTab(c) {
   return `${chips}
     <div class="card hsm-card">
       <div class="hsm-head">
-        <div><h2>${escHtml(m.title)}</h2><div class="hsm-when">${when}</div></div>
+        <div><h2>${escHtml(m.title)}</h2><div class="hsm-when">${escHtml(when)}</div></div>
         <div class="hsm-actions">
           ${tl ? `<a class="btn btn-outline" href="${escHtml(tl)}" target="_blank" rel="noopener">${HS_SVG.ext}Abrir TLDV</a>` : ''}
           <button class="btn btn-outline" onclick="hsOpenMeeting(${m.id})">Editar</button>
@@ -7790,19 +7834,21 @@ document.addEventListener('fluxo-session-start', () => {
   }
 });
 function startSessionUi() {
-  tasks = loadState();
+  const cacheIdOut = { dropped: 0 };
+  tasks = keepSafeIds(loadState(), cacheIdOut);
   nextId = tasks.length ? Math.max(...tasks.map(t=>Number(t.id)||0))+1 : 1;
   tasks.forEach(t => { if (!t.owner) t.owner = 'Bruno'; });
-  meetings = loadCachedArray('fluxo_meetings', []);
+  meetings = keepSafeIds(loadCachedArray('fluxo_meetings', []), cacheIdOut);
   nextMid = meetings.length ? Math.max(...meetings.map(m=>m.id||0))+1 : 1;
-  clients = loadCachedArray('fluxo_clients', []);
+  clients = loadCachedArray('fluxo_clients', []).map(c => safeClient(c, cacheIdOut)).filter(Boolean);
   deals = loadCachedArray('fluxo_deals', []).filter(isDealData).map(cmReadDeal);
   posts = loadCachedArray('fluxo_sm_posts', []).filter(isSocialPostData).map(smReadPost);
   loadCachedArray('fluxo_sm_reviews', []).filter(isSocialReviewData).forEach(review => {
     smReviews.set(review.postId, smReadReview(review));
   });
   cwLoadCache();
-  routineData = loadRoutine();
+  routineData = safeRoutine(loadRoutine(), cacheIdOut);
+  warnUnsafeIds('dados guardados neste navegador', cacheIdOut);
   sessionAbort = new AbortController();
   restoreActiveTimers();
   applyIdentity();
