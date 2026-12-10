@@ -107,7 +107,9 @@ Leia antes de começar; atualize antes de encerrar.
 - **Tarefas por cliente e prazos do plano (desde 2026-12-10)**: spec
   [`docs/specs/tarefas-por-cliente-e-prazos.md`](docs/specs/tarefas-por-cliente-e-prazos.md),
   ondas TK0–TK6 (blocos por cliente, prazo por ação, apagar as 27 tarefas da
-  Tuva Plast depois da publicação).
+  Tuva Plast depois da publicação). **No ar desde 2026-12-10** (`main`
+  `3299921`, #48) e as 27 tarefas apagadas; falta alguém apertar "Adicionar às
+  tarefas" na reunião da Tuva Plast para elas voltarem com os prazos certos.
 - **Próximo passo**: ondas TK1–TK3 com os workers; acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
@@ -191,9 +193,9 @@ Tarefas por cliente e prazos do plano ([spec](docs/specs/tarefas-por-cliente-e-p
 | TK1 | Aba Tarefas em blocos por cliente + filtro | `wk2` | Manager | ✅ |
 | TK2 | Prazos do plano de ação (data por ação, "adicionada" calculado) | `wk1` | Manager | ✅ |
 | TK3a–b | Helper e E2E TKE01–TKE10 | `wk3`, `wk2` | Manager | ✅ |
-| TK4 | Integração (+ RTK-08 pelo `wk3`), PR e merge | Manager | — | 🟡 E2E 63/63, regras 55/55; PR |
-| TK5 | Publicar só o Hosting | Usuário confirma | — | ⏳ |
-| TK6 | Apagar as 27 tarefas da reunião da Tuva Plast (com cópia) | Manager + usuário confirma | — | ⏳ |
+| TK4 | Integração (+ RTK-08 pelo `wk3`), PR e merge | Manager | — | ✅ (#48, `3299921`) |
+| TK5 | Publicar só o Hosting | Usuário confirma | — | ✅ (no ar, `3299921`) |
+| TK6 | Apagar as 27 tarefas da reunião da Tuva Plast (com cópia) | Manager + usuário confirma | — | ✅ (2026-12-10) |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
@@ -336,6 +338,13 @@ Detalhes e propostas na spec, §8.
   quando tarefas ou clientes chegavam do banco (já era assim antes); virou o
   RTK-08. Depois: TKE 10/10, E2E inteiro 63/63, regras 55/55, prints claro e
   escuro conferidos.
+- TK5/TK6 (com confirmação do usuário, depois de ele olhar em localhost):
+  Hosting da `main` `3299921` (sha256 do domínio = `main`). Em seguida, cópia
+  de `fluxo/tasks` em `backups/fluxo-tasks-2026-12-10T20-08-13Z.json` (28
+  tarefas; a id 4 tinha sido concluída às 20:08 UTC) e gravação pelo MCP com
+  pré-condição no `updateTime` lido: 27 apagadas (ids 2–28), fica a id 1.
+  `updatedBy` = uid do Bruno. `fluxo_clients/1791228944651826` intocado
+  (as 27 ações voltam como pendentes pelo RTK-14).
 
 ### 2026-12-08 — Semana do Cliente: botão "Excluir" (Leva 1.1)
 
