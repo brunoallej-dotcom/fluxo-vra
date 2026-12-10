@@ -7263,10 +7263,67 @@ function hsParseAction(text) {
   parts.forEach(p => {
     let m;
     if ((m = p.match(/^respons[aá]vel:\s*(.+)$/i))) r.who = m[1].trim();
-    else if ((m = p.match(/^prazo(?:\s+sugerido)?:\s*(.+)$/i))) r.due = m[1].trim();
+    else if ((m = p.match(/^prazo(?:\s+[a-zà-ú]+)?:\s*(.+)$/i))) r.due = m[1].trim();
     else if (p.trim()) r.sub.push(p.trim());
   });
   return r;
+}
+function hsPlanDueDate(dueText, refDate, today) {
+  const norm = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function calendarDate(year, month, day) {
+    if (year < 1 || year > 9999) return null;
+    const date = new Date(2000, 0, 1, 12);
+    date.setFullYear(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+  function referenceDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    return match ? calendarDate(+match[1], +match[2], +match[3]) : null;
+  }
+  function formatDate(date) {
+    const year = date.getFullYear();
+    if (!(year >= 1 && year <= 9999)) return today;
+    return String(year).padStart(4, '0') + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+  const ref = referenceDate(refDate) || referenceDate(today);
+  if (!ref) return today;
+  function explicitDate(day, month, yearText) {
+    if (yearText) {
+      const year = +yearText + (yearText.length === 2 ? 2000 : 0);
+      return calendarDate(year, month, day);
+    }
+    const year = ref.getFullYear();
+    const date = calendarDate(year, month, day);
+    return date && date < addDays(ref, -31) ? calendarDate(year + 1, month, day) : date;
+  }
+
+  const text = norm(String(dueText || '')).replace(/\s+/g, ' ');
+  const numeric = /\b(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{4}|\d{2}))?\b(?![/.-]\d)/.exec(text);
+  if (numeric) {
+    const date = explicitDate(+numeric[1], +numeric[3], numeric[4]);
+    if (date) return formatDate(date);
+  }
+  const months = MESES.map(norm);
+  const written = new RegExp('\\b(\\d{1,2}) de (' + months.join('|') + ')(?: de (\\d{4}))?\\b(?! de \\d)').exec(text);
+  if (written) {
+    const date = explicitDate(+written[1], months.indexOf(written[2]) + 1, written[3]);
+    if (date) return formatDate(date);
+  }
+  if (/\bdepois de amanha\b/.test(text)) return formatDate(addDays(ref, 2));
+  if (/\bamanha\b/.test(text)) return formatDate(addDays(ref, 1));
+  if (/\bhoje\b/.test(text)) return formatDate(ref);
+  if (/\bproxima semana\b/.test(text)) return formatDate(addDays(ref, 7));
+  const relative = /\b(\d+) (dias|semanas)\b/.exec(text);
+  if (relative) {
+    const date = addDays(ref, +relative[1] * (relative[2] === 'semanas' ? 7 : 1));
+    if (!isNaN(date.getTime()) && date.getFullYear() <= 9999) return formatDate(date);
+  }
+  const weekday = /\b(domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/.exec(text);
+  if (weekday) {
+    const day = DIAS.map(norm).indexOf(weekday[1]);
+    return formatDate(addDays(ref, (day - ref.getDay() + 7) % 7 || 7));
+  }
+  return today;
 }
 // Reconhece, no texto do responsável, o nome (ou o primeiro nome, ou o id) de alguém de fluxo_users (RF-15).
 // Sem acento e sem diferença de maiúsculas; vence quem aparece primeiro no texto.
@@ -7282,7 +7339,23 @@ function hsWhoKey(who) {
   });
   return best;
 }
-function hsPlanTask(c, m, p) { return tasks.find(t => t.clientId === c.id && t.fromMeetingId === m.id && t.title === p.text); }
+function hsPlanTask(c, m, p) {
+  return tasks.find(t => t.clientId === c.id && t.fromMeetingId === m.id && (t.fromPlanText === p.text || t.title === p.text));
+}
+function hsCreatePlanTasks(c, m, plan, i) {
+  const items = i < 0 ? plan : [plan[i]];
+  const today = hsToday();
+  let n = 0;
+  items.forEach(p => {
+    if (!p || hsPlanTask(c, m, p)) return;
+    const action = hsParseAction(p.text);
+    const owner = hsWhoKey(action.who);
+    const date = hsPlanDueDate(action.due, m.date, today);
+    tasks.push(hsNewTask(c, p.text, date, { fromMeetingId:m.id, fromPlanText:p.text, ...(owner ? { owner } : {}) }));
+    p.added = true; n++;
+  });
+  return n;
+}
 
 function hsMeetingsTab(c) {
   const { ms, m } = hsSelMeeting(c);
@@ -7292,7 +7365,7 @@ function hsMeetingsTab(c) {
   const tl = hsSafeUrl(m.tldvUrl), plan = m.actionPlan || [];
   const when = hsFmtLong(m.date) + (m.start ? ' · ' + m.start + (m.end ? ' – ' + m.end : '') : '');
   const chips = ms.length > 1 ? `<div class="kb-chips hs-mchips">${ms.map(x => `<button class="kb-chip${x.id === m.id ? ' active' : ''}" onclick="hsSelectMeeting(${x.id})">${hsFmtLong(x.date).replace(/ \d{4}$/, '')}<span>${escHtml(x.title)}</span></button>`).join('')}</div>` : '';
-  const pending = plan.some(p => !p.added);
+  const pending = plan.some(p => !hsPlanTask(c, m, p));
   const items = plan.map((p, i) => {
     const a = hsParseAction(p.text), lt = hsPlanTask(c, m, p), who = hsWhoKey(a.who);
     const done = lt ? lt.done : false;
@@ -7320,7 +7393,7 @@ function hsMeetingsTab(c) {
           <div class="hsm-transcript">${m.transcript ? escHtml(m.transcript) : '<span class="hsm-empty">Sem transcrição. Use “Editar” para colar.</span>'}</div>
         </div>
         <div class="hsm-box">
-          <div class="hsm-box-head"><h3>Plano de ação</h3>${plan.length ? `<button class="btn btn-outline sm" onclick="hsAddPlanTaskInline(${m.id},-1)">Adicionar às tarefas</button>` : ''}</div>
+          <div class="hsm-box-head"><h3>Plano de ação</h3>${pending ? `<button class="btn btn-outline sm" onclick="hsAddPlanTaskInline(${m.id},-1)">Adicionar às tarefas</button>` : ''}</div>
           <div class="hsm-plan">${items || '<span class="hsm-empty">Nenhum plano ainda. Use “Editar” para colar o plano gerado.</span>'}</div>
         </div>
       </div>
@@ -7329,14 +7402,7 @@ function hsMeetingsTab(c) {
 function hsAddPlanTaskInline(mid, i) {
   const c = hsCur(); if (!c) return;
   const m = c.meetings.find(x => x.id === mid); if (!m) return;
-  const items = i < 0 ? (m.actionPlan || []).filter(p => !p.added) : [(m.actionPlan || [])[i]];
-  let n = 0;
-  items.forEach(p => {
-    if (!p || p.added) return;
-    const owner = hsWhoKey(hsParseAction(p.text).who);
-    tasks.push(hsNewTask(c, p.text, '', Object.assign({ fromMeetingId:m.id }, owner ? { owner } : {})));
-    p.added = true; n++;
-  });
+  const n = hsCreatePlanTasks(c, m, m.actionPlan || [], i);
   if (!n) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
   saveState(); saveClient(c); renderHealth();
   toast(n + ' tarefa(s) adicionada(s) ao cliente', 'success');
@@ -7628,8 +7694,10 @@ function hsCopyPrompt(inline) {
   if (!transcript) { toast('Cole a transcrição antes de copiar o prompt', 'warning'); return; }
   const prompt = `Você é um gestor de Customer Success de uma agência de marketing e automação. Abaixo está a transcrição de uma reunião com o cliente "${c.name}"${c.segment ? ' (segmento: ' + c.segment + ')' : ''}, realizada em ${date}.
 ${c.notes ? '\nAnotações importantes sobre o cliente:\n' + c.notes + '\n' : ''}
-Com base na reunião, gere um plano de ação com ações concretas e objetivas. Responda SOMENTE com uma lista numerada, uma ação por linha, neste formato:
-1. [ação] — Responsável: [nome] — Prazo sugerido: [prazo]
+Com base na reunião, gere um plano de ação com ações concretas e objetivas.
+Os prazos devem ser datas a partir de ${date}, a data da reunião.
+Responda SOMENTE com uma lista numerada, uma ação por linha, neste formato:
+1. [ação] — Responsável: [nome] — Prazo sugerido: [DD/MM/AAAA; se for algo recorrente, escreva a frequência, como "Semanalmente"]
 
 Transcrição:
 """
@@ -7656,23 +7724,25 @@ function hsParsePlan() {
 }
 function hsRenderPlan() {
   const el = document.getElementById('hsMtPlanList');
-  if (!hsMtPlan.length) { el.innerHTML = ''; return; }
-  const pending = hsMtPlan.some(p => !p.added);
+  const c = hsCur();
+  if (!c || !hsMtPlan.length) { el.innerHTML = ''; return; }
+  const m = { id:hsMtId };
+  const pending = hsMtPlan.some(p => !hsPlanTask(c, m, p));
   el.innerHTML = (pending ? `<div style="margin-bottom:8px;"><button class="btn btn-ghost" style="font-size:12px;" onclick="hsAddPlanTask(-1)">＋ Adicionar todos às tarefas</button></div>` : '') +
-    hsMtPlan.map((p, i) => `<div class="hs-row ${p.added ? 'done' : ''}">
+    hsMtPlan.map((p, i) => {
+      const added = hsPlanTask(c, m, p);
+      return `<div class="hs-row ${added ? 'done' : ''}">
       <div class="grow">${escHtml(p.text)}</div>
-      ${p.added ? '<span class="hs-pill ok">Na tarefa</span>' : `<button class="btn btn-ghost" style="font-size:11px;" onclick="hsAddPlanTask(${i})">＋ Tarefa</button>`}
-      <button class="hs-icon-btn" title="Remover" onclick="hsRemovePlanItem(${i})">✕</button></div>`).join('');
+      ${added ? '<span class="hs-pill ok">Na tarefa</span>' : `<button class="btn btn-ghost" style="font-size:11px;" onclick="hsAddPlanTask(${i})">＋ Tarefa</button>`}
+      <button class="hs-icon-btn" title="Remover" onclick="hsRemovePlanItem(${i})">✕</button></div>`;
+    }).join('');
 }
 function hsRemovePlanItem(i) { hsMtPlan.splice(i, 1); hsRenderPlan(); }
 function hsAddPlanTask(i) {
   const c = hsCur(); if (!c) return;
-  const items = i < 0 ? hsMtPlan.filter(p => !p.added) : [hsMtPlan[i]];
-  items.forEach(p => {
-    if (!p || p.added) return;
-    tasks.push(hsNewTask(c, p.text, '', { fromMeetingId:hsMtId }));
-    p.added = true;
-  });
+  const m = { id:hsMtId, date:document.getElementById('hsMtDate').value };
+  const n = hsCreatePlanTasks(c, m, hsMtPlan, i);
+  if (!n) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
   hsCommitMeeting();   // grava reunião + tarefas juntas, para o plano não se perder
   saveState();
   saveClient(c);
