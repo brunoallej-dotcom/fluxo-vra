@@ -14,7 +14,10 @@ Leia antes de começar; atualize antes de encerrar.
   tarefa). Pendente: primeiro acesso de Júlia, Vinicius e Luiza — contas e
   perfis criados; a senha sai do "Esqueci minha senha".
 - **Restrição do usuário (2026-11-16): nenhum plano pago por enquanto** —
-  Firebase Spark, GitHub Free. Consequências:
+  Firebase Spark, GitHub Free. **Substituída em 2026-12-10 para o Firebase
+  (ADR-0003):** o usuário escolheu o plano Blaze, com orçamento, alertas, teto
+  nas Functions e backup diário agendado (onda LD2); o GitHub segue Free.
+  Consequências até a LD2:
   - backup: sem PITR/backup gerenciado → exportação diária criptografada via
     GitHub Actions (spec a escrever); até lá, cópia local em `backups/`
     (recomendado ao usuário criptografar com `gpg -c`);
@@ -110,9 +113,20 @@ Leia antes de começar; atualize antes de encerrar.
   Tuva Plast depois da publicação). **No ar desde 2026-12-10** (`main`
   `3299921`, #48) e as 27 tarefas apagadas; falta alguém apertar "Adicionar às
   tarefas" na reunião da Tuva Plast para elas voltarem com os prazos certos.
-- **Próximo passo**: ondas TK1–TK3 com os workers; acompanhar o primeiro acesso dos 3 (quem vir "acesso
-  ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
-  gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
+- **Leads do Meta Ads (desde 2026-12-10)**: spec
+  [`docs/specs/leads-meta.md`](docs/specs/leads-meta.md), ADR-0003 e contrato
+  1.6.0. Anúncio → BRForms → Cloud Function `brformsWebhook` (primeiro backend,
+  plano Blaze) → `fluxo_leads` com responsável por rodízio entre os 4 CEOs →
+  aviso por template no WhatsApp (chip dedicado "Alertas VRA") só para
+  qualificados, só para o responsável a partir do 11º do dia → aba Leads só
+  para CEOs. Arquitetura validada em duas rodadas com o AISAC (fontes
+  oficiais e threat model) e revisada pela "Sexta-feira"; decisões D1–D5 do
+  usuário na §8 da spec. Ondas LD0–LD9 (MVP, ~23–28 h + 1 a 3 dias na Meta);
+  LD10–LD14 na fase 2.
+- **Próximo passo**: PR da LD0; depois LD1 (usuário: Meta, chip, template,
+  CEOs novos, payload real) e LD2 (Blaze e backup, fecha o S2) em paralelo
+  com LD3–LD6 nos workers. Ainda: alguém apertar "Adicionar às tarefas" na
+  reunião da Tuva Plast.
 
 ### Roadmap (espelho de `docs/plan/implementation-waves.md`)
 
@@ -197,6 +211,22 @@ Tarefas por cliente e prazos do plano ([spec](docs/specs/tarefas-por-cliente-e-p
 | TK5 | Publicar só o Hosting | Usuário confirma | — | ✅ (no ar, `3299921`) |
 | TK6 | Apagar as 27 tarefas da reunião da Tuva Plast (com cópia) | Manager + usuário confirma | — | ✅ (2026-12-10) |
 
+Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
+
+| Onda | Entrega | Executor | Revisão | Status |
+|------|---------|----------|---------|--------|
+| LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | 🟡 (falta o PR) |
+| LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | ⏳ |
+| LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
+| LD3 | XSS: escapes e ids seguros na leitura + E2E | `wk3` | Manager | ⏳ |
+| LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |
+| LD5 | Cloud Function `brformsWebhook` + LF01–LF23 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
+| LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ⏳ |
+| LD7 | Integração, revisão, PR | Manager | — | ⏳ |
+| LD8 | Publicar regras, Hosting, secrets, função, TTL; teste real | Usuário confirma | — | ⏳ |
+| LD9 | Uma semana de observação | Manager + usuário | — | ⏳ |
+| LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | ⏸ |
+
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 (testes E2E).
@@ -232,6 +262,11 @@ front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
 | 2026-12-07 | Semana do Cliente: nome dado pelo usuário; resumo por copiar e colar na IA que a pessoa quiser (sem chave paga); rotina como checklist marcado à mão; todos veem e preenchem; 3 objetivos fixos, com espaço para novos | Respostas do usuário; spec semana-do-cliente §1 |
 | 2026-12-07 | Uma semana de cliente por documento, id `<segunda>_<clientId>` (lê todos os clientes de um mês por intervalo de id, sem ler a coleção inteira); gravação parte do estado mais recente e troca só o que mudou; ninguém apaga | Spec semana-do-cliente §3.1, §3.3 |
 | 2026-12-07 | Padrões aprovados: aba depois da Social Media; semana pertence ao mês da quinta-feira; custo de "Ser mais conhecido" por mil alcançadas; 12 itens de rotina da aba "Rotinas"; clientes do Health Score | Aprovação do usuário; spec semana-do-cliente §8 |
+| 2026-12-10 | Leads do Meta: recebedor em Cloud Functions 2nd gen no **plano Blaze** (substitui "nenhum plano pago" para o Firebase), com orçamento, alertas R$ 20/R$ 50, teto nas Functions, backup diário e conta de serviço dedicada sem chave | Decisão do usuário (D1); ADR-0003 |
+| 2026-12-10 | Aviso de lead no WhatsApp oficial: chip novo dedicado; template pedido como utility uma vez (se virar marketing, aceita até ~1.000 leads/mês); só lead qualificado; 4 CEOs com aceite por escrito; todo lead nasce com responsável; acima de ~10 qualificados/dia, só o responsável | Decisões do usuário (D2–D4); spec leads-meta §8 |
+| 2026-12-10 | `fbclid` só se a CAPI estiver no plano de 3 meses, com 90 dias de retenção e TTL; UTMs e ids de campanha 12 meses com o lead | Decisão do usuário (D5); spec leads-meta RLD-70–71 |
+| 2026-12-10 | Padrões do manager (revisáveis): rodízio decidido na chegada, troca automática para "só o responsável" no 11º qualificado do dia, aba Leads só para CEOs | Spec leads-meta §8 (P1–P5) |
+| 2026-12-10 | 6 pessoas no Fluxo: CEOs Bruno, Júlia, **Xavier** e **Rose** (novos); equipe Vinicius e Luiza. Leads só para os 4 CEOs, rodízio nessa ordem; `fbclid` guardado desde o lançamento (CAPI até março de 2027) | Respostas do usuário (D6, Q1–Q3); spec leads-meta §8 |
 
 ## Questões em aberto
 
@@ -310,6 +345,21 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-10 (noite) — Leads do Meta Ads: validação, spec e ondas
+
+- Pedido do usuário: validar com o AISAC a arquitetura "anúncio Meta →
+  BRForms → webhook → Firestore → aviso interno no WhatsApp". Rodada 1: 4
+  pesquisadores (Firebase/custos, Workers e alternativas, WhatsApp,
+  BRForms/Meta) e o `threat-modeler`. Rodada 2: resposta ponto a ponto às 5
+  ponderações da "Sexta-feira", com mais 2 pesquisadores. Achados que mudaram
+  o desenho: backup agendado e PITR exigem o Blaze; no Spark um ataque de
+  volume derruba o CRM; utility dentro da janela é cobrada desde 2026-10-01;
+  alerta interno pode ser recategorizado como marketing; `created_at` do
+  BRForms é UTC.
+- Decisões D1–D5 do usuário (tabela de Decisões acima). Manager escreveu spec,
+  ADR-0003, contrato 1.6.0 e ondas LD0–LD14 na branch `docs/leads-meta-spec`
+  (worktree `ld-spec`). Nada em produção.
 
 ### 2026-12-10 — Tarefas por cliente e prazos do plano: spec e ondas
 

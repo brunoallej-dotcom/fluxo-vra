@@ -1,14 +1,15 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.5.0
+  version: 1.6.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
-    O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
-    Firestore e o Firebase Authentication pelos SDKs do Google. Por isso este
-    contrato não declara `paths` — ele versiona o formato dos documentos
+    O navegador fala direto com o Cloud Firestore e o Firebase Authentication
+    pelos SDKs do Google; este contrato versiona o formato dos documentos
     (`components.schemas`), que é o que o app e as regras do Firestore precisam
-    respeitar.
+    respeitar. Desde a v1.6.0 há um único endpoint HTTP próprio, a Cloud
+    Function `brformsWebhook` (spec docs/specs/leads-meta.md, ADR-0003),
+    declarado em `paths`.
 
     - A extensão `x-firestore-path` diz onde cada documento mora.
     - A autorização é feita pelas Firestore Security Rules (`firestore.rules`),
@@ -16,14 +17,48 @@ info:
     - Os documentos de dados guardam o conteúdo como texto JSON no campo `data`
       (`StoredDocument`). O schema do conteúdo decodificado está em
       `x-decoded-schema`.
+    - Exceção desde a v1.6.0: `Lead`, `LeadTracking` e `LeadMeta` são
+      gravados só pela Cloud Function (Admin SDK) com campos no próprio
+      documento, sem o envelope `data`, para as regras validarem a edição de
+      status campo a campo.
 
     Mudança de formato = nova versão deste arquivo (openapi.v2.yaml) + nota de
     compatibilidade no NOTES.md.
   license:
     name: Proprietário — uso interno
     identifier: LicenseRef-Proprietary
-paths: {}
+paths:
+  /brformsWebhook:
+    post:
+      operationId: brformsWebhook
+      summary: Recebe uma resposta de formulário do BRForms e cria o lead.
+      description: |
+        Cloud Function 2nd gen em southamerica-east1 (URL completa no deploy).
+        Autenticação pelo parâmetro `token` (o BRForms não assina o envio),
+        comparado em tempo constante com dois slots (atual e próximo).
+        Idempotente por `submission.id`: reenvio responde 204 sem gravar nem
+        avisar. Nenhuma resposta tem corpo. Spec leads-meta §2.1 e §5.1.
+      security:
+        - brformsToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrformsWebhookPayload'
+      responses:
+        '204': { description: Lead criado, ou já existia. }
+        '400': { description: Corpo inválido ou submission.id fora do padrão. }
+        '404': { description: Método, caminho, token ou formulário inválidos (mesma resposta para todos). }
+        '413': { description: Corpo acima de 16 KB. }
+        '503': { description: Falha ao gravar; o BRForms tenta de novo. }
 components:
+  securitySchemes:
+    brformsToken:
+      type: apiKey
+      in: query
+      name: token
+      description: Segredo de ≥ 32 bytes (base64url) no Secret Manager; nunca em log.
   schemas:
     Role:
       type: string
@@ -836,3 +871,207 @@ components:
           items:
             type: string
             pattern: '^[a-z0-9_]{1,40}$'
+
+    # --- Leads do Meta Ads (v1.6.0, spec docs/specs/leads-meta.md) ---------
+
+    BrformsWebhookPayload:
+      type: object
+      description: |
+        Corpo do POST do BRForms (https://brforms.com/ajuda/webhook, consultada
+        em 2026-12-10). Campos extras são ignorados. O payload real é capturado
+        na onda LD1 e vira fixture.
+      required: [events, form, submission]
+      properties:
+        events:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 64 }
+          description: '`lead` (toda resposta, se ligado) e o nome de cada regra de lógica atendida, ex. `lead-qualificado`.'
+        form:
+          type: object
+          required: [id]
+          properties:
+            id: { type: string, maxLength: 120 }
+            title: { type: string, maxLength: 120 }
+        submission:
+          type: object
+          required: [id, created_at, answers]
+          properties:
+            id:
+              type: string
+              pattern: '^[A-Za-z0-9_-]{1,64}$'
+            created_at:
+              type: string
+              description: UTC, formato `AAAA-MM-DD HH:MM:SS`.
+              examples: ['2026-12-10 13:05:00']
+            answers:
+              type: object
+              description: Chave = texto da pergunta; múltipla escolha chega unida por vírgula.
+              additionalProperties:
+                anyOf:
+                  - type: string
+                  - type: array
+                    items: { type: string }
+            utm_source: { type: [string, 'null'] }
+            utm_medium: { type: [string, 'null'] }
+            utm_campaign: { type: [string, 'null'] }
+            utm_content: { type: [string, 'null'] }
+            utm_term: { type: [string, 'null'] }
+            fbclid: { type: [string, 'null'], description: 'Descartado, salvo STORE_FBCLID=true (vai para LeadTracking).' }
+            gclid: { type: [string, 'null'], description: Descartado. }
+            referrer: { type: [string, 'null'], description: Descartado. }
+            landing_url: { type: [string, 'null'], description: 'Só o caminho e campaign_id/adset_id/ad_id são guardados.' }
+            country: { type: [string, 'null'] }
+
+    LeadStatus:
+      type: string
+      enum: [new, contacted, qualified, disqualified, converted, spam]
+      description: |
+        Status de trabalho do lead, mudado só por CEO (regras). Rótulos: Novo,
+        Em contato, Qualificado, Desqualificado, Virou cliente, Spam.
+
+    LeadNotifyStatus:
+      type: string
+      enum: [sent, partial, failed, capped, not_qualified, no_recipients]
+
+    Lead:
+      type: object
+      x-firestore-path: fluxo_leads/{leadId}
+      description: |
+        Um lead vindo do BRForms. {leadId} = "brf_" + submissionId. Criado só
+        pela Cloud Function `brformsWebhook` (Admin SDK); campos no próprio
+        documento, sem envelope. CEO lê (lista com limit ≤ 200) e muda só
+        status, statusNote, assignedTo, statusUpdatedBy e statusUpdatedAt;
+        CEO apaga. TTL em `retainUntil` (12 meses).
+      additionalProperties: false
+      required: [schemaVersion, source, formId, formTitle, submissionId, submittedAt,
+        submittedAtRaw, receivedAt, events, formQualified, contact, revenueRange,
+        answers, mappingOk, attribution, assignedTo, status, statusNote,
+        statusUpdatedBy, statusUpdatedAt, notify, retainUntil]
+      properties:
+        schemaVersion: { type: integer, const: 1 }
+        source: { type: string, const: brforms }
+        formId: { type: string, maxLength: 120 }
+        formTitle: { type: string, maxLength: 120 }
+        submissionId: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        submittedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Firestore Timestamp; `created_at` lido como UTC; null se ilegível.
+        submittedAtRaw: { type: string, maxLength: 32 }
+        receivedAt:
+          type: string
+          format: date-time
+          description: Timestamp do servidor (FieldValue.serverTimestamp()).
+        events:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 64 }
+        formQualified:
+          type: boolean
+          description: events contém QUALIFIED_EVENT (padrão `lead-qualificado`).
+        contact:
+          type: object
+          additionalProperties: false
+          required: [name, email, phoneRaw, phoneE164]
+          properties:
+            name: { type: string, maxLength: 120 }
+            email: { type: [string, 'null'], maxLength: 254 }
+            phoneRaw: { type: string, maxLength: 40 }
+            phoneE164:
+              type: [string, 'null']
+              pattern: '^55\d{10,11}$'
+              description: Só dígitos, com 55; null se não normalizável.
+        revenueRange: { type: [string, 'null'], maxLength: 80 }
+        answers:
+          type: array
+          maxItems: 40
+          description: Respostas cruas, na ordem recebida.
+          items:
+            type: object
+            additionalProperties: false
+            required: [q, a]
+            properties:
+              q: { type: string, maxLength: 200 }
+              a: { type: string, maxLength: 2000 }
+        mappingOk:
+          type: boolean
+          description: false se nome, e-mail ou telefone não foram achados por FIELD_MAP.
+        attribution:
+          type: object
+          additionalProperties: false
+          required: [utmSource, utmMedium, utmCampaign, utmContent, utmTerm,
+            campaignId, adsetId, adId, landingPath, country]
+          properties:
+            utmSource: { type: [string, 'null'], maxLength: 200 }
+            utmMedium: { type: [string, 'null'], maxLength: 200 }
+            utmCampaign: { type: [string, 'null'], maxLength: 200 }
+            utmContent: { type: [string, 'null'], maxLength: 200 }
+            utmTerm: { type: [string, 'null'], maxLength: 200 }
+            campaignId: { type: [string, 'null'], pattern: '^\d{1,32}$' }
+            adsetId: { type: [string, 'null'], pattern: '^\d{1,32}$' }
+            adId: { type: [string, 'null'], pattern: '^\d{1,32}$' }
+            landingPath: { type: [string, 'null'], maxLength: 300, description: Caminho sem query string. }
+            country: { type: [string, 'null'], maxLength: 64 }
+        assignedTo:
+          type: [string, 'null']
+          pattern: '^[A-Za-z][A-Za-z0-9_]{0,31}$'
+          description: personId do responsável (rodízio entre os CEOs de LEAD_OWNERS ativos).
+        status:
+          $ref: '#/components/schemas/LeadStatus'
+        statusNote: { type: string, maxLength: 1000 }
+        statusUpdatedBy: { type: [string, 'null'], description: uid de quem mudou por último. }
+        statusUpdatedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Igual a request.time (regras).
+        notify:
+          type: object
+          additionalProperties: false
+          required: [status, mode, recipients, okCount, errorCodes, at]
+          properties:
+            status:
+              $ref: '#/components/schemas/LeadNotifyStatus'
+            mode: { type: [string, 'null'], enum: [all, owner, null] }
+            recipients: { type: integer, minimum: 0 }
+            okCount: { type: integer, minimum: 0 }
+            errorCodes:
+              type: array
+              maxItems: 5
+              items: { type: string, maxLength: 16 }
+            at: { type: string, format: date-time }
+        retainUntil:
+          type: string
+          format: date-time
+          description: receivedAt + 365 dias; política de TTL do Firestore.
+
+    LeadTracking:
+      type: object
+      x-firestore-path: fluxo_lead_tracking/{leadId}
+      description: |
+        Só existe com STORE_FBCLID=true. Lido e gravado só pela Cloud Function
+        (o app não tem acesso). TTL em `expireAt` (90 dias).
+      additionalProperties: false
+      required: [fbclid, fbc, expireAt]
+      properties:
+        fbclid: { type: string, maxLength: 500 }
+        fbc:
+          type: string
+          description: fb.1.<ms de submittedAt ou receivedAt>.<fbclid>
+        expireAt: { type: string, format: date-time }
+
+    LeadMeta:
+      type: object
+      x-firestore-path: fluxo_lead_meta/{metaId}
+      description: |
+        Estado interno da função; o app não tem acesso. {metaId} = `rotation`
+        (contadores do rodízio), `day_<AAAA-MM-DD>` (qualificados do dia, fuso
+        America/Sao_Paulo) ou `hour_<AAAA-MM-DDTHH>` (avisos da hora). day_ e
+        hour_ têm TTL em `expireAt` (7 dias).
+      properties:
+        qualifiedNext: { type: integer, minimum: 0 }
+        otherNext: { type: integer, minimum: 0 }
+        qualified: { type: integer, minimum: 0 }
+        alerts: { type: integer, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+        expireAt: { type: string, format: date-time }

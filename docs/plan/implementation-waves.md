@@ -3,8 +3,10 @@
 > Specs de origem: [`docs/specs/autenticacao-multiusuario.md`](../specs/autenticacao-multiusuario.md)
 > (Fase 1, ondas 0–4b), [`docs/specs/identidade-visual.md`](../specs/identidade-visual.md)
 > (V1–V5, C1), [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6),
-> [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10)
-> e [`docs/specs/semana-do-cliente.md`](../specs/semana-do-cliente.md) (CW0–CW9).
+> [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10),
+> [`docs/specs/semana-do-cliente.md`](../specs/semana-do-cliente.md) (CW0–CW9),
+> [`docs/specs/tarefas-por-cliente-e-prazos.md`](../specs/tarefas-por-cliente-e-prazos.md) (TK0–TK6)
+> e [`docs/specs/leads-meta.md`](../specs/leads-meta.md) (LD0–LD14).
 > Este arquivo é a fonte da verdade do roadmap de ondas; a tabela do
 > `NOTES.md` espelha a coluna Status.
 
@@ -15,7 +17,7 @@ Rodam na sessão principal, nesta ordem, antes de qualquer frente paralela.
 | Passo | Entrega | Status |
 |------|---------|--------|
 | S1 | Docs da Fase 1 e config do Claude Code commitados numa branch (as worktrees nascem do último commit) | ✅ |
-| S2 | Urgente: cópia local dos dados de produção (só leitura); regras de contenção prontas e testadas, publicadas só com confirmação; backup/PITR decidido pelo dono do projeto | 🟡 |
+| S2 | Urgente: cópia local dos dados de produção (só leitura); regras de contenção prontas e testadas, publicadas só com confirmação; backup/PITR decidido pelo dono do projeto — **decidido em 2026-12-10: Blaze com backup diário agendado, na onda LD2** | 🟡 |
 | S3 | Onda 0 (abaixo) | ✅ |
 | S4 | Interfaces congeladas na spec (§9): seletores da tela de login, modo emulador, fixture de usuários de teste | ✅ |
 | S5 | Hospedagem: `public/index.html` em `public/`, Firebase Hosting com cabeçalhos de segurança, testes H01–H05, guarda-corpos da `main` ([spec](../specs/hospedagem.md)) — **antes** da frente A, porque muda o caminho do arquivo. No ar em `crm.somosvra.com.br` desde 2026-11-16; resta só apagar a cópia da Hostinger até 2026-11-23 (RH-08) | ✅ |
@@ -716,6 +718,47 @@ garante a 5500 livre ou servindo a worktree certa.
 | TK4 | Integração: juntar TK1, TK2 e TK3 numa branch, `check` + regras + E2E inteiro verdes, prints, PR com CI verde, squash merge | Manager (+ `wk3` para ajuste pequeno de teste, se precisar) | — | TK1–TK3b | — | ✅ (#48, `main` `3299921`; RTK-08 do `wk3`; E2E 63/63, regras 55/55, prints) |
 | TK5 | Publicar **só o Hosting** a partir da `main` com CI verde | Usuário confirma | — | TK4 | — | ✅ (2026-12-10, `main` `3299921`; sha256 do domínio = `main`) |
 | TK6 | Apagar as 27 tarefas da reunião da Tuva Plast em `fluxo/tasks` (§2.3): cópia em `backups/`, filtro pelos dois ids, contagem 27/1, gravação pelo MCP, leitura logo depois e 2 min depois | Manager; usuário confirma no `firebase-mcp-guard` | — | TK5 (para as ações voltarem como pendentes e serem readicionadas com o prazo certo) | — | ✅ (2026-12-10 20:12 UTC, com confirmação; cópia em `backups/`; gravação condicionada ao `updateTime` lido; 27 apagadas, 1 mantida; cliente intocado) |
+
+## Leads do Meta Ads com aviso no WhatsApp (2026-12-10)
+
+> Spec: [`docs/specs/leads-meta.md`](../specs/leads-meta.md). ADR:
+> [`0003`](../adr/0003-cloud-functions-blaze-webhook.md). Pedido do usuário em
+> 2026-12-10, validado em duas rodadas com o AISAC e com as decisões D1–D5 da
+> §8 da spec. Spec, ADR, contrato e ondas pelo manager. Execução pelos workers:
+> `wk1` (cruza várias partes), `wk2` (tarefa já mastigada) e `wk3` (ajuste
+> pequeno e isolado). **O manager revisa toda entrega**, relendo o diff e
+> rodando os testes ele mesmo. Cada onda numa worktree própria em
+> `.claude/worktrees/`, a partir da `main` com a LD0. **Primeiro backend do
+> projeto e primeira mudança de plano de cobrança**: tudo que toca produção
+> (Blaze, backup, secrets, deploy de regras, Hosting e função) é feito com o
+> usuário, com confirmação explícita, nunca por worker.
+
+| Onda | Entrega | Executor (por quê) | Revisão | Depende de | Paralela com | Esforço | Status |
+|------|---------|--------------------|---------|------------|--------------|---------|--------|
+| LD0 | Spec, ADR-0003, contrato 1.6.0 (`POST /brformsWebhook`, `Lead`, `LeadTracking`, `LeadMeta`), este plano e `NOTES.md` | Manager | — | — | — | 3 h | 🟡 (branch `docs/leads-meta-spec`, falta o PR) |
+| LD1 | **Preparação fora do código (usuário, com roteiro do manager)**: (a) conta Meta Business e WABA, **chip novo** verificado por SMS, nome "Alertas VRA", system user só com `whatsapp_business_messaging`; (b) template `novo_lead_qualificado` da §5.4 pedido como **utility, uma vez**; (c) aceite por escrito dos 4 CEOs (só a data vai ao NOTES); (d) contas e perfis dos **2 CEOs novos, Xavier e Rose** (papel `ceo`, `routine_Xavier`/`routine_Rose`), pelo `docs/how-to/adicionar-pessoa.md`; rodízio `Bruno, Julia, Xavier, Rose` (Q2 ✅); depois de criadas, `AGENTS.md` passa a dizer 6 pessoas (4 CEOs, 2 na equipe); (e) aviso de privacidade no formulário (RLD-74); (f) capturar o payload real com dados fictícios num webhook.site → `tests/fixtures/brforms/sample.json`; (g) parâmetros de URL no anúncio e, com ele no ar, um clique real com envio de teste: `site_source_name`/`placement` vazios → tirar e ficar só com os ids (Q3 ✅); Q1 ✅ (`STORE_FBCLID=true`) | Usuário (contas, chip, aceites e cliques são dele) + manager | Manager confere a fixture (sem dado real) | LD0 | LD2–LD6 | 1–2 h do usuário + **1 a 3 dias de calendário** (revisão do template, até 24 h) | ⏳ |
+| LD2 | **Blaze e guarda-corpos (produção)**: upgrade; orçamento com alertas R$ 20 e R$ 50; teto de gasto nas Cloud Functions; **backup diário agendado** (retenção 14 dias) + **restauração de teste** num banco temporário apagado depois; conta de serviço `leads-ingest` só com `roles/datastore.user`. Fecha o **S2** | Manager com o usuário (cartão e confirmações são dele; nada por worker) | — | LD0 | LD1, LD3–LD6 | 2–3 h | ⏳ |
+| LD3 | **Endurecer o front contra XSS** (RLD-80–82): `escHtml` em `subTxt` e `when`; ids seguros na leitura das listas (`isObjectList`/`parseStored`), conferido contra a cópia mais recente de `backups/` (0 descartados); E2E XE01–XE02 (`tests/e2e/xss.spec.ts`) | `wk3` (duas linhas mais um validador, isolado; o E2E segue a §7.3) | Manager | LD0 | LD1, LD2, LD4, LD5 | 2–3 h | ⏳ |
+| LD4 | **Regras** de `fluxo_leads` da §5.3 (+ deny de `fluxo_lead_tracking` e `fluxo_lead_meta` pelo catch-all) e testes LR01–LR15 em `tests/rules/` | `wk2` (regra escrita na spec, casos tabelados: mastigado) | Manager + agente `firestore-rules-auditor` | LD0 | LD1–LD3, LD5 | 2 h | ⏳ |
+| LD5 | **Cloud Function** `functions/` (§3.2): `brformsWebhook` com token, schema, mapeamento, normalização, transação idempotente com rodízio e contadores, aviso com limpeza de parâmetros e teto, log sem dado pessoal; testes LF01–LF23 (vitest + emulador do Firestore, WhatsApp simulado); `firebase.json` (functions, emulador 5001, `firestore.indexes.json` com TTL — conferir o suporte do CLI), scripts `npm` e passo no CI; fixture de exemplo fictícia até a LD1 trazer a real | `wk1` (backend novo que cruza contrato, config do Firebase, CI e testes) | Manager + agentes `code-reviewer` e `threat-modeler` | LD0 | LD1–LD4, LD6 | 6–8 h | ⏳ |
+| LD6 | **Aba Leads** (RLD-40–47, seletores da §11): item só para CEO, listener `limit(100)`, Meus/Todos, status, responsável, nota (`leadUpdate`), selo de aviso, possível repetido, `?lead=<id>`; E2E LE01–LE08 (`tests/e2e/leads.spec.ts`, leads semeados com as regras desligadas, como o Admin SDK) | `wk2` (tela e seletores congelados na spec) | Manager | LD4 (regras para o E2E) | LD5 | 4–5 h | ⏳ |
+| LD7 | **Integração**: juntar LD3–LD6; `check`, regras, testes da função e E2E inteiro verdes; revisão independente (`code-reviewer`), auditoria das regras e threat model do diff; `AGENTS.md`/`CLAUDE.md` (stack, como rodar, deploy da função); PR com CI verde e squash merge | Manager (+ `wk3` para ajuste pequeno de teste) | — | LD3–LD6 | — | 2 h | ⏳ |
+| LD8 | **Publicação (com confirmação do usuário em cada passo)**: (1) regras; (2) Hosting; (3) o usuário grava os secrets (`firebase functions:secrets:set`, valores nunca no chat); (4) deploy da função + `functions:artifacts:setpolicy`; (5) políticas de TTL; (6) roteiro da §7.4 com o payload fictício (`curl --data-binary`), reenvio e um lead real do time; (7) URL no BRForms | Usuário confirma; manager executa | — | LD1, LD2, LD7 | — | 2 h | ⏳ |
+| LD9 | **Uma semana de observação**: avisos chegando, selos, custo no faturamento, logs sem dado pessoal; ajustes; `NOTES.md` | Manager + usuário | — | LD8 | — | 1 h + acompanhamento | ⏳ |
+
+**MVP (LD0–LD9): ~23–28 h de trabalho**, mais 1 a 3 dias de calendário na
+Meta. O caminho crítico é LD1 (template aprovado) e LD2 (Blaze e backup) →
+LD8. LD3–LD6 rodam em paralelo enquanto isso.
+
+**Fase 2 (detalhar a spec antes, depois de 1 semana em uso; spec §10)**:
+
+| Onda | Entrega | Status |
+|------|---------|--------|
+| LD10 | Reenvio de aviso (cron), webhook de status da Meta (`X-Hub-Signature-256`), resumo diário só com pendência | ⏸ |
+| LD11 | `fluxo_lead_keys` com HMAC-SHA256 + `keyVersion`, mesma retenção do lead | ⏸ |
+| LD12 | "Virar oportunidade" → `fluxo_deals` com `source: meta_ads` | ⏸ |
+| LD13 | Paginação e filtro de status no servidor (índice composto) | ⏸ |
+| LD14 | CAPI `QualifiedLead` (só se Q1 = sim) | ⏸ |
 
 ## Notas de execução
 
