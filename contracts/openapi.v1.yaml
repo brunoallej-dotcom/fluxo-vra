@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.4.0
+  version: 1.5.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O Fluxo não tem API HTTP própria: o navegador fala direto com o Cloud
@@ -245,6 +245,13 @@ components:
         fromMeetingId:
           type: integer
           description: id da reunião de cliente que originou a tarefa.
+        fromPlanText:
+          type: string
+          description: >-
+            Texto da ação do plano de ação (Meeting.actionPlan[].text) que
+            originou a tarefa. Desde a v1.5.0 (aditivo, opcional); tarefas
+            antigas do plano são reconhecidas pelo título. Spec:
+            docs/specs/tarefas-por-cliente-e-prazos.md §4.2.
         legacyId:
           type: integer
           description: id da tarefa no formato antigo (client.tasks), para migração idempotente.
@@ -450,7 +457,10 @@ components:
           type: string
         added:
           type: boolean
-          description: true quando o item já virou tarefa.
+          description: >-
+            true quando o item virou tarefa. Desde a v1.5.0 o app continua
+            gravando o campo, mas não o lê: o item conta como adicionado só se
+            existe a tarefa dele (Task.fromPlanText ou título igual ao texto).
 
     DealStage:
       type: string
