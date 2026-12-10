@@ -694,6 +694,29 @@ garante a 5500 livre ou servindo a worktree certa.
   números e copia o texto para a IA.
 - **Goal command**: manual (passos de produção ficam fora do goal loop).
 
+## Tarefas por cliente e prazos do plano de ação (2026-12-10)
+
+> Spec: [`docs/specs/tarefas-por-cliente-e-prazos.md`](../specs/tarefas-por-cliente-e-prazos.md).
+> Pedido do usuário em 2026-12-10, com as decisões da §8 da spec. Spec,
+> contrato e ondas pelo manager (Claude Code); execução pelos workers no
+> perfil definido pelo usuário: `wk1` (tarefa que cruza várias partes), `wk2`
+> (tarefa já mastigada) e `wk3` (só ajuste pequeno e isolado, nunca feature
+> inteira). **O manager revisa toda entrega**, relendo o diff e rodando os
+> testes ele mesmo. Cada onda numa worktree própria em `.claude/worktrees/`,
+> criada pelo manager a partir da `main` com a TK0. Sem mudança de regras do
+> Firestore: a publicação é só do Hosting.
+
+| Onda | Entrega | Executor (por quê) | Revisão | Depende de | Paralela com | Status |
+|------|---------|--------------------|---------|------------|--------------|--------|
+| TK0 | Spec, contrato 1.5.0 (`Task.fromPlanText`), este plano e `NOTES.md` | Manager | — | — | — | ⏳ |
+| TK1 | Aba Tarefas em blocos por cliente + filtro "Cliente" (§2.1, §3.2): `#tkClient`, `tasksFilter.client`, `tkCollapsed`, `toggleTaskGroup`, `renderTasks`, CSS (`public/index.html`) | `wk2` (marcação e regras já escritas na spec: tarefa mastigada; mexe só na aba Tarefas) | Manager | TK0 | TK2, TK3a | ⏳ |
+| TK2 | Prazos do plano (§2.2, §4.1): `hsPlanDueDate`, regex do prazo, "adicionada" calculado, `fromPlanText`, os três caminhos de adicionar (aba Reuniões, bolinha, modal) com responsável, prompt (`public/index.html`) | `wk1` (cruza a aba Reuniões, o modal de reunião, a lista global de tarefas e o contrato) | Manager | TK0 | TK1, TK3a | ⏳ |
+| TK3a | Helper do E2E `tests/e2e/support/tasks.ts`: semear `fluxo/tasks`, semear cliente com reunião e plano, ler `fluxo/tasks` (reusa `seedStoredDoc`/`readStoredDoc`) | `wk3` (arquivo pequeno e isolado; só edita, o manager roda) | Manager | TK0 | TK1, TK2 | ⏳ |
+| TK3b | E2E TKE01–TKE10 (`tests/e2e/tasks.spec.ts`), contra os seletores congelados da §9 | `wk2` (casos tabelados na §7: mastigado) | Manager | TK1, TK3a | TK2 | ⏳ |
+| TK4 | Integração: juntar TK1, TK2 e TK3 numa branch, `check` + regras + E2E inteiro verdes, prints, PR com CI verde, squash merge | Manager (+ `wk3` para ajuste pequeno de teste, se precisar) | — | TK1–TK3b | — | ⏳ |
+| TK5 | Publicar **só o Hosting** a partir da `main` com CI verde | Usuário confirma | — | TK4 | — | ⏳ |
+| TK6 | Apagar as 27 tarefas da reunião da Tuva Plast em `fluxo/tasks` (§2.3): cópia em `backups/`, filtro pelos dois ids, contagem 27/1, gravação pelo MCP, leitura logo depois e 2 min depois | Manager; usuário confirma no `firebase-mcp-guard` | — | TK5 (para as ações voltarem como pendentes e serem readicionadas com o prazo certo) | — | ⏳ |
+
 ## Notas de execução
 
 - Ondas sequenciais rodam na sessão principal, uma branch/PR por onda

@@ -104,7 +104,11 @@ Leia antes de começar; atualize antes de encerrar.
   acompanhar"). `active` de topo na ficha, garantido pela regra (contrato
   1.4.0). **No ar desde 2026-12-08** (CW10d), da `main` `715e7d7` (#45),
   com confirmação do usuário: regras primeiro, depois o Hosting.
-- **Próximo passo**: acompanhar o primeiro acesso dos 3 (quem vir "acesso
+- **Tarefas por cliente e prazos do plano (desde 2026-12-10)**: spec
+  [`docs/specs/tarefas-por-cliente-e-prazos.md`](docs/specs/tarefas-por-cliente-e-prazos.md),
+  ondas TK0–TK6 (blocos por cliente, prazo por ação, apagar as 27 tarefas da
+  Tuva Plast depois da publicação).
+- **Próximo passo**: ondas TK1–TK3 com os workers; acompanhar o primeiro acesso dos 3 (quem vir "acesso
   ainda não liberado" → conferir `fluxo_users/{uid}`); S2 — backup diário
   gratuito via GitHub Actions (spec a escrever); RH-08 até 2026-11-23.
 
@@ -178,6 +182,18 @@ Semana do Cliente ([spec](docs/specs/semana-do-cliente.md)) — Leva 1:
 | CW10a–c | Leva 1.1: "Excluir" só CEO (regras, tela, E2E) | `wk2`, `wk1`, `wk2` | Manager | ✅ (E2E 53/53, regras 55/55) |
 | CW10d | PR, merge e publicar (regras antes do Hosting) | Manager + usuário confirma | — | ✅ (no ar, `715e7d7`) |
 | CW8–CW9 | Leva 2: objetivos e rotina editáveis; aviso no Dashboard e exportação | — | — | ⏸ |
+
+Tarefas por cliente e prazos do plano ([spec](docs/specs/tarefas-por-cliente-e-prazos.md)):
+
+| Onda | Entrega | Executor | Revisão | Status |
+|------|---------|----------|---------|--------|
+| TK0 | Spec, contrato 1.5.0, plano | Manager | — | ⏳ |
+| TK1 | Aba Tarefas em blocos por cliente + filtro | `wk2` | Manager | ⏳ |
+| TK2 | Prazos do plano de ação (data por ação, "adicionada" calculado) | `wk1` | Manager | ⏳ |
+| TK3a–b | Helper e E2E TKE01–TKE10 | `wk3`, `wk2` | Manager | ⏳ |
+| TK4 | Integração, PR e merge | Manager | — | ⏳ |
+| TK5 | Publicar só o Hosting | Usuário confirma | — | ⏳ |
+| TK6 | Apagar as 27 tarefas da reunião da Tuva Plast (com cópia) | Manager + usuário confirma | — | ⏳ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
@@ -292,6 +308,23 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-10 — Tarefas por cliente e prazos do plano: spec e ondas
+
+- Pedido do usuário: (1) aba Tarefas separada por cliente; (2) "Adicionar às
+  tarefas" do plano de ação respeitar o prazo de cada ação (hoje põe tudo no
+  dia em que clicou); (3) apagar "as 25 tarefas". Delegação de aprovações dos
+  workers por 8h.
+- Lido em produção (só leitura, MCP): `fluxo/tasks` tem **28** tarefas, 27 da
+  reunião da Tuva Plast (`fromMeetingId` 1796917430740349) e 1 do Bruno sem
+  cliente. O plano da reunião tem as 27 ações com `added: true`; `c.tasks`
+  vazio (a migração legada não recria nada).
+- Achado no código: apagar uma tarefa do plano não a devolve ao plano (o
+  `added` fica `true`). A spec troca por "adicionada = a tarefa existe", o que
+  também permite readicionar as 27 com o prazo certo depois do item 3.
+- Decisões do usuário: apagar as 27 da Tuva e manter a do Bruno; blocos por
+  cliente + filtro; prazo sem data → dia em que adicionou; prazo vencido →
+  mantém a data.
 
 ### 2026-12-08 — Semana do Cliente: botão "Excluir" (Leva 1.1)
 
