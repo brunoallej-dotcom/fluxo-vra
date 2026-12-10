@@ -187,11 +187,11 @@ Tarefas por cliente e prazos do plano ([spec](docs/specs/tarefas-por-cliente-e-p
 
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
-| TK0 | Spec, contrato 1.5.0, plano | Manager | — | ⏳ |
-| TK1 | Aba Tarefas em blocos por cliente + filtro | `wk2` | Manager | ⏳ |
-| TK2 | Prazos do plano de ação (data por ação, "adicionada" calculado) | `wk1` | Manager | ⏳ |
-| TK3a–b | Helper e E2E TKE01–TKE10 | `wk3`, `wk2` | Manager | ⏳ |
-| TK4 | Integração, PR e merge | Manager | — | ⏳ |
+| TK0 | Spec, contrato 1.5.0, plano | Manager | — | ✅ (#47) |
+| TK1 | Aba Tarefas em blocos por cliente + filtro | `wk2` | Manager | ✅ |
+| TK2 | Prazos do plano de ação (data por ação, "adicionada" calculado) | `wk1` | Manager | ✅ |
+| TK3a–b | Helper e E2E TKE01–TKE10 | `wk3`, `wk2` | Manager | ✅ |
+| TK4 | Integração (+ RTK-08 pelo `wk3`), PR e merge | Manager | — | 🟡 E2E 63/63, regras 55/55; PR |
 | TK5 | Publicar só o Hosting | Usuário confirma | — | ⏳ |
 | TK6 | Apagar as 27 tarefas da reunião da Tuva Plast (com cópia) | Manager + usuário confirma | — | ⏳ |
 
@@ -325,6 +325,17 @@ Detalhes e propostas na spec, §8.
 - Decisões do usuário: apagar as 27 da Tuva e manter a do Bruno; blocos por
   cliente + filtro; prazo sem data → dia em que adicionou; prazo vencido →
   mantém a data.
+- Execução: `wk2` TK1 (blocos) e TK3b (E2E), `wk1` TK2 (prazos), `wk3` TK3a
+  (helper) e a correção RTK-08. O manager leu cada diff antes de aprovar o
+  commit. Os workers estavam com sandbox somente leitura: cada `apply_patch` e
+  cada `git commit` chega ao manager como pedido delegado. Na primeira tentativa
+  `wk2` e `wk3` acharam que não podiam editar, e o `wk1` pediu permissão ampla
+  (vai para o terminal do usuário, que aprovou sem querer; as edições dele
+  continuaram chegando ao manager). Na próxima rodada, dizer isso já na tarefa.
+- Integração: os E2E TKE01/TKE04 acharam que a aba Tarefas não se redesenhava
+  quando tarefas ou clientes chegavam do banco (já era assim antes); virou o
+  RTK-08. Depois: TKE 10/10, E2E inteiro 63/63, regras 55/55, prints claro e
+  escuro conferidos.
 
 ### 2026-12-08 — Semana do Cliente: botão "Excluir" (Leva 1.1)
 

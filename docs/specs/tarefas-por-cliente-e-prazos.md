@@ -59,6 +59,12 @@ regras do Firestore.
   ("Nenhuma tarefa encontrada"), sem blocos.
 - **RTK-07** — Nome do cliente sempre com `escHtml`. Nada muda no formato dos
   dados nem nas gravações.
+- **RTK-08** (acrescentado na TK4, 2026-12-10) — Se a aba Tarefas estiver
+  aberta, ela é redesenhada quando chegam do banco tarefas ou clientes
+  (`tasksRefreshIfVisible()` nos listeners de `fluxo/tasks` e
+  `fluxo_clients`). Antes só a Dashboard e o Health Score se atualizavam; quem
+  abria a aba logo depois de entrar via a lista vazia ou sem os blocos até
+  mexer num filtro (achado pelos E2E TKE01 e TKE04).
 
 ### 2.2 Prazos do plano de ação (Health Score → cliente → Reuniões)
 
