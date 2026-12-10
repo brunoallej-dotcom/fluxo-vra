@@ -2783,6 +2783,7 @@ function syncFromFirebase() {
       localStorage.setItem('fluxo_tasks', JSON.stringify(tasks));
       renderDashboard();
       hsRefreshIfVisible();
+      tasksRefreshIfVisible();
     }
     // Só o servidor (ou um documento real) libera a migração legada: um snapshot vazio
     // vindo do cache faria a migração regravar o cache local velho por cima do banco.
@@ -2812,6 +2813,7 @@ function syncFromFirebase() {
     _clientsLoaded = true;
     hsPersist();
     hsRefreshIfVisible();
+    tasksRefreshIfVisible();
     smRefreshViews();
     cwRefreshIfVisible();
     hsMigrateWhenReady();
@@ -5916,6 +5918,11 @@ function setTaskFilter(key, val, btn){
   tasksFilter[key] = val;
   if(key==='owner') document.querySelectorAll('#tkOwnerSeg button').forEach(b=>b.classList.toggle('active', b===btn));
   renderTasks();
+}
+
+function tasksRefreshIfVisible(){
+  const page = document.getElementById('page-tarefas');
+  if(page && page.classList.contains('active')) renderTasks();
 }
 
 function renderTasks(){
