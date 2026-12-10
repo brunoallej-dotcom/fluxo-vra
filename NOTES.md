@@ -123,7 +123,9 @@ Leia antes de começar; atualize antes de encerrar.
   oficiais e threat model) e revisada pela "Sexta-feira"; decisões D1–D5 do
   usuário na §8 da spec. Ondas LD0–LD9 (MVP, ~23–28 h + 1 a 3 dias na Meta);
   LD10–LD14 na fase 2.
-- **Próximo passo**: PR da LD0; depois LD1 (usuário: Meta, chip, template,
+- **Pausa (2026-12-10)**: o usuário pediu para não fazer nada fora desta
+  sessão por enquanto. LD0 na `main` (#50); LD3 (XSS) feita na sessão.
+- **Próximo passo**: PR da LD3; depois LD1 (usuário: Meta, chip, template,
   CEOs novos, payload real) e LD2 (Blaze e backup, fecha o S2) em paralelo
   com LD3–LD6 nos workers. Ainda: alguém apertar "Adicionar às tarefas" na
   reunião da Tuva Plast.
@@ -215,10 +217,10 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
-| LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | 🟡 (falta o PR) |
+| LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | ✅ (#50) |
 | LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | ⏳ |
 | LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
-| LD3 | XSS: escapes e ids seguros na leitura + E2E | `wk3` | Manager | ⏳ |
+| LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
 | LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |
 | LD5 | Cloud Function `brformsWebhook` + LF01–LF23 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
 | LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ⏳ |
@@ -345,6 +347,20 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-10 (fim da noite) — LD3: endurecimento contra XSS
+
+- Usuário pausou tudo que é fora da sessão (Meta, Blaze, contas, workers) e
+  pediu a LD3 aqui. Feito pelo manager na branch `fix/ld3-xss-hardening`:
+  escapes em 7 pontos (2 da spec, 5 achados na varredura e nos E2E), datas
+  só formatadas se válidas, link do Meet só `http(s)`, prioridade como
+  classe só com valor conhecido, ids validados na leitura (número nas
+  listas, texto seguro na rotina) no banco e no cache local.
+- Revisão independente (`code-reviewer`): 2 bloqueantes (`hsFmtDate` cru em
+  contratos/pagamentos/CS; duração crua no relatório) e 6 menores, todos
+  corrigidos; XE02b conferido falhando com o código antigo.
+- Regras 55/55, E2E 68/68; validador sobre os backups locais: 306 itens, 0
+  descartados. Nada publicado.
 
 ### 2026-12-10 (noite) — Leads do Meta Ads: validação, spec e ondas
 
