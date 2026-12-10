@@ -872,6 +872,11 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); mi
 .tk-table { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 1px 2px rgba(27,33,22,0.04); }
 .tk-row { display:grid; grid-template-columns:28px minmax(0,1fr) 100px 120px 120px 70px 108px 28px; align-items:center; gap:14px; padding:14px 18px; border-top:1px solid var(--border); }
 .tk-row.tk-head { border-top:none; padding:14px 18px; font-size:12.5px; color:var(--text2); }
+.tk-group-head { width:100%; display:flex; align-items:center; gap:10px; padding:12px 18px; border:0; border-top:1px solid var(--border); background:var(--bg2); color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.tk-group-head::before { content:'▾'; color:var(--text2); }
+.tk-group-head[aria-expanded="false"]::before { content:'▸'; }
+.tk-group-name { font-weight:700; }
+.tk-group-count { padding:2px 8px; border:1px solid var(--border); border-radius:999px; color:var(--text2); font-size:12px; }
 .tk-row .c, .tk-head .c { text-align:center; display:flex; justify-content:center; }
 .tk-main { min-width:0; cursor:pointer; }
 .tk-title { font-size:14.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1770,6 +1775,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
       <select class="sel" id="tkPrio" onchange="setTaskFilter('prio',this.value)">
         <option value="all">Prioridade</option><option value="urgent">Urgente</option><option value="medium">Mediano</option><option value="calm">Tranquilo</option>
       </select>
+      <select class="sel" id="tkClient" data-testid="tk-client-filter" onchange="setTaskFilter('client',this.value)"></select>
       <span class="tb-label">Responsável</span>
       <div class="seg" id="tkOwnerSeg"></div>
     </div>
@@ -5899,7 +5905,13 @@ function renderMonthPanel(){
 }
 
 // ─── TASKS LIST ───────────────────────────────────────────────────────────────
-const tasksFilter = {status:'all', prio:'all', owner:'all'};
+const tasksFilter = {status:'all', prio:'all', owner:'all', client:'all'};
+const tkCollapsed = new Set();
+function toggleTaskGroup(key){
+  if(tkCollapsed.has(key)) tkCollapsed.delete(key);
+  else tkCollapsed.add(key);
+  renderTasks();
+}
 function setTaskFilter(key, val, btn){
   tasksFilter[key] = val;
   if(key==='owner') document.querySelectorAll('#tkOwnerSeg button').forEach(b=>b.classList.toggle('active', b===btn));
@@ -5908,11 +5920,18 @@ function setTaskFilter(key, val, btn){
 
 function renderTasks(){
   const search = ((document.getElementById('searchInput')||{}).value||'').toLowerCase();
+  const sortedClients = [...clients].sort((a,b)=>a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+  if(tasksFilter.client!=='all' && tasksFilter.client!=='none' && !sortedClients.some(c=>String(c.id)===tasksFilter.client)) tasksFilter.client='all';
+  const clientSelect = document.getElementById('tkClient');
+  clientSelect.innerHTML = '<option value="all">Cliente</option><option value="none">Sem cliente</option>' + sortedClients.map(c=>`<option value="${escHtml(String(c.id))}">${escHtml(c.name)}</option>`).join('');
+  clientSelect.value = tasksFilter.client;
   let filtered = [...tasks];
   if(tasksFilter.status==='pending') filtered=filtered.filter(t=>!t.done);
   else if(tasksFilter.status==='done') filtered=filtered.filter(t=>t.done);
   if(tasksFilter.prio!=='all') filtered=filtered.filter(t=>t.priority===tasksFilter.prio);
   if(tasksFilter.owner!=='all') filtered=filtered.filter(t=>t.owner===tasksFilter.owner);
+  if(tasksFilter.client==='none') filtered=filtered.filter(t=>!t.clientId || !hsGet(t.clientId));
+  else if(tasksFilter.client!=='all') filtered=filtered.filter(t=>hsGet(t.clientId) && String(t.clientId)===tasksFilter.client);
   if(search) filtered=filtered.filter(t=>t.title.toLowerCase().includes(search)||(t.desc||'').toLowerCase().includes(search));
   filtered.sort((a,b)=>{
     if(a.done !== b.done) return a.done ? 1 : -1;
@@ -5920,7 +5939,26 @@ function renderTasks(){
     return po[a.priority]-po[b.priority]||(a.date||'').localeCompare(b.date||'');
   });
   const container = document.getElementById('tasksList');
-  container.innerHTML = filtered.length ? filtered.map(buildTaskTableRow).join('') : `<div class="empty-state"><div class="empty-state-text">Nenhuma tarefa encontrada</div></div>`;
+  const groups = new Map();
+  filtered.forEach(t=>{
+    const client = t.clientId && hsGet(t.clientId);
+    const key = client ? String(client.id) : 'none';
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  });
+  const groupClients = sortedClients.filter(c=>groups.has(String(c.id))).map(c=>({id:String(c.id), name:c.name}));
+  if(groups.has('none')) groupClients.push({id:'none', name:'Sem cliente'});
+  container.innerHTML = filtered.length ? groupClients.map(c=>{
+    const collapsed = tkCollapsed.has(c.id);
+    const id = escHtml(c.id);
+    return `<div class="tk-group" data-testid="tk-group" data-client-id="${id}">
+      <button type="button" class="tk-group-head" data-testid="tk-group-head" aria-expanded="${!collapsed}" onclick="toggleTaskGroup('${id}')">
+        <span class="tk-group-name">${escHtml(c.name)}</span>
+        <span class="tk-group-count" data-testid="tk-group-count">${groups.get(c.id).length}</span>
+      </button>
+      <div class="tk-group-rows"${collapsed ? ' hidden' : ''}>${groups.get(c.id).map(buildTaskTableRow).join('')}</div>
+    </div>`;
+  }).join('') : `<div class="empty-state"><div class="empty-state-text">Nenhuma tarefa encontrada</div></div>`;
   renderTimeMetric();
 }
 
