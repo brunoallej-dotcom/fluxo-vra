@@ -181,7 +181,8 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - `failed`: todos falharam;
   - `capped`;
   - `not_qualified`;
-  - `no_recipients`.
+  - `no_recipients`;
+  - `duplicate_contact` (o mesmo contato já gerou aviso nas últimas 24 h).
 
   Junto vão `mode`, `recipients`, `okCount`, `errorCodes` (códigos da Meta,
   no máximo 5) e `at`. Ver o selo do RLD-45.
@@ -526,7 +527,8 @@ Só existe com `STORE_FBCLID=true`. Campos: `fbclid` (≤ 500), `fbc`,
 | Documento | Campos |
 |---|---|
 | `rotation` | `qualifiedNext` (int), `otherNext` (int), `updatedAt` |
-| `day_<AAAA-MM-DD>` | `qualified` (int), `expireAt` |
+| `day_<AAAA-MM-DD>` | `qualified` (int), `alerts` (int, avisos reservados no dia), `expireAt` |
+| `contact_v1_<HMAC>` | `expireAt` (+24 h). Marcador do contato que já gerou aviso (HMAC-SHA256 do telefone normalizado, ou do e-mail na falta dele, com `CONTACT_HMAC_KEY`; 32 bytes aleatórios em base64url sem padding). Chave ausente ou inválida: o lead é gravado e os avisos ficam suspensos |
 | `hour_<AAAA-MM-DDTHH>` | `alerts` (int), `expireAt` |
 
 O índice do rodízio é `next % donosAtivos.length`, sempre sobre a lista de
@@ -684,6 +686,10 @@ Regras da Meta que valem aqui:
 | LF26 | faturamento bom com momento "Estou estruturando o negócio e ainda não vendo." e, noutro caso, início "Depois de 90 dias." | `false` nos dois |
 | LF27 | pergunta de faturamento renomeada, e noutro caso a de momento renomeada (resto bom) | `false` com `mappingOk: false`; `true` (não bloqueia) |
 | LF28 | mesmas respostas com acento, maiúsculas, espaço e ponto final diferentes | mesmo resultado |
+| LF29 | 101º aviso no dia (`ALERT_MAX_PER_DAY` padrão e configurado) | nenhum envio; `capped` |
+| LF30 | mesmo telefone em 2 leads dentro de 24 h (inclusive em paralelo) e depois de expirar | 2º gravado sem aviso, `duplicate_contact`; após 24 h avisa de novo |
+| LF31 | lead sem telefone válido, só e-mail | a janela de 24 h usa o HMAC do e-mail |
+| LF32 | manifesto da função | concorrência 8, 512 MiB, 15 s, `maxInstances` 2 |
 
 ### 7.3 Ponta a ponta — `tests/e2e/leads.spec.ts` e `tests/e2e/xss.spec.ts`
 

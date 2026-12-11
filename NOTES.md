@@ -222,7 +222,7 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
 | LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
 | LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |
-| LD5 | Cloud Function `brformsWebhook` + LF01–LF28 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
+| LD5 | Cloud Function `brformsWebhook` + LF01–LF32 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
 | LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ⏳ |
 | LD7 | Integração, revisão, PR | Manager | — | ⏳ |
 | LD8 | Publicar regras, Hosting, secrets, função, TTL; teste real | Usuário confirma | — | ⏳ |
