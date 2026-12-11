@@ -28,6 +28,7 @@ const config: IngestConfig = {
   alerts: {
     allMaxPerDay: 10,
     maxPerHour: 20,
+    maxPerDay: 100,
     recipients: new Map([['OwnerB', '55' + '11' + '90000' + '0001']]),
   },
 };
@@ -203,12 +204,12 @@ function connected(send: typeof fetch, runtimeConfig: IngestConfig = alertConfig
   return { request, logs };
 }
 
-async function seedCount(kind: 'day' | 'hour', count: number) {
+async function seedCount(kind: 'day' | 'hour', counts: Record<string, number>) {
   const time = (await meta.doc('rotation').get()).readTime.toMillis();
   const buckets = new Set([time, time + 60_000].map(value => alertBuckets(new Date(value))[kind]));
   for (const bucket of buckets) {
     await meta.doc(bucket).set({
-      [kind === 'day' ? 'qualified' : 'alerts']: count,
+      ...counts,
       expireAt: Timestamp.fromMillis(time + 7 * dayMs),
     });
   }
@@ -304,7 +305,7 @@ it('P4 logs the authenticated slot without logging either credential', async () 
 
 it('LF11 sends the 11th lead only to its owner', async () => {
   await seedOwners();
-  await seedCount('day', 10);
+  await seedCount('day', { qualified: 10 });
   const send = vi.fn<typeof fetch>(async () => accepted());
   const { request } = connected(send);
   expect(await request('notify-owner')).toBe(204);
@@ -327,7 +328,7 @@ it('LF11 extra counts organic intake and still sends the 10th qualified lead to 
     mode: 'all', status: 'sent', recipients: 3,
   });
   const counters = (await meta.get()).docs;
-  for (const [prefix, field] of [['day_', 'qualified'], ['hour_', 'alerts']] as const) {
+  for (const [prefix, field] of [['day_', 'qualified'], ['day_', 'alerts'], ['hour_', 'alerts']] as const) {
     const total = counters.filter(doc => doc.id.startsWith(prefix))
       .reduce((count, doc) => count + Number(doc.get(field)), 0);
     expect(total).toBe(10);
@@ -336,12 +337,38 @@ it('LF11 extra counts organic intake and still sends the 10th qualified lead to 
 
 it('LF12 caps the 21st alert in an hour without dropping the lead', async () => {
   await seedOwners();
-  await seedCount('hour', 20);
+  await seedCount('hour', { alerts: 20 });
   const send = vi.fn(sendAccepted);
   const { request } = connected(send);
   expect(await request('hourly-cap')).toBe(204);
   expect(send).not.toHaveBeenCalled();
   expect((await leads.doc('brf_hourly-cap').get()).get('notify')).toMatchObject({ status: 'capped', recipients: 0 });
+});
+
+it.each([
+  { limit: 100, configured: undefined },
+  { limit: 2, configured: '2' },
+])('LF29 allows exactly $limit daily alerts even when earlier leads did not send', async ({ limit, configured }) => {
+  await seedOwners();
+  await seedCount('day', { qualified: 150, alerts: limit - 1 });
+  stubIngestParams();
+  vi.stubEnv('ALERT_MAX_PER_DAY', configured);
+  try {
+    const send = vi.fn(sendAccepted);
+    const { request } = connected(send, readIngestConfig());
+    expect(await request('last-daily-alert')).toBe(204);
+    expect(await request('daily-cap')).toBe(204);
+    const last = await leads.doc('brf_last-daily-alert').get();
+    expect(last.get('notify')).toMatchObject({ status: 'sent', mode: 'owner' });
+    expect((await leads.doc('brf_daily-cap').get()).data()).toMatchObject({
+      formQualified: true, status: 'new', notify: { status: 'capped', recipients: 0 },
+    });
+    expect(send).toHaveBeenCalledOnce();
+    const day = alertBuckets(last.get('receivedAt').toDate()).day;
+    expect((await meta.doc(day).get()).data()).toMatchObject({ qualified: 152, alerts: limit });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 it('LF13 assigns weak leads without any WhatsApp send', async () => {
@@ -451,20 +478,26 @@ it('LF20 logs only an allowlisted error code and answers 503 on a write failure'
 });
 
 
-it.each([
-  ['ALERT_RECIPIENTS', '{'],
-  ['ALERT_ALL_MAX_PER_DAY', '-1'],
-  ['ALERT_MAX_PER_HOUR', '20oops'],
-  ['STORE_FBCLID', 'unknown'],
-])('accepts an intake when %s is invalid and logs only the config code', async (name, value) => {
-  await seedOwners();
+function stubIngestParams() {
   vi.stubEnv('FIELD_MAP', JSON.stringify(defaultFieldMap));
   vi.stubEnv('QUALIFY_RULES', JSON.stringify(defaultQualifyRules));
   vi.stubEnv('LEAD_OWNERS', 'OwnerB');
   vi.stubEnv('ALERT_RECIPIENTS', JSON.stringify(Object.fromEntries(phones)));
   vi.stubEnv('ALERT_ALL_MAX_PER_DAY', '10');
   vi.stubEnv('ALERT_MAX_PER_HOUR', '20');
+  vi.stubEnv('ALERT_MAX_PER_DAY', undefined);
   vi.stubEnv('STORE_FBCLID', 'false');
+}
+
+it.each([
+  ['ALERT_RECIPIENTS', '{'],
+  ['ALERT_MAX_PER_DAY', '-1'],
+  ['ALERT_ALL_MAX_PER_DAY', '-1'],
+  ['ALERT_MAX_PER_HOUR', '20oops'],
+  ['STORE_FBCLID', 'unknown'],
+])('accepts an intake when %s is invalid and logs only the config code', async (name, value) => {
+  await seedOwners();
+  stubIngestParams();
   vi.stubEnv(name, value);
   try {
     const send = vi.fn(sendAccepted);

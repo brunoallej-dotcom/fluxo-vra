@@ -76,13 +76,16 @@ export async function ingestLead(
     const dailyRef = meta.doc(buckets.day);
     const hourlyRef = meta.doc(buckets.hour);
     let dailyQualified = 0;
+    let dailyAlerts = 0;
     let hourlyAlerts = 0;
     if (lead.formQualified) {
       const [daily, hourly] = await Promise.all([tx.get(dailyRef), tx.get(hourlyRef)]);
       dailyQualified = counter(daily.get('qualified')) + 1;
+      dailyAlerts = counter(daily.get('alerts'));
       hourlyAlerts = counter(hourly.get('alerts'));
     }
-    const plan = planNotification(lead.formQualified, owner, owners, dailyQualified, hourlyAlerts, config.alerts);
+    const counts = { dailyQualified, dailyAlerts, hourlyAlerts };
+    const plan = planNotification(lead.formQualified, owner, owners, counts, config.alerts);
 
     if (owner) {
       tx.set(rotationRef, {
@@ -92,8 +95,11 @@ export async function ingestLead(
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
-    if (lead.formQualified) tx.set(dailyRef, { qualified: dailyQualified, expireAt: expiry(7) });
-    if (plan.phones.length) tx.set(hourlyRef, { alerts: hourlyAlerts + 1, expireAt: expiry(7) });
+    const hasAlert = plan.phones.length > 0;
+    if (lead.formQualified) {
+      tx.set(dailyRef, { qualified: dailyQualified, alerts: dailyAlerts + Number(hasAlert), expireAt: expiry(7) });
+    }
+    if (hasAlert) tx.set(hourlyRef, { alerts: hourlyAlerts + 1, expireAt: expiry(7) });
 
     tx.create(doc, {
       ...lead,

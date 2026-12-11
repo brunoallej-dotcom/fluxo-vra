@@ -9,6 +9,7 @@ export interface LeadOwner {
 export interface AlertConfig {
   allMaxPerDay: number;
   maxPerHour: number;
+  maxPerDay: number;
   recipients: ReadonlyMap<string, string>;
   configurationError?: 'invalid_config';
 }
@@ -34,8 +35,7 @@ export function planNotification(
   qualified: boolean,
   owner: LeadOwner | null,
   activeOwners: readonly LeadOwner[],
-  dailyQualified: number,
-  hourlyAlerts: number,
+  counts: { dailyQualified: number; dailyAlerts: number; hourlyAlerts: number },
   config: AlertConfig,
 ): NotificationPlan {
   const skipped = (status: NotifyStatus, mode: NotifyMode | null = null): NotificationPlan => ({
@@ -47,12 +47,12 @@ export function planNotification(
   if (!owner) return skipped('no_recipients');
   if (!qualified) return skipped('not_qualified');
 
-  const mode = dailyQualified <= config.allMaxPerDay ? 'all' : 'owner';
+  const mode = counts.dailyQualified <= config.allMaxPerDay ? 'all' : 'owner';
   const phones = [...new Set((mode === 'all' ? activeOwners : [owner])
     .map(({ personId }) => config.recipients.get(personId))
     .filter((phone): phone is string => phone !== undefined && /^55\d{10,11}$/.test(phone)))];
   if (!phones.length) return skipped('no_recipients', mode);
-  if (hourlyAlerts >= config.maxPerHour) return skipped('capped', mode);
+  if (counts.hourlyAlerts >= config.maxPerHour || counts.dailyAlerts >= config.maxPerDay) return skipped('capped', mode);
 
   return {
     // If processing stops after commit, the lead remains visible with a failed alert.

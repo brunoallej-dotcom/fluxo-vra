@@ -16,8 +16,10 @@ const qualification = defineString('QUALIFY_RULES', { default: JSON.stringify(de
 const owners = defineString('LEAD_OWNERS', { default: 'Bruno,Julia,Xavier,Rose' });
 const defaultAllMaxPerDay = 10;
 const defaultMaxPerHour = 20;
+const defaultMaxPerDay = 100;
 const allMax = defineInt('ALERT_ALL_MAX_PER_DAY', { default: defaultAllMaxPerDay });
 const maxHourly = defineInt('ALERT_MAX_PER_HOUR', { default: defaultMaxPerHour });
+const maxDaily = defineInt('ALERT_MAX_PER_DAY', { default: defaultMaxPerDay });
 const storeFbclid = defineString('STORE_FBCLID', { default: 'true' });
 const phoneNumberId = defineString('WHATSAPP_PHONE_NUMBER_ID', { default: '' });
 const templateName = defineString('WHATSAPP_TEMPLATE_NAME', { default: 'novo_lead_qualificado' });
@@ -72,6 +74,7 @@ function readAlertConfig(tracking: string): AlertConfig {
     if (tracking !== 'true' && tracking !== 'false') invalidConfig();
     const allMaxPerDay = readAlertLimit(allMax.name, defaultAllMaxPerDay);
     const maxPerHour = readAlertLimit(maxHourly.name, defaultMaxPerHour);
+    const maxPerDay = readAlertLimit(maxDaily.name, defaultMaxPerDay);
     const recipients = new Map<string, string>();
     for (const [personId, phone] of Object.entries(jsonObject(alertRecipients.value() || '{}'))) {
       if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(personId) || typeof phone !== 'string' || !/^55\d{10,11}$/.test(phone)) {
@@ -79,10 +82,10 @@ function readAlertConfig(tracking: string): AlertConfig {
       }
       recipients.set(personId, phone);
     }
-    return { allMaxPerDay, maxPerHour, recipients };
+    return { allMaxPerDay, maxPerHour, maxPerDay, recipients };
   } catch {
     return {
-      allMaxPerDay: defaultAllMaxPerDay, maxPerHour: defaultMaxPerHour,
+      allMaxPerDay: defaultAllMaxPerDay, maxPerHour: defaultMaxPerHour, maxPerDay: defaultMaxPerDay,
       recipients: new Map(), configurationError: 'invalid_config',
     };
   }
