@@ -1,3 +1,4 @@
+import { createHmac, type KeyObject } from 'node:crypto';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { buildLead, cleanText, type FieldMap, type QualifyRules } from './lead.js';
 import { planNotification, type AlertConfig, type LeadOwner, type NotificationPlan, type NotifyResult } from './notify.js';
@@ -22,6 +23,7 @@ export interface IngestConfig {
   owners: readonly string[];
   storeFbclid: boolean;
   alerts: AlertConfig;
+  contactHmacKey: KeyObject | null;
 }
 
 export interface CreatedLead {
@@ -37,12 +39,22 @@ function counter(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+function contactAlertId(phoneE164: string | null, email: string | null, key: KeyObject): string | null {
+  if (!phoneE164 && !email) return null;
+  const identity = phoneE164 ? 'phone:' + phoneE164 : 'email:' + email;
+  return 'contact_v1_' + createHmac('sha256', key).update(identity).digest('hex');
+}
+
 export async function ingestLead(
   db: Firestore,
   payload: BrformsPayload,
   config: IngestConfig,
 ): Promise<CreatedLead | { kind: 'duplicate'; id: string }> {
   const { lead, templateName, templateRevenueBand } = buildLead(payload, config.fields, config.qualification);
+  const key = config.contactHmacKey;
+  const alerts: AlertConfig = key ? config.alerts : {
+    ...config.alerts, recipients: new Map(), configurationError: 'invalid_config',
+  };
   const id = 'brf_' + lead.submissionId;
   const doc = db.collection('fluxo_leads').doc(id);
   const meta = db.collection('fluxo_lead_meta');
@@ -85,7 +97,19 @@ export async function ingestLead(
       hourlyAlerts = counter(hourly.get('alerts'));
     }
     const counts = { dailyQualified, dailyAlerts, hourlyAlerts };
-    const plan = planNotification(lead.formQualified, owner, owners, counts, config.alerts);
+    let plan = planNotification(lead.formQualified, owner, owners, counts, alerts);
+    const contactId = key && plan.phones.length ? contactAlertId(lead.contact.phoneE164, lead.contact.email, key) : null;
+    if (contactId) {
+      const contactRef = meta.doc(contactId);
+      const reservation = await tx.get(contactRef);
+      const expiresAt: unknown = reservation.get('expireAt');
+      if (expiresAt instanceof Timestamp && expiresAt.toMillis() > now) {
+        plan = { initial: { ...plan.initial, status: 'duplicate_contact', recipients: 0 }, phones: [] };
+      } else {
+        // Reserve with the lead so concurrent requests cannot both send.
+        tx.set(contactRef, { expireAt: expiry(1) });
+      }
+    }
 
     if (owner) {
       tx.set(rotationRef, {

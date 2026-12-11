@@ -1,3 +1,4 @@
+import { createHmac, createSecretKey, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Timestamp } from 'firebase-admin/firestore';
 import { expect, it, vi } from 'vitest';
@@ -20,11 +21,13 @@ const meta = db.collection('fluxo_lead_meta');
 const dayMs = 86_400_000;
 const token = 'synthetic-ingest-test-token'.padEnd(43, 'x');
 const nextToken = 'synthetic-next-test-token'.padEnd(43, 'y');
+const testContactKey = createSecretKey(randomBytes(32));
 const config: IngestConfig = {
   fields: defaultFieldMap,
   qualification: defaultQualifyRules,
   owners: ['OwnerD', 'OwnerB', 'OwnerA', 'OwnerC', 'Staff'],
   storeFbclid: false,
+  contactHmacKey: testContactKey,
   alerts: {
     allMaxPerDay: 10,
     maxPerHour: 20,
@@ -35,6 +38,13 @@ const config: IngestConfig = {
 
 function rawBody(id: string, fixture = sample, extra = {}) {
   return Buffer.from(JSON.stringify({ ...fixture, submission: { ...fixture.submission, id, ...extra } }));
+}
+
+function distinctContactAnswers(number: number) {
+  return {
+    ...sample.submission.answers,
+    'WhatsApp com DDD': ['11', '90000', String(number).padStart(4, '0')].join(''),
+  };
 }
 
 function parsed(id: string, fixture = sample, extra = {}) {
@@ -321,7 +331,7 @@ it('LF11 extra counts organic intake and still sends the 10th qualified lead to 
   const send = vi.fn(sendAccepted);
   const { request } = connected(send);
   for (let number = 1; number <= 10; number += 1) {
-    expect(await request('organic-' + number)).toBe(204);
+    expect(await request('organic-' + number, sample, { answers: distinctContactAnswers(number) })).toBe(204);
   }
   expect(send).toHaveBeenCalledTimes(30);
   expect((await leads.doc('brf_organic-10').get()).get('notify')).toMatchObject({
@@ -371,6 +381,66 @@ it.each([
   }
 });
 
+it('LF30 reserves one alert for concurrent submissions sharing a phone for 24 hours', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request, logs } = connected(send);
+  const phone = ['11', '90000', '0001'];
+  const firstAnswers = {
+    ...sample.submission.answers,
+    'WhatsApp com DDD': '(' + phone[0] + ') ' + phone.slice(1).join('-'),
+    'E-mail': 'first@example.invalid',
+  };
+  const nextAnswers = {
+    ...sample.submission.answers, 'WhatsApp com DDD': '+55 ' + phone.join(' '), 'E-mail': 'second@example.invalid',
+  };
+
+  expect(await Promise.all([
+    request('phone-a', sample, { answers: firstAnswers }),
+    request('phone-b', sample, { answers: nextAnswers }),
+  ])).toEqual([204, 204]);
+  expect(send.mock.calls.length).toBe(3);
+  const submissions = await db.getAll(leads.doc('brf_phone-a'), leads.doc('brf_phone-b'));
+  expect(submissions.map(doc => doc.get('notify.status')).sort()).toEqual(['duplicate_contact', 'sent']);
+  const sent = submissions.find(doc => doc.get('notify.status') === 'sent');
+  expect(sent?.get('status')).toBe('new');
+  const windows = alertBuckets(sent?.get('receivedAt').toDate());
+  expect((await meta.doc(windows.day).get()).data()).toMatchObject({ qualified: 2, alerts: 1 });
+  expect((await meta.doc(windows.hour).get()).get('alerts')).toBe(1);
+
+  const digest = createHmac('sha256', testContactKey).update('phone:55' + phone.join('')).digest('hex');
+  const ref = meta.doc('contact_v1_' + digest);
+  const marker = await ref.get();
+  expect(marker.data()).toEqual({ expireAt: expect.any(Timestamp) });
+  expect(marker.createTime).toEqual(sent?.createTime);
+  expect(marker.updateTime).toEqual(marker.createTime);
+  const expiryMs = marker.get('expireAt').toMillis();
+  expect(Math.abs(expiryMs - sent?.get('receivedAt').toMillis() - dayMs)).toBeLessThan(10_000);
+  expect(JSON.stringify(logs)).not.toContain(digest);
+
+  await ref.update({ expireAt: Timestamp.fromMillis(marker.readTime.toMillis() - 1) });
+  expect(await request('phone-after-window', sample, { answers: nextAnswers })).toBe(204);
+  expect(send.mock.calls.length).toBe(6);
+  expect((await leads.doc('brf_phone-after-window').get()).get('notify.status')).toBe('sent');
+  expect((await ref.get()).get('expireAt').toMillis()).toBeGreaterThan(expiryMs);
+}, 12_000);
+
+it('LF31 uses normalized email only when a Brazilian phone is unavailable', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request } = connected(send);
+  const email = 'contact@example.invalid';
+  const answers = { ...sample.submission.answers, 'WhatsApp com DDD': 'sem telefone' };
+  expect(await request('email-a', sample, { answers: { ...answers, 'E-mail': ' ' + email.toUpperCase() + ' ' } })).toBe(204);
+  expect(await request('email-b', sample, { answers: { ...answers, 'E-mail': email } })).toBe(204);
+  expect(send.mock.calls.length).toBe(3);
+  expect((await leads.doc('brf_email-b').get()).data()).toMatchObject({
+    contact: { email, phoneE164: null }, notify: { status: 'duplicate_contact', recipients: 0 },
+  });
+  const digest = createHmac('sha256', testContactKey).update('email:' + email).digest('hex');
+  expect((await meta.doc('contact_v1_' + digest).get()).data()).toEqual({ expireAt: expect.any(Timestamp) });
+});
+
 it('LF13 assigns weak leads without any WhatsApp send', async () => {
   await seedOwners();
   const send = vi.fn(sendAccepted);
@@ -408,7 +478,7 @@ it('LF14 retries server errors, rate limits and timeouts, and records failures',
     ['recovered', 'sent', [], 2], ['rejected', 'failed', ['131000'], 3],
     ['timeout', 'failed', ['timeout'], 5], ['rate-limit', 'sent', [], 7],
   ] as const) {
-    expect(await request(id)).toBe(204);
+    expect(await request(id, sample, { answers: distinctContactAnswers(totalRequests) })).toBe(204);
     expect(send).toHaveBeenCalledTimes(totalRequests);
     expect((await leads.doc('brf_' + id).get()).get('notify')).toMatchObject({ status, errorCodes });
   }
@@ -427,7 +497,7 @@ it('LF15 cleans the first name before removing the form field line break', async
   for (const [index, [name, expected]] of [
     ['Ana\nhttps://x.invalid pague', 'Ana'], ['<b>Zé</b>', 'Sem nome'], ['   ', 'Sem nome'],
   ].entries()) {
-    expect(await request('name' + index, sample, { answers: { ...sample.submission.answers, 'Seu nome': name } })).toBe(204);
+    expect(await request('name' + index, sample, { answers: { ...distinctContactAnswers(index), 'Seu nome': name } })).toBe(204);
     const body = JSON.parse(String(send.mock.calls[index]?.[1]?.body));
     expect(body.template.components[0].parameters[0].text).toBe(expected);
   }
@@ -487,6 +557,7 @@ function stubIngestParams() {
   vi.stubEnv('ALERT_MAX_PER_HOUR', '20');
   vi.stubEnv('ALERT_MAX_PER_DAY', undefined);
   vi.stubEnv('STORE_FBCLID', 'false');
+  vi.stubEnv('CONTACT_HMAC_KEY', testContactKey.export().toString('base64url'));
 }
 
 it.each([
@@ -495,6 +566,8 @@ it.each([
   ['ALERT_ALL_MAX_PER_DAY', '-1'],
   ['ALERT_MAX_PER_HOUR', '20oops'],
   ['STORE_FBCLID', 'unknown'],
+  ['CONTACT_HMAC_KEY', ''],
+  ['CONTACT_HMAC_KEY', 'short-fixture'],
 ])('accepts an intake when %s is invalid and logs only the config code', async (name, value) => {
   await seedOwners();
   stubIngestParams();

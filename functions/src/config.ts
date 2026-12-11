@@ -1,3 +1,4 @@
+import { createSecretKey, type KeyObject } from 'node:crypto';
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params';
 import type { IngestConfig } from './ingest.js';
 import { defaultFieldMap, defaultQualifyRules, type QualifyRules } from './lead.js';
@@ -8,7 +9,8 @@ export const tokenCurrent = defineSecret('BRFORMS_TOKEN_CURRENT');
 export const tokenNext = defineSecret('BRFORMS_TOKEN_NEXT');
 const whatsappToken = defineSecret('WHATSAPP_TOKEN');
 const alertRecipients = defineSecret('ALERT_RECIPIENTS');
-export const boundSecrets = [tokenCurrent, tokenNext, whatsappToken, alertRecipients];
+const contactHmacKey = defineSecret('CONTACT_HMAC_KEY');
+export const boundSecrets = [tokenCurrent, tokenNext, whatsappToken, alertRecipients, contactHmacKey];
 
 const forms = defineString('ALLOWED_FORM_IDS', { default: '' });
 const fields = defineString('FIELD_MAP', { default: JSON.stringify(defaultFieldMap) });
@@ -91,6 +93,13 @@ function readAlertConfig(tracking: string): AlertConfig {
   }
 }
 
+function readContactHmacKey(): KeyObject | null {
+  const encoded = contactHmacKey.value();
+  if (!/^[A-Za-z0-9_-]{43}$/.test(encoded)) return null;
+  const key = Buffer.from(encoded, 'base64url');
+  return key.length === 32 && key.toString('base64url') === encoded ? createSecretKey(key) : null;
+}
+
 export function readIngestConfig(): IngestConfig {
   const map = jsonObject(fields.value());
   const rules = jsonObject(qualification.value());
@@ -109,6 +118,7 @@ export function readIngestConfig(): IngestConfig {
     owners: csv(owners.value()),
     storeFbclid: tracking === 'true',
     alerts: readAlertConfig(tracking),
+    contactHmacKey: readContactHmacKey(),
   };
 }
 

@@ -15,7 +15,7 @@ export interface AlertConfig {
 }
 
 export type NotifyMode = 'all' | 'owner';
-export type NotifyStatus = 'sent' | 'partial' | 'failed' | 'capped' | 'not_qualified' | 'no_recipients';
+export type NotifyStatus = 'sent' | 'partial' | 'failed' | 'capped' | 'not_qualified' | 'no_recipients' | 'duplicate_contact';
 
 export interface NotifyResult {
   status: NotifyStatus;
