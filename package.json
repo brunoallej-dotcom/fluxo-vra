@@ -10,6 +10,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "check": "node scripts/check-inline-js.mjs public/index.html && tsc --noEmit",
+    "test:functions": "npm --prefix functions run check && firebase emulators:exec --only firestore --project demo-fluxo \"npm --prefix functions test\"",
     "test:hooks": "node --test \"tests/hooks/*.test.mjs\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-fluxo \"vitest run --reporter=verbose\"",
     "test:hosting": "firebase emulators:exec --only hosting --project demo-fluxo \"node --test \\\"tests/hosting/*.test.mjs\\\"\"",

@@ -39,6 +39,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -48,10 +51,15 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
+      - run: npm ci --prefix functions
       - name: SCA (falha em vulnerabilidade high ou critical)
         # Exceções com motivo e validade em scripts/audit-gate.mjs; vencida ou nova = falha.
         run: node scripts/audit-gate.mjs
+      - name: SCA das Cloud Functions
+        run: npm audit --prefix functions --audit-level high
       - run: npm run check
       - run: npm run test:hooks
       - run: npm run test:rules
       - run: npm run test:hosting
+      - run: npm run build --prefix functions
+      - run: npm run test:functions
