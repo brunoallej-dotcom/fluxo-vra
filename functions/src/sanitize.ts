@@ -3,6 +3,7 @@ export function firstName(value: string): string {
 }
 
 export function revenueRange(value: string | null): string {
-  const safe = (value ?? '').normalize('NFC').replace(/[^\p{L}\p{Nd} $,+–-]/gu, '').trim();
+  const safe = (value ?? '').normalize('NFC')
+    .replace(/[^\p{L}\p{Nd} $,+–-]/gu, '').replace(/ {2,}/g, ' ').trim();
   return [...safe].slice(0, 40).join('').trimEnd() || 'não informada';
 }
