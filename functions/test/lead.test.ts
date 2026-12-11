@@ -42,6 +42,12 @@ it('LF23 normalizes Brazilian phone formats', () => {
   expect(normalizePhone('1234')).toBeNull();
 });
 
+it('LF23 extra treats 10 or 11 foreign digits as domestic per section 3.3', () => {
+  const foreign = ['202', '555', '0100'];
+  expect(normalizePhone(foreign.join('-'))).toBe('55' + foreign.join(''));
+  expect(normalizePhone('+1 ' + foreign.join('-'))).toBe('551' + foreign.join(''));
+});
+
 it('LF24 qualifies the real question format, even without email', () => {
   expect(fromAnswers()).toMatchObject({ formQualified: true, mappingOk: false, contact: { email: null } });
 });

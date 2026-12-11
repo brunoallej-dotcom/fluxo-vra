@@ -131,6 +131,24 @@ it('LF18 tracks fbclid only with the feature enabled and sets the 90-day TTL', a
   expect(Math.abs(details?.expireAt.toMillis() - lead?.receivedAt.toMillis() - 90 * dayMs)).toBeLessThan(10_000);
 });
 
+it('LF18 extra creates fallback tracking in the same commit as the lead', async () => {
+  const id = 'fallback-tracking';
+  const fbclid = 'synthetic-fallback-click-id';
+  const createdAt = '11/12/2026';
+  await ingestLead(db, parsed(id, weak, { fbclid, created_at: createdAt }), {
+    ...config, storeFbclid: true,
+  });
+
+  const [lead, click] = await db.getAll(leads.doc('brf_' + id), tracking.doc('brf_' + id));
+  expect(lead?.data()).toMatchObject({ submittedAt: null, submittedAtRaw: createdAt });
+  expect(click?.exists).toBe(true);
+  expect(click?.createTime).toEqual(lead?.createTime);
+  expect(click?.updateTime).toEqual(click?.createTime);
+  const readTimeMs = lead?.get('retainUntil').toMillis() - 365 * dayMs;
+  expect(click?.get('fbc')).toBe('fb.1.' + readTimeMs + '.' + fbclid);
+  expect(click?.get('expireAt').toMillis()).toBe(readTimeMs + 90 * dayMs);
+});
+
 it('LF22 saves without an assignee when there is no eligible owner', async () => {
   expect(await submit('unassigned')).toBe(204);
   expect((await leads.doc('brf_unassigned').get()).data()).toMatchObject({

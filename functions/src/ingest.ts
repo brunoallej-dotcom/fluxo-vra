@@ -109,14 +109,14 @@ export async function ingestLead(
     const rawFbclid = payload.submission.optional.fbclid;
     if (config.storeFbclid && rawFbclid) {
       const fbclid = cleanText(rawFbclid, 500).trim();
-      if (fbclid && lead.submittedAt) {
+      if (fbclid) {
+        const clickTimeMs = lead.submittedAt?.getTime() ?? now;
         tx.create(db.collection('fluxo_lead_tracking').doc(id), {
           fbclid,
-          fbc: 'fb.1.' + lead.submittedAt.getTime() + '.' + fbclid,
+          fbc: 'fb.1.' + clickTimeMs + '.' + fbclid,
           expireAt: expiry(90),
         });
       }
-      // RLD-71: the exact receivedAt fallback needs a decision because commit resolves it after this write.
     }
     return { kind: 'created', id, owner, plan, templateName, revenueRange: lead.revenueRange };
   });
