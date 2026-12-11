@@ -148,6 +148,13 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   `ALERT_MAX_PER_HOUR` avisos de lead na hora (padrão **20**, contados em
   `fluxo_lead_meta/hour_<AAAA-MM-DDTHH>`), nenhum aviso sai. O lead é gravado
   com `notify.status = 'capped'`. O CRM continua mostrando tudo.
+  - **Teto diário (decisão D8, 2026-12-11).** Além do teto por hora, vale
+    `ALERT_MAX_PER_DAY` avisos por dia (padrão **100**, contados no mesmo
+    documento de contador do dia). Passado o teto, `notify.status = 'capped'`.
+  - **Sem reaviso do mesmo contato em 24 h.** Se o `phoneE164` (ou, na falta
+    dele, o e-mail normalizado) já gerou aviso nas últimas 24 h, o novo lead é
+    gravado normalmente, mas sem aviso (`notify.status = 'duplicate_contact'`).
+    Guardar só o HMAC do contato (como no RLD-25/§CAPI), nunca o dado cru.
 - **RLD-24** — **Envio.** Template `WHATSAPP_TEMPLATE_NAME`, idioma `pt_BR`,
   pela Cloud API (`POST https://graph.facebook.com/<GRAPH_API_VERSION>/<WHATSAPP_PHONE_NUMBER_ID>/messages`).
   - Um envio por destinatário, em paralelo, com tempo limite de **3 s**.
@@ -328,8 +335,9 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - Feito **antes** de ligar a integração; fecha o S2.
   - **[Fato]** Exige o Blaze ([backups](https://firebase.google.com/docs/firestore/backups)).
 - **RLD-92** — Função em `southamerica-east1` (mesma região do banco), com:
-  - `maxInstances: 2`, `concurrency: 1`, `minInstances: 0`;
-  - `timeoutSeconds: 30`, `memory: 256MiB`;
+  - `maxInstances: 2`, `concurrency: 8`, `minInstances: 0` (decisão D8: Node é
+    I/O-bound; `concurrency: 1` deixava 2 conexões lentas ocupar a função);
+  - `timeoutSeconds: 15`, `memory: 512MiB`;
   - conta de serviço dedicada `leads-ingest@fluxo-app-59174.iam.gserviceaccount.com`,
     só com `roles/datastore.user` no projeto e acesso aos secrets da função.
 
@@ -453,7 +461,7 @@ em 2026-12-10. Os IDs são os do relatório.
 | T-003 Reenvio ou replay sobrescreve o lead | RLD-06 (transação, só cria) |
 | T-004 Path traversal no id | RLD-05 (regex antes de montar o caminho); LF16 |
 | T-005 Mass assignment | RLD-07 (campo a campo) |
-| T-006 / T-024 Ataque de volume, custo e cota | RLD-23 (teto por hora), RLD-92 (`maxInstances`), RLD-90 (orçamento e teto), RLD-41 (`limit(100)`) |
+| T-006 / T-024 Ataque de volume, custo e cota | RLD-23 (teto por hora e por dia, sem reaviso em 24 h), RLD-92 (`maxInstances`), RLD-90 (orçamento e teto), RLD-41 (`limit(100)`) |
 | T-009 / T-013 Credencial com poder sobre o banco | RLD-92 (conta de serviço dedicada, sem chave exportada), RNF-02 (2 dependências), RLD-91 (backup) |
 | T-010 Dado pessoal no log | RLD-12 |
 | T-015 / T-016 Membro altera contato ou origem; autoria | RLD-60 (só os campos de status, com autoria e horário do servidor) |
@@ -726,6 +734,7 @@ Regras da Meta que valem aqui:
 | D5 | `fbclid` | Guardar **só se a etapa de CAPI estiver no plano dos próximos 3 meses**, com **90 dias** de retenção e expurgo automático. UTMs e ids de campanha ficam 12 meses com o lead |
 | D6 | Pessoas no Fluxo | **6 pessoas**: 4 CEOs (**Bruno, Júlia, Xavier e Rose**; Xavier e Rose são novos) e 2 na equipe (**Vinicius e Luiza**). Leads e avisos **só para os 4 CEOs**. Xavier e Rose ganham o papel `ceo` no app inteiro (CEO View, aprovação de Social Media, "Excluir" na Semana do Cliente), como os outros CEOs — confirmado pelo usuário |
 | D7 | Quem é qualificado | **A função decide** pelas respostas (o BRForms não manda o evento da regra no webhook). Corte: **faturamento a partir de R$ 40 mil**, momento e início sem as respostas fracas. "Não sei informar" e "Prefiro conversar" não qualificam (2026-12-11) |
+| D8 | Spam e disponibilidade | Teto diário de avisos (`ALERT_MAX_PER_DAY`, padrão 100), sem reaviso do mesmo contato em 24 h; função com `concurrency: 8`, `memory: 512MiB`, `timeoutSeconds: 15`. Recomendação da revisão de ameaças, aprovada pelo usuário (2026-12-11) |
 
 Padrões adotados pelo manager (o usuário pode mudar):
 
