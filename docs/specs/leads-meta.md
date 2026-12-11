@@ -184,7 +184,8 @@ Fora do escopo do MVP (vai para a fase 2, §10):
 
 ### 2.3 Aba Leads (`public/index.html`)
 
-- **RLD-40** — Item de navegação **"Leads"** logo abaixo de "Comercial",
+- **RLD-40** — Item de navegação **"Leads"** logo abaixo de "Semana do Cliente" (depois de Comercial,
+  Social Media e o item de aprovação; os testes antigos SE01 e CWE01 fixam essa ordem),
   visível **só para CEO** (`iAmCeo()`). Equipe não vê, e as regras negam
   (RLD-60). Badge com o número de leads `new` atribuídos a mim.
 - **RLD-41** — Leitura em tempo real só dos 100 mais recentes:
@@ -433,7 +434,7 @@ Functions na porta 5001. O CI roda `tsc` e os testes da função.
 | `const subTxt = dashSub(t)` | `escHtml` no texto montado (RLD-80) |
 | `const when = hsFmtLong(m.date)` | `escHtml(when)` na saída (RLD-80) |
 | `const isObjectList` / `parseStored` | ids seguros na leitura (RLD-81) |
-| `data-page="comercial"` | novo item `data-page="leads"` só para CEO (RLD-40) |
+| `data-page="clientweek"` | novo item `data-page="leads"` logo depois dele, só para CEO (RLD-40) |
 | `id="page-comercial"` | nova `<div class="page" id="page-leads">` |
 | `function syncFromFirebase` (ou onde os listeners nascem) | listener de `fluxo_leads` só para CEO (RLD-41) |
 | `function showPage` | `renderLeads()` ao abrir |
