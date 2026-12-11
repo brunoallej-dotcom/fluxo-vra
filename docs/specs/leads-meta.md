@@ -542,8 +542,11 @@ O schema completo está no contrato 1.6.0. O mínimo aceito:
 - `form`: `{ id: string, title: string }`;
 - `submission`:
   - `id` e `created_at`;
-  - `answers`: objeto de string para string, ou para lista de strings unida
-    com `", "`;
+  - `answers`: objeto cujas chaves são os textos das perguntas. Strings são
+    aceitas como enviadas; `null` vira `""` (pergunta opcional em branco);
+    número e booleano viram texto com `String()`. Lista aceita só strings e
+    `null`: os `null` são descartados e as strings unidas com `", "`. Lista
+    com número (`[3]`) e qualquer outro tipo respondem **400**;
   - `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`,
     `fbclid`, `gclid`, `referrer`, `landing_url` e `country`, todos opcionais
     e anuláveis.
