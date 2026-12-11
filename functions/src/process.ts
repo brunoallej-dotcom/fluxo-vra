@@ -20,12 +20,12 @@ export async function processSubmission(payload: BrformsPayload, deps: ProcessDe
     return;
   }
 
-  const { plan, owner, templateName, revenueRange } = reservation;
+  const { plan, owner, templateName, templateRevenueBand } = reservation;
   let result = plan.initial;
   let recordErrorCode: string | undefined;
   if (plan.phones.length) {
     result = await sendNotifications(plan, {
-      id: reservation.id, name: templateName, revenue: revenueRange, ownerName: owner?.name ?? '',
+      id: reservation.id, name: templateName, revenueBand: templateRevenueBand, ownerName: owner?.name ?? '',
     }, deps.whatsapp(), deps.send);
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {

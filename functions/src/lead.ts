@@ -52,9 +52,9 @@ function folded(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
-function startsWithAny(answer: string, prefixes: readonly string[]): boolean {
-  const value = folded(answer).replace(/\.+$/, '');
-  return prefixes.some(prefix => {
+function matchingPrefix(answer: string | undefined, prefixes: readonly string[]): string | undefined {
+  const value = folded(answer ?? '').replace(/\.+$/, '');
+  return prefixes.find(prefix => {
     const normalized = folded(prefix).replace(/\.+$/, '');
     return normalized !== '' && value.startsWith(normalized);
   });
@@ -126,10 +126,10 @@ export function buildLead(payload: BrformsPayload, fields: FieldMap, rules: Qual
   const qualifyingRevenue = lookup(rules.revenue.aliases);
   const companyStage = lookup(rules.companyStage.aliases);
   const startTiming = lookup(rules.startTiming.aliases);
-  const formQualified = qualifyingRevenue !== undefined &&
-    startsWithAny(qualifyingRevenue, rules.revenue.prefixes) &&
-    !startsWithAny(companyStage ?? '', rules.companyStage.prefixes) &&
-    !startsWithAny(startTiming ?? '', rules.startTiming.prefixes);
+  const matchedRevenueBand = matchingPrefix(qualifyingRevenue, rules.revenue.prefixes);
+  const formQualified = matchedRevenueBand !== undefined &&
+    matchingPrefix(companyStage, rules.companyStage.prefixes) === undefined &&
+    matchingPrefix(startTiming, rules.startTiming.prefixes) === undefined;
 
   const source = submission.optional;
   const lead = {
@@ -164,5 +164,5 @@ export function buildLead(payload: BrformsPayload, fields: FieldMap, rules: Qual
       country: optionalText(source.country, 64),
     },
   };
-  return { lead, templateName: name ?? '' };
+  return { lead, templateName: name ?? '', templateRevenueBand: matchedRevenueBand ?? null };
 }

@@ -1,4 +1,4 @@
-import { matchesToken } from './auth.js';
+import { matchingTokenSlot, type TokenSlot } from './auth.js';
 import { isSubmissionId, parsePayload, type BrformsPayload } from './payload.js';
 
 export interface BrformsRequest {
@@ -15,19 +15,21 @@ export interface BrformsDeps {
   currentToken: () => string;
   nextToken: () => string;
   allowedFormIds: () => readonly string[];
-  ingest: (payload: BrformsPayload) => Promise<void>;
-  onReject: (reason: Rejection) => void;
-  onFailure: (error: unknown) => void;
+  ingest: (payload: BrformsPayload, tokenSlot: TokenSlot) => Promise<void>;
+  onReject: (reason: Rejection, tokenSlot?: TokenSlot) => void;
+  onFailure: (error: unknown, tokenSlot?: TokenSlot) => void;
 }
 
 export async function handleBrforms(req: BrformsRequest, deps: BrformsDeps): Promise<BrformsStatus> {
+  let tokenSlot: TokenSlot | undefined;
   const reject = (status: BrformsStatus, reason: Rejection): BrformsStatus => {
-    deps.onReject(reason);
+    deps.onReject(reason, tokenSlot);
     return status;
   };
   try {
     if (req.method !== 'POST' || req.path !== '/brformsWebhook') return reject(404, 'route');
-    if (!matchesToken(req.query.token, deps.currentToken(), deps.nextToken())) return reject(404, 'token');
+    tokenSlot = matchingTokenSlot(req.query.token, deps.currentToken(), deps.nextToken());
+    if (!tokenSlot) return reject(404, 'token');
     if (req.rawBody.length > 16 * 1024) return reject(413, 'body_size');
 
     const payload = parsePayload(req.rawBody);
@@ -35,10 +37,10 @@ export async function handleBrforms(req: BrformsRequest, deps: BrformsDeps): Pro
     if (!deps.allowedFormIds().includes(payload.form.id)) return reject(404, 'form');
     if (!isSubmissionId(payload.submission.id)) return reject(400, 'submission_id');
 
-    await deps.ingest(payload);
+    await deps.ingest(payload, tokenSlot);
     return 204;
   } catch (error) {
-    deps.onFailure(error);
+    deps.onFailure(error, tokenSlot);
     return 503;
   }
 }

@@ -1,14 +1,20 @@
+import type { TokenSlot } from './auth.js';
 import type { Rejection } from './handler.js';
 import type { NotifyMode, NotifyStatus } from './notify.js';
 import { isRecord } from './payload.js';
 
-export type LeadLog =
+export type LeadLog = (
   | { result: `rejected:${Rejection | 'write'}`; code?: string }
   | { result: 'duplicate'; leadId: string; formId: string }
   | {
     result: 'created'; leadId: string; formId: string;
     mode: NotifyMode | null; recipients: number; okCount: number; code?: string;
-  };
+  }
+) & { tokenSlot?: TokenSlot };
+
+export function withTokenSlot(entry: LeadLog, slot?: TokenSlot): LeadLog {
+  return slot ? { ...entry, tokenSlot: slot } : entry;
+}
 
 const firestoreCodes = new Set([
   'cancelled', 'unknown', 'invalid-argument', 'deadline-exceeded', 'not-found', 'already-exists',

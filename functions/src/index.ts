@@ -2,17 +2,18 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { write } from 'firebase-functions/logger';
 import { onRequest } from 'firebase-functions/v2/https';
+import type { TokenSlot } from './auth.js';
 import { allowedFormIds, boundSecrets, readIngestConfig, readWhatsAppConfig, tokenCurrent, tokenNext } from './config.js';
 import { handleBrforms } from './handler.js';
 import { ingestLead, recordNotification } from './ingest.js';
-import { logCode, type LeadLog } from './log.js';
+import { logCode, withTokenSlot, type LeadLog } from './log.js';
 import { processSubmission } from './process.js';
 
 initializeApp();
 
-const log = (entry: LeadLog) => write({
+const log = (entry: LeadLog, tokenSlot?: TokenSlot) => write({
   severity: entry.result.startsWith('rejected:') || ('code' in entry && entry.code) ? 'WARNING' : 'INFO',
-  ...entry,
+  ...withTokenSlot(entry, tokenSlot),
 });
 
 const outboundFetch: typeof fetch = (url, options) => {
@@ -43,7 +44,7 @@ export const brformsWebhook = onRequest({
     currentToken: () => tokenCurrent.value(),
     nextToken: () => tokenNext.value(),
     allowedFormIds,
-    ingest: async payload => {
+    ingest: async (payload, tokenSlot) => {
       const db = getFirestore();
       const config = readIngestConfig();
       await processSubmission(payload, {
@@ -51,11 +52,11 @@ export const brformsWebhook = onRequest({
         record: (id, result) => recordNotification(db, id, result),
         whatsapp: readWhatsAppConfig,
         send: outboundFetch,
-        log,
+        log: entry => log(entry, tokenSlot),
       });
     },
-    onReject: reason => log({ result: `rejected:${reason}` }),
-    onFailure: error => log({ result: 'rejected:write', code: logCode(error) }),
+    onReject: (reason, tokenSlot) => log({ result: `rejected:${reason}` }, tokenSlot),
+    onFailure: (error, tokenSlot) => log({ result: 'rejected:write', code: logCode(error) }, tokenSlot),
   });
 
   res.set({

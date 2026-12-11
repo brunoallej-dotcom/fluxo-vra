@@ -30,7 +30,7 @@ export interface CreatedLead {
   owner: LeadOwner | null;
   plan: NotificationPlan;
   templateName: string;
-  revenueRange: string | null;
+  templateRevenueBand: string | null;
 }
 
 function counter(value: unknown): number {
@@ -42,7 +42,7 @@ export async function ingestLead(
   payload: BrformsPayload,
   config: IngestConfig,
 ): Promise<CreatedLead | { kind: 'duplicate'; id: string }> {
-  const { lead, templateName } = buildLead(payload, config.fields, config.qualification);
+  const { lead, templateName, templateRevenueBand } = buildLead(payload, config.fields, config.qualification);
   const id = 'brf_' + lead.submissionId;
   const doc = db.collection('fluxo_leads').doc(id);
   const meta = db.collection('fluxo_lead_meta');
@@ -118,7 +118,7 @@ export async function ingestLead(
         });
       }
     }
-    return { kind: 'created', id, owner, plan, templateName, revenueRange: lead.revenueRange };
+    return { kind: 'created', id, owner, plan, templateName, templateRevenueBand };
   });
 }
 

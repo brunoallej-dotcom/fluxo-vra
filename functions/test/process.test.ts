@@ -14,7 +14,7 @@ if (!payload) throw new Error('Invalid test fixture');
 const current = 'synthetic-process-test-token'.padEnd(43, 'x');
 const reservation: CreatedLead = {
   kind: 'created', id: 'brf_record', owner: { personId: 'Owner', name: 'Owner Example' },
-  templateName: 'Lead Example', revenueRange: 'R$ 40 mil',
+  templateName: 'Lead Example', templateRevenueBand: 'R$ 40 mil',
   plan: {
     initial: { status: 'failed', mode: 'owner', recipients: 1, okCount: 0, errorCodes: [] },
     phones: ['55' + '11' + '90000' + '0000'],

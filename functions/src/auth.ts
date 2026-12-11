@@ -4,8 +4,10 @@ function digest(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest();
 }
 
-export function matchesToken(token: unknown, current: string, next: string): boolean {
-  if (typeof token !== 'string' || !token) return false;
+export type TokenSlot = 'current' | 'next';
+
+export function matchingTokenSlot(token: unknown, current: string, next: string): TokenSlot | undefined {
+  if (typeof token !== 'string' || !token) return undefined;
 
   // Both comparisons always run on fixed-length digests, including unset slots.
   const provided = digest(token);
@@ -14,5 +16,7 @@ export function matchesToken(token: unknown, current: string, next: string): boo
   const slotFormat = /^[A-Za-z0-9_-]{43,}$/;
   const currentConfigured = slotFormat.test(current);
   const nextConfigured = slotFormat.test(next);
-  return (matchesCurrent && currentConfigured) || (matchesNext && nextConfigured);
+  if (matchesCurrent && currentConfigured) return 'current';
+  if (matchesNext && nextConfigured) return 'next';
+  return undefined;
 }

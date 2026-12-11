@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { Timestamp } from 'firebase-admin/firestore';
 import { expect, it, vi } from 'vitest';
+import type { TokenSlot } from '../src/auth.js';
 import { readIngestConfig } from '../src/config.js';
 import { handleBrforms } from '../src/handler.js';
 import { alertBuckets, ingestLead, recordNotification, type IngestConfig } from '../src/ingest.js';
 import { defaultFieldMap, defaultQualifyRules } from '../src/lead.js';
-import { logCode, type LeadLog } from '../src/log.js';
+import { logCode, withTokenSlot, type LeadLog } from '../src/log.js';
 import { processSubmission } from '../src/process.js';
 import type { WhatsAppConfig } from '../src/notify.js';
 import { parsePayload } from '../src/payload.js';
@@ -18,6 +19,7 @@ const tracking = db.collection('fluxo_lead_tracking');
 const meta = db.collection('fluxo_lead_meta');
 const dayMs = 86_400_000;
 const token = 'synthetic-ingest-test-token'.padEnd(43, 'x');
+const nextToken = 'synthetic-next-test-token'.padEnd(43, 'y');
 const config: IngestConfig = {
   fields: defaultFieldMap,
   qualification: defaultQualifyRules,
@@ -180,23 +182,23 @@ const apiError = (status: number, code: number) =>
 
 function connected(send: typeof fetch, runtimeConfig: IngestConfig = alertConfig) {
   const logs: LeadLog[] = [];
-  const log = (entry: LeadLog) => { logs.push(entry); };
+  const log = (entry: LeadLog, tokenSlot?: TokenSlot) => { logs.push(withTokenSlot(entry, tokenSlot)); };
   const request = (id: string, fixture = sample, extra = {}, change = {}) =>
     handleBrforms({
       method: 'POST', path: '/brformsWebhook', query: { token }, rawBody: rawBody(id, fixture, extra), ...change,
     }, {
       currentToken: () => token,
-      nextToken: () => '',
+      nextToken: () => nextToken,
       allowedFormIds: () => [sample.form.id],
-      ingest: payload => processSubmission(payload, {
+      ingest: (payload, tokenSlot) => processSubmission(payload, {
         reserve: submission => ingestLead(db, submission, runtimeConfig),
         record: (leadId, result) => recordNotification(db, leadId, result),
         whatsapp: () => whatsapp,
         send,
-        log,
+        log: entry => log(entry, tokenSlot),
       }),
-      onReject: reason => log({ result: `rejected:${reason}` }),
-      onFailure: error => log({ result: 'rejected:write', code: logCode(error) }),
+      onReject: (reason, tokenSlot) => log({ result: `rejected:${reason}` }, tokenSlot),
+      onFailure: (error, tokenSlot) => log({ result: 'rejected:write', code: logCode(error) }, tokenSlot),
     });
   return { request, logs };
 }
@@ -248,6 +250,56 @@ it('LF10 sends the template only to configured active CEOs', async () => {
   expect((await leads.doc('brf_notify-all').get()).get('notify')).toMatchObject({
     status: 'sent', mode: 'all', recipients: 3, okCount: 3, errorCodes: [], at: expect.any(Timestamp),
   });
+});
+
+it('P4 sends the configured revenue band and keeps the supplied answer in Firestore', async () => {
+  await seedOwners();
+  const send = vi.fn<typeof fetch>(async () => accepted());
+  const canonical = 'Acima de R$ 100 mil';
+  const question = '6. Qual é o faturamento bruto mensal aproximado da empresa?';
+  const supplied = canonical.toUpperCase() + ' ligue ' + ['202', '555', '0100'].join('');
+  const { request } = connected(send, {
+    ...alertConfig,
+    qualification: {
+      ...alertConfig.qualification,
+      revenue: { aliases: [question], prefixes: [canonical] },
+    },
+  });
+
+  expect(await request('canonical-revenue', sample, {
+    answers: { ...sample.submission.answers, [question]: supplied },
+  })).toBe(204);
+  expect(send).toHaveBeenCalledTimes(3);
+  for (const [, options] of send.mock.calls) {
+    const message = JSON.parse(String(options?.body));
+    expect(message.template.components[0].parameters[1].text).toBe(canonical);
+  }
+  expect((await leads.doc('brf_canonical-revenue').get()).data()).toMatchObject({
+    formQualified: true, revenueRange: supplied,
+  });
+});
+
+it('P4 logs the authenticated slot without logging either credential', async () => {
+  const send = vi.fn(sendAccepted);
+  const { request, logs } = connected(send);
+  expect(await request('slot-proof', weak)).toBe(204);
+  expect(await request('slot-proof', weak, {}, { query: { token: nextToken } })).toBe(204);
+  expect(await request('slot-proof', weak, {}, {
+    query: { token: nextToken }, rawBody: Buffer.from('{'),
+  })).toBe(400);
+  expect(await request('slot-proof', weak, {}, { query: { token: 'wrong-slot-fixture' } })).toBe(404);
+  expect(logs.map(logEntry => ({
+    result: logEntry.result,
+    ...('tokenSlot' in logEntry ? { tokenSlot: logEntry.tokenSlot } : {}),
+  }))).toEqual([
+    { result: 'created', tokenSlot: 'current' },
+    { result: 'duplicate', tokenSlot: 'next' },
+    { result: 'rejected:payload', tokenSlot: 'next' },
+    { result: 'rejected:token' },
+  ]);
+  for (const credential of [token, nextToken, 'wrong-slot-fixture']) {
+    expect(JSON.stringify(logs)).not.toContain(credential);
+  }
 });
 
 it('LF11 sends the 11th lead only to its owner', async () => {
@@ -373,9 +425,10 @@ it('records partial deliveries and excludes error messages and contact details f
   expect(await request('../fluxo_users/test')).toBe(400);
   expect((await leads.get()).size).toBe(1);
   expect(logs).toEqual([
-    { result: 'created', leadId: 'brf_partial', formId: sample.form.id, mode: 'all', recipients: 3, okCount: 1, code: '12' },
-    { result: 'duplicate', leadId: 'brf_partial', formId: sample.form.id },
-    { result: 'rejected:token' }, { result: 'rejected:payload' }, { result: 'rejected:submission_id' },
+    { result: 'created', leadId: 'brf_partial', formId: sample.form.id, mode: 'all', recipients: 3, okCount: 1, code: '12', tokenSlot: 'current' },
+    { result: 'duplicate', leadId: 'brf_partial', formId: sample.form.id, tokenSlot: 'current' },
+    { result: 'rejected:token' }, { result: 'rejected:payload', tokenSlot: 'current' },
+    { result: 'rejected:submission_id', tokenSlot: 'current' },
   ]);
   for (const secret of [token, whatsapp.accessToken, email, 'private@example.invalid', 'https://', 'Ana', 'Sensitive upstream']) {
     expect(JSON.stringify(logs)).not.toContain(secret);
@@ -391,9 +444,9 @@ it('LF20 logs only an allowlisted error code and answers 503 on a write failure'
     currentToken: () => token, nextToken: () => '', allowedFormIds: () => [sample.form.id],
     ingest: async () => { throw error; },
     onReject: vi.fn(),
-    onFailure: caught => { logs.push({ result: 'rejected:write', code: logCode(caught) }); },
+    onFailure: (caught, tokenSlot) => { logs.push(withTokenSlot({ result: 'rejected:write', code: logCode(caught) }, tokenSlot)); },
   })).toBe(503);
-  expect(logs).toEqual([{ result: 'rejected:write', code: 'unavailable' }]);
+  expect(logs).toEqual([{ result: 'rejected:write', code: 'unavailable', tokenSlot: 'current' }]);
   expect(logCode({ code: 'private@example.invalid' })).toBe('unknown');
 });
 
@@ -424,7 +477,7 @@ it.each([
     expect((await tracking.doc('brf_invalid-alert-config').get()).exists).toBe(false);
     expect(logs).toEqual([{
       result: 'created', leadId: 'brf_invalid-alert-config', formId: sample.form.id,
-      code: 'invalid_config', mode: 'all', okCount: 0, recipients: 0,
+      code: 'invalid_config', mode: 'all', okCount: 0, recipients: 0, tokenSlot: 'current',
     }]);
   } finally {
     vi.unstubAllEnvs();

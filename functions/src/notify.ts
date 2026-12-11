@@ -71,7 +71,7 @@ export interface WhatsAppConfig {
 export interface AlertContent {
   id: string;
   name: string;
-  revenue: string | null;
+  revenueBand: string | null;
   ownerName: string;
 }
 
@@ -108,7 +108,7 @@ export async function sendNotifications(
     components: [
       {
         type: 'body',
-        parameters: [firstName(content.name), revenueRange(content.revenue), firstName(content.ownerName)].map(textParameter),
+        parameters: [firstName(content.name), revenueRange(content.revenueBand), firstName(content.ownerName)].map(textParameter),
       },
       { type: 'button', sub_type: 'url', index: '0', parameters: [textParameter(content.id)] },
     ],
