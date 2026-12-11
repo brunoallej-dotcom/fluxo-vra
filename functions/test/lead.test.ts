@@ -83,6 +83,18 @@ it('joins multiple choices and removes controls and bidi markers before storage'
   expect(lead.answers).toContainEqual({ q: 'Extra', a: 'A, B' });
 });
 
+it('repairs orphaned surrogates after truncating stored text', () => {
+  const lead = fromAnswers({
+    ...sample.submission.answers,
+    'Seu nome': 'a'.repeat(119) + '😀',
+    Extra: '\ud83d',
+  }, 'a'.repeat(31) + '😀');
+
+  expect(lead.contact.name).toBe('a'.repeat(119) + '\ufffd');
+  expect(lead.submittedAtRaw).toBe('a'.repeat(31) + '\ufffd');
+  expect(lead.answers).toContainEqual({ q: 'Extra', a: '\ufffd' });
+});
+
 it('sanitizes and truncates WhatsApp fields', () => {
   expect(firstName('E\u0301rica-de-Oliveira Silva')).toBe('Érica-de-Oliveira');
   expect(firstName('A'.repeat(31))).toHaveLength(30);

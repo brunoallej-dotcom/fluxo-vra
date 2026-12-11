@@ -45,7 +45,7 @@ export const defaultQualifyRules: QualifyRules = {
 };
 
 export function cleanText(value: string, limit: number): string {
-  return value.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').slice(0, limit);
+  return value.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').slice(0, limit).toWellFormed();
 }
 
 function folded(value: string): string {
