@@ -221,10 +221,10 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | 🟡 em andamento (2026-12-11): feitos (a) WABA e número cadastrados (status Pendente na Meta), (b) template enviado e em análise, usuário de sistema e token gerados, (c) aceite dos 4 CEOs em 2026-12-11 (relato do usuário; os registros ficam com ele), (e) aviso de privacidade publicado no formulário, (f) payload real capturado e formulário criado; (d) contas de Xavier e Rose criadas e com primeiro acesso feito em 2026-12-11 (papel `ceo`); falta só (g) clique real do anúncio |
 | LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
 | LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
-| LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |
-| LD5 | Cloud Function `brformsWebhook` + LF01–LF28 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
-| LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ⏳ |
-| LD7 | Integração, revisão, PR | Manager | — | ⏳ |
+| LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ✅ (74/74 regras) |
+| LD5 | Cloud Function `brformsWebhook` + LF01–LF32 + CI | `wk1` | Manager + revisão + threat model | ✅ (59/59; revisão e STRIDE feitos, D8 aplicada) |
+| LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ✅ (E2E 76/76) |
+| LD7 | Integração, revisão, PR | Manager | — | 🟡 branch `feat/ld7-leads-integration` montada e verde; falta o PR (aguarda o usuário) |
 | LD8 | Publicar regras, Hosting, secrets, função, TTL; teste real | Usuário confirma | — | ⏳ |
 | LD9 | Uma semana de observação | Manager + usuário | — | ⏳ |
 | LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | ⏸ |
@@ -349,6 +349,14 @@ Detalhes e propostas na spec, §8.
 ## Diário de sessões
 
 ### 2026-12-11 — LD1 em andamento: Meta, formulário e qualificação
+
+- LD4–LD6 feitos pelos workers e integrados na `feat/ld7-leads-integration`
+  (regras 74/74, função 59/59, hooks 46/46, hosting 6/6, E2E 76/76).
+  Revisão de código e STRIDE da função geraram correções (config de aviso
+  isolada, Unicode, `{{2}}` canônico, `null` em respostas) e a decisão D8
+  (teto diário de avisos, sem reaviso em 24 h, função com concurrency 8).
+  Pré-requisitos do LD8: filtro de exclusão do log de requisições do Cloud Run
+  (o token vai na URL), `CONTACT_HMAC_KEY`, backup e teste de restauração.
 
 - LD3 publicada (PR #51, `main` `041be90`, Hosting no ar com o mesmo arquivo da `main`).
 - Usuário retomou a parte da Meta. Feito com ele: conta do WhatsApp Business com

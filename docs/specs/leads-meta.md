@@ -148,6 +148,13 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   `ALERT_MAX_PER_HOUR` avisos de lead na hora (padrão **20**, contados em
   `fluxo_lead_meta/hour_<AAAA-MM-DDTHH>`), nenhum aviso sai. O lead é gravado
   com `notify.status = 'capped'`. O CRM continua mostrando tudo.
+  - **Teto diário (decisão D8, 2026-12-11).** Além do teto por hora, vale
+    `ALERT_MAX_PER_DAY` avisos por dia (padrão **100**, contados no mesmo
+    documento de contador do dia). Passado o teto, `notify.status = 'capped'`.
+  - **Sem reaviso do mesmo contato em 24 h.** Se o `phoneE164` (ou, na falta
+    dele, o e-mail normalizado) já gerou aviso nas últimas 24 h, o novo lead é
+    gravado normalmente, mas sem aviso (`notify.status = 'duplicate_contact'`).
+    Guardar só o HMAC do contato (como no RLD-25/§CAPI), nunca o dado cru.
 - **RLD-24** — **Envio.** Template `WHATSAPP_TEMPLATE_NAME`, idioma `pt_BR`,
   pela Cloud API (`POST https://graph.facebook.com/<GRAPH_API_VERSION>/<WHATSAPP_PHONE_NUMBER_ID>/messages`).
   - Um envio por destinatário, em paralelo, com tempo limite de **3 s**.
@@ -174,7 +181,8 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - `failed`: todos falharam;
   - `capped`;
   - `not_qualified`;
-  - `no_recipients`.
+  - `no_recipients`;
+  - `duplicate_contact` (o mesmo contato já gerou aviso nas últimas 24 h).
 
   Junto vão `mode`, `recipients`, `okCount`, `errorCodes` (códigos da Meta,
   no máximo 5) e `at`. Ver o selo do RLD-45.
@@ -184,7 +192,8 @@ Fora do escopo do MVP (vai para a fase 2, §10):
 
 ### 2.3 Aba Leads (`public/index.html`)
 
-- **RLD-40** — Item de navegação **"Leads"** logo abaixo de "Comercial",
+- **RLD-40** — Item de navegação **"Leads"** logo abaixo de "Semana do Cliente" (depois de Comercial,
+  Social Media e o item de aprovação; os testes antigos SE01 e CWE01 fixam essa ordem),
   visível **só para CEO** (`iAmCeo()`). Equipe não vê, e as regras negam
   (RLD-60). Badge com o número de leads `new` atribuídos a mim.
 - **RLD-41** — Leitura em tempo real só dos 100 mais recentes:
@@ -327,8 +336,9 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - Feito **antes** de ligar a integração; fecha o S2.
   - **[Fato]** Exige o Blaze ([backups](https://firebase.google.com/docs/firestore/backups)).
 - **RLD-92** — Função em `southamerica-east1` (mesma região do banco), com:
-  - `maxInstances: 2`, `concurrency: 1`, `minInstances: 0`;
-  - `timeoutSeconds: 30`, `memory: 256MiB`;
+  - `maxInstances: 2`, `concurrency: 8`, `minInstances: 0` (decisão D8: Node é
+    I/O-bound; `concurrency: 1` deixava 2 conexões lentas ocupar a função);
+  - `timeoutSeconds: 15`, `memory: 512MiB`;
   - conta de serviço dedicada `leads-ingest@fluxo-app-59174.iam.gserviceaccount.com`,
     só com `roles/datastore.user` no projeto e acesso aos secrets da função.
 
@@ -433,7 +443,7 @@ Functions na porta 5001. O CI roda `tsc` e os testes da função.
 | `const subTxt = dashSub(t)` | `escHtml` no texto montado (RLD-80) |
 | `const when = hsFmtLong(m.date)` | `escHtml(when)` na saída (RLD-80) |
 | `const isObjectList` / `parseStored` | ids seguros na leitura (RLD-81) |
-| `data-page="comercial"` | novo item `data-page="leads"` só para CEO (RLD-40) |
+| `data-page="clientweek"` | novo item `data-page="leads"` logo depois dele, só para CEO (RLD-40) |
 | `id="page-comercial"` | nova `<div class="page" id="page-leads">` |
 | `function syncFromFirebase` (ou onde os listeners nascem) | listener de `fluxo_leads` só para CEO (RLD-41) |
 | `function showPage` | `renderLeads()` ao abrir |
@@ -448,16 +458,16 @@ em 2026-12-10. Os IDs são os do relatório.
 | Ameaça | Mitigação nesta spec |
 |---|---|
 | T-019 XSS armazenado vindo do formulário público (crítico) | RLD-47, RLD-42, RLD-80–82; E2E LE04 |
-| T-001 Token vaza na URL (painel do BRForms, logs) | RLD-02 (2 slots, rotação), RLD-12 (sem URL no log); rotação a cada 90 dias e quando houver suspeita (runbook §7.4) |
+| T-001 Token vaza na URL (painel do BRForms, logs) | RLD-02 (2 slots, rotação), RLD-12 (sem URL no log **da aplicação**); o log de requisições do Cloud Run (`run.googleapis.com/requests`) grava a URL com a query, então, **antes do primeiro POST com o token real (LD8)**, criar filtro de exclusão no sink `_Default` para esse log; rotação a cada 90 dias e quando houver suspeita (runbook §7.4) |
 | T-003 Reenvio ou replay sobrescreve o lead | RLD-06 (transação, só cria) |
 | T-004 Path traversal no id | RLD-05 (regex antes de montar o caminho); LF16 |
 | T-005 Mass assignment | RLD-07 (campo a campo) |
-| T-006 / T-024 Ataque de volume, custo e cota | RLD-23 (teto por hora), RLD-92 (`maxInstances`), RLD-90 (orçamento e teto), RLD-41 (`limit(100)`) |
+| T-006 / T-024 Ataque de volume, custo e cota | RLD-23 (teto por hora e por dia, sem reaviso em 24 h), RLD-92 (`maxInstances`), RLD-90 (orçamento e teto), RLD-41 (`limit(100)`) |
 | T-009 / T-013 Credencial com poder sobre o banco | RLD-92 (conta de serviço dedicada, sem chave exportada), RNF-02 (2 dependências), RLD-91 (backup) |
 | T-010 Dado pessoal no log | RLD-12 |
 | T-015 / T-016 Membro altera contato ou origem; autoria | RLD-60 (só os campos de status, com autoria e horário do servidor) |
 | T-017 Coleta em massa por sessão roubada | RLD-60 (só CEO; `limit <= 200`), retenção RLD-70 |
-| T-022 Phishing pelo texto do aviso | RLD-25 (parâmetros limpos, sem telefone, sem e-mail, destinatários fixos) |
+| T-022 Phishing pelo texto do aviso | RLD-25 (parâmetros limpos, sem telefone, sem e-mail, destinatários fixos); o `{{2}}` leva o texto canônico da faixa que casou na regra, nunca a resposta crua |
 | T-026 / T-027 Minimização e retenção | RLD-70–73 |
 
 Riscos aceitos no MVP:
@@ -517,7 +527,8 @@ Só existe com `STORE_FBCLID=true`. Campos: `fbclid` (≤ 500), `fbc`,
 | Documento | Campos |
 |---|---|
 | `rotation` | `qualifiedNext` (int), `otherNext` (int), `updatedAt` |
-| `day_<AAAA-MM-DD>` | `qualified` (int), `expireAt` |
+| `day_<AAAA-MM-DD>` | `qualified` (int), `alerts` (int, avisos reservados no dia), `expireAt` |
+| `contact_v1_<HMAC>` | `expireAt` (+24 h). Marcador do contato que já gerou aviso (HMAC-SHA256 do telefone normalizado, ou do e-mail na falta dele, com `CONTACT_HMAC_KEY`; 32 bytes aleatórios em base64url sem padding). Chave ausente ou inválida: o lead é gravado e os avisos ficam suspensos |
 | `hour_<AAAA-MM-DDTHH>` | `alerts` (int), `expireAt` |
 
 O índice do rodízio é `next % donosAtivos.length`, sempre sobre a lista de
@@ -533,8 +544,11 @@ O schema completo está no contrato 1.6.0. O mínimo aceito:
 - `form`: `{ id: string, title: string }`;
 - `submission`:
   - `id` e `created_at`;
-  - `answers`: objeto de string para string, ou para lista de strings unida
-    com `", "`;
+  - `answers`: objeto cujas chaves são os textos das perguntas. Strings são
+    aceitas como enviadas; `null` vira `""` (pergunta opcional em branco);
+    número e booleano viram texto com `String()`. Lista aceita só strings e
+    `null`: os `null` são descartados e as strings unidas com `", "`. Lista
+    com número (`[3]`) e qualquer outro tipo respondem **400**;
   - `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`,
     `fbclid`, `gclid`, `referrer`, `landing_url` e `country`, todos opcionais
     e anuláveis.
@@ -632,7 +646,7 @@ Regras da Meta que valem aqui:
 | LR06 | qualquer um `create` (mesmo documento perfeito) | nega |
 | LR07 | CEO `updateDoc` só de status, nota, responsável e autoria válidos | permite |
 | LR08 | update que muda `contact`, `attribution`, `notify`, `receivedAt`, `retainUntil` ou cria chave nova | nega |
-| LR09 | `setDoc` sem merge regravando o documento | nega |
+| LR09 | `setDoc` sem merge: (a) omitindo um campo protegido, (b) alterando um campo protegido, (c) preservando todos os protegidos e mudando só campos permitidos | nega, nega, **permite** (no Firestore é um `update`, avaliado pelo diff de `affectedKeys`) |
 | LR10 | `status` fora do enum, número ou ausente | nega |
 | LR11 | `statusUpdatedBy` de outro uid; `statusUpdatedAt` diferente do horário do servidor | nega |
 | LR12 | `statusNote` com 1001 caracteres ou não texto; `assignedTo` `"a b"`, `"<x>"` ou número | nega |
@@ -672,6 +686,10 @@ Regras da Meta que valem aqui:
 | LF26 | faturamento bom com momento "Estou estruturando o negócio e ainda não vendo." e, noutro caso, início "Depois de 90 dias." | `false` nos dois |
 | LF27 | pergunta de faturamento renomeada, e noutro caso a de momento renomeada (resto bom) | `false` com `mappingOk: false`; `true` (não bloqueia) |
 | LF28 | mesmas respostas com acento, maiúsculas, espaço e ponto final diferentes | mesmo resultado |
+| LF29 | 101º aviso no dia (`ALERT_MAX_PER_DAY` padrão e configurado) | nenhum envio; `capped` |
+| LF30 | mesmo telefone em 2 leads dentro de 24 h (inclusive em paralelo) e depois de expirar | 2º gravado sem aviso, `duplicate_contact`; após 24 h avisa de novo |
+| LF31 | lead sem telefone válido, só e-mail | a janela de 24 h usa o HMAC do e-mail |
+| LF32 | manifesto da função | concorrência 8, 512 MiB, 15 s, `maxInstances` 2 |
 
 ### 7.3 Ponta a ponta — `tests/e2e/leads.spec.ts` e `tests/e2e/xss.spec.ts`
 
@@ -725,6 +743,7 @@ Regras da Meta que valem aqui:
 | D5 | `fbclid` | Guardar **só se a etapa de CAPI estiver no plano dos próximos 3 meses**, com **90 dias** de retenção e expurgo automático. UTMs e ids de campanha ficam 12 meses com o lead |
 | D6 | Pessoas no Fluxo | **6 pessoas**: 4 CEOs (**Bruno, Júlia, Xavier e Rose**; Xavier e Rose são novos) e 2 na equipe (**Vinicius e Luiza**). Leads e avisos **só para os 4 CEOs**. Xavier e Rose ganham o papel `ceo` no app inteiro (CEO View, aprovação de Social Media, "Excluir" na Semana do Cliente), como os outros CEOs — confirmado pelo usuário |
 | D7 | Quem é qualificado | **A função decide** pelas respostas (o BRForms não manda o evento da regra no webhook). Corte: **faturamento a partir de R$ 40 mil**, momento e início sem as respostas fracas. "Não sei informar" e "Prefiro conversar" não qualificam (2026-12-11) |
+| D8 | Spam e disponibilidade | Teto diário de avisos (`ALERT_MAX_PER_DAY`, padrão 100), sem reaviso do mesmo contato em 24 h; função com `concurrency: 8`, `memory: 512MiB`, `timeoutSeconds: 15`. Recomendação da revisão de ameaças, aprovada pelo usuário (2026-12-11) |
 
 Padrões adotados pelo manager (o usuário pode mudar):
 

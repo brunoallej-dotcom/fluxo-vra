@@ -17,6 +17,12 @@ Usuários: 6 pessoas (4 CEOs: Bruno, Júlia, Xavier e Rose; 2 na equipe: Viniciu
   (cdnjs), fonte Inter (Google Fonts), Firebase JS SDK **10.12.0** (gstatic).
 - **Firebase**: Cloud Firestore (dados) e, a partir da Fase 1, Firebase
   Authentication (e-mail e senha). Projeto `fluxo-app-59174`.
+- **Cloud Function `brformsWebhook`** (`functions/`, a partir do LD5): Node 24,
+  TypeScript, 2ª geração, região `southamerica-east1`; recebe os leads do
+  BRForms e grava em `fluxo_leads` com o Admin SDK (ignora as regras). É a
+  única parte com `node_modules` e build; o front continua sem build. Spec:
+  `docs/specs/leads-meta.md`. Publicar a função (`firebase deploy --only
+  functions`) exige Blaze, secrets e confirmação do usuário (LD8).
 - O `venv/` (Python 3.14) não tem dependências do projeto; o Python só é usado
   para servir o arquivo localmente.
 
@@ -37,6 +43,7 @@ npm run check        # sintaxe dos <script> inline, versão única do Firebase S
 npm run test:hooks   # regressão dos hooks de segurança do Claude Code (.claude/hooks/)
 npm run test:rules   # regras do Firestore no emulador (projeto demo-fluxo)
 npm run test:hosting # cabeçalhos e deny-by-default do Firebase Hosting (emulador)
+npm run test:functions # Cloud Function (tsc + Firestore emulator, WhatsApp simulado)
 npm run test:e2e     # Playwright contra os emuladores (a partir da Onda 4a)
 ```
 

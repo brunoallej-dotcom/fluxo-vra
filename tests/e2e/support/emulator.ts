@@ -160,3 +160,28 @@ export async function seedAll(users: FixtureUser[] = loadUsers()): Promise<void>
   ]);
   await seedStoredDoc('fluxo/meetings', []);
 }
+
+/** Semeia lead sem regras, como a função com Admin SDK; datas são timestamps do Firestore. */
+export async function seedLead(id: string, overrides: Record<string, unknown> = {}): Promise<void> {
+  const base: Record<string, unknown> = {
+    schemaVersion: 1, source: 'brforms', formId: 'form', formTitle: 'Formulário', submissionId: id,
+    submittedAt: null, submittedAtRaw: '', receivedAt: new Date('2026-12-10T12:00:00Z'), events: [],
+    formQualified: false, contact: { name: 'Lead teste', email: null, phoneRaw: '', phoneE164: null },
+    revenueRange: 'R$ 40 mil', answers: [], mappingOk: true, attribution: {}, assignedTo: 'Bruno',
+    status: 'new', statusNote: '', statusUpdatedBy: null, statusUpdatedAt: null,
+    notify: { status: 'sent', mode: 'all', recipients: [], okCount: 1, errorCodes: [], at: null },
+    retainUntil: new Date('2027-12-10T12:00:00Z'),
+    ...overrides,
+  };
+  function value(v: unknown): unknown {
+    if (v === null) return { nullValue: null };
+    if (v instanceof Date) return { timestampValue: v.toISOString() };
+    if (typeof v === 'string') return { stringValue: v };
+    if (typeof v === 'boolean') return { booleanValue: v };
+    if (typeof v === 'number') return { integerValue: String(v) };
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(value) } };
+    if (typeof v === 'object') return { mapValue: { fields: Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, value(x)])) } };
+    throw new Error('tipo de fixture inválido');
+  }
+  await putFsDoc(`fluxo_leads/${encodeURIComponent(id)}`, Object.fromEntries(Object.entries(base).map(([k, v]) => [k, value(v)])) as FsFields);
+}

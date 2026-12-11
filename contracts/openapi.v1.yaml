@@ -932,7 +932,7 @@ components:
 
     LeadNotifyStatus:
       type: string
-      enum: [sent, partial, failed, capped, not_qualified, no_recipients]
+      enum: [sent, partial, failed, capped, not_qualified, no_recipients, duplicate_contact]
 
     Lead:
       type: object
