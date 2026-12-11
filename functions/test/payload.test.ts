@@ -62,11 +62,38 @@ it('LF04 rejects 17 KiB before attempting JSON parsing', async () => {
 
 it('LF05 rejects invalid JSON and invalid payload shapes', async () => {
   for (const raw of ['{', '{"events":[],"form":{"id":"form","title":"Test"}}',
-    JSON.stringify({ ...sample, submission: { ...sample.submission, answers: { q: [3] } } })]) {
+    JSON.stringify({ ...sample, submission: { ...sample.submission, answers: { q: { unexpected: true } } } })]) {
     const { req, deps, ingest } = setup({ rawBody: Buffer.from(raw) });
     expect(await handleBrforms(req, deps)).toBe(400);
     expect(ingest).not.toHaveBeenCalled();
   }
+});
+
+it('LF05 accepts scalar answer values and ignores null entries in lists', async () => {
+  const answers = { empty: null, count: 3, optedIn: false, multiple: [null, 'A', null, 'B'], blankList: [null] };
+  const { req, deps, ingest } = setup({}, { ...sample, submission: { ...sample.submission, answers } });
+
+  expect(await handleBrforms(req, deps)).toBe(204);
+  expect(ingest).toHaveBeenCalledWith(expect.objectContaining({
+    submission: expect.objectContaining({
+      answers: [
+        { question: 'empty', answer: '' },
+        { question: 'count', answer: '3' },
+        { question: 'optedIn', answer: 'false' },
+        { question: 'multiple', answer: 'A, B' },
+        { question: 'blankList', answer: '' },
+      ],
+    }),
+  }), 'current');
+});
+
+it('LF05 still rejects a list that contains a numeric answer', async () => {
+  const { req, deps, ingest } = setup({}, {
+    ...sample, submission: { ...sample.submission, answers: { q: [3] } },
+  });
+
+  expect(await handleBrforms(req, deps)).toBe(400);
+  expect(ingest).not.toHaveBeenCalled();
 });
 
 it('LF06 rejects a form outside the allowlist', async () => {

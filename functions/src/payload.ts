@@ -43,10 +43,10 @@ export function parsePayload(rawBody: Buffer): BrformsPayload | null {
 
   const answers: BrformsPayload['submission']['answers'] = [];
   for (const [question, answer] of Object.entries(submission.answers)) {
-    if (typeof answer === 'string') {
-      answers.push({ question, answer });
-    } else if (Array.isArray(answer) && answer.every(item => typeof item === 'string')) {
-      answers.push({ question, answer: answer.join(', ') });
+    if (answer === null || typeof answer === 'string' || typeof answer === 'number' || typeof answer === 'boolean') {
+      answers.push({ question, answer: String(answer ?? '') });
+    } else if (Array.isArray(answer) && answer.every(item => item === null || typeof item === 'string')) {
+      answers.push({ question, answer: answer.filter(item => item !== null).join(', ') });
     } else {
       return null;
     }
