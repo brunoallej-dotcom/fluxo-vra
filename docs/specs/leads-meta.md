@@ -88,10 +88,30 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - `submittedAt` recebe a data e hora lida como UTC; se o texto não for
     reconhecido, fica `null`.
   - `submittedAtRaw` guarda o texto original (até 32 caracteres).
-- **RLD-10** — **Lead qualificado pelo formulário**:
-  `formQualified = submission.events` contém `QUALIFIED_EVENT`
-  (`lead-qualificado` por padrão). O nome do evento é o que o usuário digitou
-  na regra da aba Lógica do BRForms (**[Fato]**).
+- **RLD-10** — **Lead qualificado, decidido pela função.** O webhook do
+  BRForms só manda `events: ["lead"]`: a ação "enviar evento Meta
+  personalizado" da aba Lógica serve ao Pixel e à CAPI e **não** aparece em
+  `events` (**[Fato]**, 3 envios de teste com a v7 publicada, 2026-12-11).
+  Por isso `formQualified` (nome mantido) é calculado a partir de
+  `submission.answers`, pela regra `QUALIFY_RULES`:
+  - **Faturamento** (obrigatório): a resposta começa com uma das faixas
+    aceitas. Padrão: **a partir de R$ 40 mil** (decisão do usuário,
+    2026-12-11), isto é, "Acima de R$ 40 mil até R$ 80 mil", "Acima de R$ 50
+    mil até R$ 100 mil" e "Acima de R$ 100 mil". Faturamento ausente, "Não
+    sei informar", "Prefiro conversar sobre isso..." e todas as faixas
+    menores **não qualificam**.
+  - **Momento da empresa** e **início das melhorias**: a resposta **não**
+    pode começar com uma resposta fraca. Padrão de momento: "Comecei a vender
+    e estou formando minha base de clientes" e "Estou estruturando o negócio
+    e ainda não vendo". Padrão de início: "Depois de 90 dias" e "Estou
+    pesquisando e ainda não defini um prazo". Pergunta não encontrada **não
+    bloqueia**; faturamento não encontrado bloqueia (e `mappingOk: false`
+    avisa na aba Leads).
+  - Comparação: sem acento, sem diferença de maiúsculas, sem espaços nas
+    pontas, sem ponto final, por **começo do texto**.
+  - `QUALIFY_RULES` é um parâmetro JSON (não secreto), com os apelidos de
+    cada pergunta e as listas acima. Ajustar o corte é mudar o parâmetro e
+    publicar a função, sem mexer no código.
 - **RLD-11** — A resposta só sai **depois** de gravar e de tentar o aviso
   (RLD-24).
   - **[Inferência]** Numa Cloud Function, trabalho depois da resposta não tem
@@ -321,7 +341,7 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - `WHATSAPP_TOKEN` (system user só com `whatsapp_business_messaging` no WABA)
   - `ALERT_RECIPIENTS` (JSON `{ "<personId>": "<telefone só dígitos com 55>" }`)
 - **RLD-94** — Parâmetros não secretos (`defineString`/`defineInt`):
-  - `ALLOWED_FORM_IDS`, `QUALIFIED_EVENT`, `FIELD_MAP`
+  - `ALLOWED_FORM_IDS`, `QUALIFY_RULES`, `FIELD_MAP`
   - `LEAD_OWNERS`
   - `ALERT_ALL_MAX_PER_DAY` (10), `ALERT_MAX_PER_HOUR` (20)
   - `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`, `GRAPH_API_VERSION`
@@ -584,7 +604,8 @@ Regras da Meta que valem aqui:
 |---|---|
 | Mesmo POST duas vezes, ou reenvio manual no BRForms | 1 lead, 1 aviso (RLD-06) |
 | BRForms reenvia depois que o time já mudou o status | Nada muda (RLD-06) |
-| Pergunta renomeada no BRForms | Lead gravado com `mappingOk: false`; o nome some do aviso ("Sem nome"); ajustar `FIELD_MAP` |
+| Pergunta renomeada no BRForms | Lead gravado com `mappingOk: false`; o nome some do aviso ("Sem nome"); sem a pergunta de faturamento o lead não qualifica; ajustar `FIELD_MAP` e `QUALIFY_RULES` |
+| Faixas de faturamento do formulário se sobrepõem (hoje 20–50, 40–80 e 50–100) | Quem escolhe a faixa 20–50 não qualifica; sugerido arrumar o formulário para faixas sem sobreposição |
 | Nome com link, número ou quebra de linha | `{{1}}` só com as letras do começo (RLD-25) |
 | Telefone sem DDD ou estrangeiro | `phoneE164: null`; sem link do WhatsApp na tela |
 | `created_at` em outro formato | `submittedAt: null`, texto em `submittedAtRaw` |
@@ -646,6 +667,11 @@ Regras da Meta que valem aqui:
 | LF21 | pergunta de e-mail renomeada | gravado, `mappingOk: false` |
 | LF22 | nenhum dono ativo | gravado, `assignedTo: null`, `no_recipients` |
 | LF23 | normalização de telefone: `(11) 91234-5678`, `+55 11 91234-5678`, `1234` | `5511912345678`, igual, `null` |
+| LF24 | faturamento "Acima de R$ 40 mil até R$ 80 mil.", momento "Já tenho vendas regulares, mas preciso organizar a gestão.", início "Nos próximos 30 dias." | `formQualified: true` |
+| LF25 | faturamento "Acima de R$ 20 mil até R$ 50 mil.", "Não sei informar." e "Ainda não tenho faturamento." (resto bom) | `false` nos três |
+| LF26 | faturamento bom com momento "Estou estruturando o negócio e ainda não vendo." e, noutro caso, início "Depois de 90 dias." | `false` nos dois |
+| LF27 | pergunta de faturamento renomeada, e noutro caso a de momento renomeada (resto bom) | `false` com `mappingOk: false`; `true` (não bloqueia) |
+| LF28 | mesmas respostas com acento, maiúsculas, espaço e ponto final diferentes | mesmo resultado |
 
 ### 7.3 Ponta a ponta — `tests/e2e/leads.spec.ts` e `tests/e2e/xss.spec.ts`
 
@@ -698,6 +724,7 @@ Regras da Meta que valem aqui:
 | D4 | Quem recebe | Haverá **4 CEOs** (2 novos). Os 4 recebem no MVP, com aceite por escrito de cada um. **Todo lead nasce com responsável.** Acima de ~10 qualificados/dia, avisa só o responsável |
 | D5 | `fbclid` | Guardar **só se a etapa de CAPI estiver no plano dos próximos 3 meses**, com **90 dias** de retenção e expurgo automático. UTMs e ids de campanha ficam 12 meses com o lead |
 | D6 | Pessoas no Fluxo | **6 pessoas**: 4 CEOs (**Bruno, Júlia, Xavier e Rose**; Xavier e Rose são novos) e 2 na equipe (**Vinicius e Luiza**). Leads e avisos **só para os 4 CEOs**. Xavier e Rose ganham o papel `ceo` no app inteiro (CEO View, aprovação de Social Media, "Excluir" na Semana do Cliente), como os outros CEOs — confirmado pelo usuário |
+| D7 | Quem é qualificado | **A função decide** pelas respostas (o BRForms não manda o evento da regra no webhook). Corte: **faturamento a partir de R$ 40 mil**, momento e início sem as respostas fracas. "Não sei informar" e "Prefiro conversar" não qualificam (2026-12-11) |
 
 Padrões adotados pelo manager (o usuário pode mudar):
 
