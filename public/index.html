@@ -11,7 +11,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { initializeAuth, connectAuthEmulator, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   // ── CONFIGURAÇÃO FIREBASE ─────────────────────────────────────────────────
@@ -37,7 +37,7 @@
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
-    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
+    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
     window._fbReady = true;
     document.dispatchEvent(new Event('firebase-ready'));
     onAuthStateChanged(auth, user => window.handleAuthStateChanged(user), e => window.handleFirebaseFailure(e));
@@ -1502,6 +1502,9 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="nav-item" data-page="clientweek" data-testid="nav-clientweek" onclick="showPage('clientweek',this)">
       <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4m-8 8 2 2 5-4"/></svg></span> Semana do Cliente
     </div>
+    <div class="nav-item sm-approval-nav" id="leadNav" data-page="leads" data-testid="nav-leads" onclick="showPage('leads',this)" hidden>
+      <span class="nav-icon">✉</span> Leads <span class="sm-approval-badge" data-testid="nav-leads-badge" id="leadBadge" hidden></span>
+    </div>
   </div>
   <div class="sidebar-section">
     <div class="sidebar-label">Gestão</div>
@@ -1696,6 +1699,18 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
       <button type="button" class="btn btn-primary" data-testid="cm-new" onclick="cmOpenDealModal()">＋ Nova oportunidade</button>
     </div>
     <div class="kanban-board cm-board" id="cmBoard" data-testid="cm-board" onclick="cmOpenDealCard(event)" onkeydown="cmOpenDealCard(event)"></div>
+  </div>
+
+  <div class="page" id="page-leads">
+    <div class="dash-head"><h1 class="dash-h1">Leads</h1></div>
+    <div class="tk-toolbar">
+      <div class="seg" role="group" aria-label="Responsável">
+        <button type="button" data-testid="leads-mine" onclick="leadSetFilter('mine')">Meus</button>
+        <button type="button" data-testid="leads-all" onclick="leadSetFilter('all')">Todos</button>
+      </div>
+      <select class="form-input" style="width:auto" id="leadFilterStatus" aria-label="Filtrar por status" onchange="renderLeads()"></select>
+    </div>
+    <div id="leadList" aria-live="polite"></div>
   </div>
 
   <!-- SOCIAL MEDIA PAGE -->
@@ -2064,6 +2079,17 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     </div>
   </form>
 </div>
+<div class="modal-overlay" id="leadModal">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="leadTitle" onsubmit="event.preventDefault();leadSubmit()">
+    <div class="modal-title" id="leadTitle">Lead</div>
+    <div id="leadDetails"></div>
+    <div class="form-group"><label class="form-label" for="leadStatus">Status</label><select class="form-input" id="leadStatus"></select></div>
+    <div class="form-group"><label class="form-label" for="leadAssignee">Responsável</label><select class="form-input" id="leadAssignee"></select></div>
+    <div class="form-group"><label class="form-label" for="leadNote">Nota</label><textarea class="form-input" id="leadNote" maxlength="1000" rows="3"></textarea></div>
+    <p id="leadError" role="alert"></p>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="leadClose()">Cancelar</button><button id="leadSave" class="btn btn-primary" type="submit">Salvar</button></div>
+  </form>
+</div>
 <!-- SEMANA DO CLIENTE MODALS -->
 <div class="modal-overlay" id="cwProfileModal" data-testid="cw-profile-modal" onclick="if(event.target===this)cwDismissProfileModal()">
   <form class="modal" role="dialog" aria-modal="true" aria-labelledby="cwProfileTitle" novalidate onsubmit="event.preventDefault();cwSaveProfile()">
@@ -2357,6 +2383,7 @@ function stopSession() {
   smEditingId = null; smDragging = false; smDraftMaterials = []; smMaterialDateEdited = false; smInitialPostDraft = null;
   smChangesId = null;
   cwResetSession();
+  leadReset();
   document.getElementById('smApprovalNav').hidden = true;
   smRenderApprovalBadge();
   nextId = 1; nextMid = 1; _tasksLoaded = false; _clientsLoaded = false;
@@ -2906,6 +2933,7 @@ function syncFromFirebase() {
   }, onError));
 
   syncUnsubscribers.push(cwListenProfiles(db, collection, onSnapshot, session, onError));
+  if (iAmCeo()) leadListen(session);
 
   // Rotina (uma por perfil: o routineId do perfil; Bruno e Júlia compartilham `routine`)
   subscribeRoutine();
@@ -3019,6 +3047,7 @@ function applyIdentity(){
   const sideCeo = document.querySelector('.sidebar .nav-item[data-page="ceo"]');
   if(sideCeo) sideCeo.style.display = ceo ? '' : 'none';
   document.getElementById('smApprovalNav').hidden = !ceo;
+  document.getElementById('leadNav').hidden = !ceo;
   smRenderApprovalBadge();
   // barra inferior: Vinicius troca "CEO" por "Kanban"
   const mb = document.getElementById('mobnav-ceo') || document.getElementById('mobnav-kanban');
@@ -3037,24 +3066,124 @@ function applyIdentity(){
   if(!ceo && ceoSelected === null) ceoSelected = 'Bruno';
   renderPeopleUI();
   const active = document.querySelector('.page.active');
-  if(!ceo && active && (active.id === 'page-ceo' || active.id === 'page-smapproval')) showPage('dashboard', document.querySelector('.sidebar .nav-item[data-page="dashboard"]'));
+  if(!ceo && active && (active.id === 'page-ceo' || active.id === 'page-smapproval' || active.id === 'page-leads')) showPage('dashboard', document.querySelector('.sidebar .nav-item[data-page="dashboard"]'));
   else if(typeof renderCurrentPage === 'function') renderCurrentPage();
+}
+// ─── LEADS ───────────────────────────────────────────────────────────────────
+const LEAD_STATUSES = {new:'Novo', contacted:'Em contato', qualified:'Qualificado', disqualified:'Desqualificado', converted:'Virou cliente', spam:'Spam'};
+const leadIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,64}$/.test(id);
+let leads = [], leadFilter = 'mine', leadState = 'loading', leadSelected = null, leadWarned = false, leadDeepLink = null;
+function leadReset() {
+  leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
+  document.getElementById('leadNav').hidden = true;
+}
+function leadListen(session) {
+  const {db, collection, query, orderBy, limit, onSnapshot} = window._fb;
+  const id = new URLSearchParams(location.search).get('lead');
+  leadDeepLink = leadIdOk(id) ? id : null;
+  leadState = 'loading'; renderLeads();
+  syncUnsubscribers.push(onSnapshot(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limit(100)), snap => {
+    if (session !== window._session) return;
+    let invalid = false;
+    leads = snap.docs.flatMap(d => {
+      const data = d.data();
+      if (!leadIdOk(d.id) || !Object.hasOwn(LEAD_STATUSES, data.status)) { invalid = true; return []; }
+      return [{...data, id:d.id}];
+    });
+    if (invalid && !leadWarned) { leadWarned = true; syncUnreadable('leads'); }
+    leadState = 'ready'; renderLeads();
+    if (leadDeepLink) {
+      const selected = leadDeepLink; leadDeepLink = null;
+      if (leads.some(item => item.id === selected)) { showPage('leads', document.getElementById('leadNav')); leadSelect(selected); }
+    }
+  }, e => {
+    if (session !== window._session) return;
+    console.error(e.code); leads = []; leadState = 'error'; renderLeads();
+  }));
+}
+function leadSetFilter(value) { leadFilter = value; renderLeads(); }
+function leadDuplicate(item) {
+  const phone = item.contact?.phoneE164, email = item.contact?.email;
+  return leads.some(other => other.id !== item.id && ((phone && phone === other.contact?.phoneE164) || (email && email === other.contact?.email)));
+}
+function leadDate(value) {
+  const date = value?.toDate?.();
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}).format(date) : '—';
+}
+function renderLeads() {
+  if (!window._session || !iAmCeo()) return;
+  const count = leads.filter(item => item.status === 'new' && item.assignedTo === meId()).length;
+  const badge = document.getElementById('leadBadge'); badge.textContent = count; badge.hidden = !count;
+  for (const value of ['mine', 'all']) {
+    const button = document.querySelector('[data-testid="leads-' + value + '"]');
+    button.classList.toggle('active', leadFilter === value); button.setAttribute('aria-pressed', String(leadFilter === value));
+  }
+  const filter = document.getElementById('leadFilterStatus');
+  if (!filter.options.length) filter.innerHTML = '<option value="">Todos os status</option>' + Object.entries(LEAD_STATUSES).map(([k,v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join('');
+  const list = document.getElementById('leadList');
+  if (leadState !== 'ready') { list.textContent = leadState === 'error' ? 'Não foi possível carregar os leads.' : 'Carregando leads…'; return; }
+  const visible = leads.filter(item => (leadFilter === 'all' || item.assignedTo === meId()) && (!filter.value || item.status === filter.value));
+  if (!visible.length) { list.textContent = 'Nenhum lead encontrado.'; return; }
+  list.innerHTML = visible.map(item => {
+    const warning = ['failed','partial','capped','no_recipients'].includes(item.notify?.status);
+    return `<button type="button" class="cm-card kb-card" style="width:100%;text-align:left;margin-bottom:10px" data-testid="lead-row" data-lead-id="${escHtml(item.id)}" onclick="leadSelect(this.dataset.leadId)">
+      <span>${escHtml(leadDate(item.receivedAt))}</span> · <strong>${escHtml(item.contact?.name || 'Sem nome')}</strong>
+      ${item.formQualified ? '<span> · Qualificado</span>' : ''} · ${escHtml(item.revenueRange || 'Sem faixa')} · ${escHtml(item.assignedTo || 'Sem responsável')} · ${escHtml(LEAD_STATUSES[item.status])}
+      ${warning ? `<span data-testid="lead-notify-warning" title="${escHtml(item.notify.status)}"> · aviso não saiu</span>` : ''}
+      ${leadDuplicate(item) ? '<span data-testid="lead-dup"> · possível repetido</span>' : ''}</button>`;
+  }).join('');
+}
+function leadSelect(id) {
+  if (!window._session || !iAmCeo() || !leadIdOk(id)) return;
+  const item = leads.find(lead => lead.id === id); if (!item) return;
+  leadSelected = id;
+  document.getElementById('leadTitle').textContent = item.contact?.name || 'Lead';
+  const phone = item.contact?.phoneE164;
+  const url = typeof phone === 'string' && /^\d+$/.test(phone) ? hsSafeUrl('https://wa.me/' + phone) : '';
+  const answers = Array.isArray(item.answers) ? item.answers : [];
+  const attr = item.attribution && typeof item.attribution === 'object' ? item.attribution : {};
+  document.getElementById('leadDetails').innerHTML = `<p>E-mail: ${escHtml(item.contact?.email || '—')}</p><p>Telefone: ${url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(phone)}</a>` : escHtml(item.contact?.phoneRaw || '—')}</p><h3>Respostas</h3>${answers.map(a => `<p><strong>${escHtml(a?.q)}</strong>: ${escHtml(a?.a)}</p>`).join('')}<h3>Origem</h3>${Object.entries(attr).map(([k,v]) => `<p>${escHtml(k)}: ${escHtml(v ?? '—')}</p>`).join('')}`;
+  const status = document.getElementById('leadStatus');
+  status.innerHTML = Object.entries(LEAD_STATUSES).map(([k,v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join(''); status.value = item.status;
+  const assignee = document.getElementById('leadAssignee');
+  assignee.innerHTML = '<option value="">Sem responsável</option>' + activePeople().filter(p => p.role === 'ceo').map(p => `<option value="${escHtml(p.id)}">${escHtml(p.name)}</option>`).join('');
+  if (item.assignedTo && ![...assignee.options].some(o => o.value === item.assignedTo)) assignee.insertAdjacentHTML('beforeend', `<option value="${escHtml(item.assignedTo)}">${escHtml(item.assignedTo)} (inativo)</option>`);
+  assignee.value = item.assignedTo || '';
+  document.getElementById('leadNote').value = typeof item.statusNote === 'string' ? item.statusNote : '';
+  document.getElementById('leadError').textContent = '';
+  document.getElementById('leadModal').classList.add('open');
+}
+function leadClose() { leadSelected = null; document.getElementById('leadModal').classList.remove('open'); }
+async function leadUpdate(id, patch) {
+  if (!window._session || !iAmCeo() || !leadIdOk(id)) throw new Error('invalid-session');
+  const {db, doc, updateDoc, serverTimestamp} = window._fb;
+  return updateDoc(doc(db, 'fluxo_leads', id), {status:patch.status, statusNote:patch.statusNote, assignedTo:patch.assignedTo, statusUpdatedBy:window._session.uid, statusUpdatedAt:serverTimestamp()});
+}
+async function leadSubmit() {
+  if (!leadSelected) return;
+  const session = window._session, button = document.getElementById('leadSave'); button.disabled = true;
+  try {
+    await leadUpdate(leadSelected, {status:document.getElementById('leadStatus').value, statusNote:document.getElementById('leadNote').value, assignedTo:document.getElementById('leadAssignee').value || null});
+    if (session === window._session) { leadClose(); toast('Lead atualizado.', 'success'); }
+  } catch (e) { if (session === window._session) { console.error(e.code || e.name); document.getElementById('leadError').textContent = 'Não foi possível salvar o lead.'; } }
+  finally { button.disabled = false; }
 }
 // ─── NAVIGATION ──────────────────────────────────────────────────────────────
 function showPage(page, el) {
   if (!window._session) return;
-  if((page === 'ceo' || page === 'smapproval') && !iAmCeo()){ page = 'dashboard'; el = document.querySelector('.sidebar .nav-item[data-page="dashboard"]'); }
+  if((page === 'ceo' || page === 'smapproval' || page === 'leads') && !iAmCeo()){ page = 'dashboard'; el = document.querySelector('.sidebar .nav-item[data-page="dashboard"]'); }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
   if(el) el.classList.add('active');
   else document.querySelector('[data-page="'+page+'"]')?.classList.add('active');
-  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',social:'Social Media',smapproval:'Aprovação - Social Media',clientweek:'Semana do Cliente',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
+  const titles = {dashboard:'Dashboard',semanal:'Agenda Semanal',mensal:'Agenda Mensal',comercial:'Kanban Comercial',leads:'Leads',social:'Social Media',smapproval:'Aprovação - Social Media',clientweek:'Semana do Cliente',tarefas:'Tarefas',kanban:'Kanban',health:'Health Score',ceo:'CEO View',rotina:'Rotina Base',relatorios:'Relatórios'};
   document.getElementById('pageTitle').textContent = titles[page] || page;
   if(typeof closeMonthPopup === 'function') closeMonthPopup();
   if(page === 'semanal') renderWeek();
   if(page === 'mensal') renderMonth();
   if(page === 'comercial') renderCommercial();
+  if(page === 'leads') renderLeads();
   if(page === 'social') renderSocial();
   if(page === 'smapproval') smRenderApproval();
   if(page === 'clientweek') {
