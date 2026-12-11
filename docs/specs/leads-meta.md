@@ -632,7 +632,7 @@ Regras da Meta que valem aqui:
 | LR06 | qualquer um `create` (mesmo documento perfeito) | nega |
 | LR07 | CEO `updateDoc` só de status, nota, responsável e autoria válidos | permite |
 | LR08 | update que muda `contact`, `attribution`, `notify`, `receivedAt`, `retainUntil` ou cria chave nova | nega |
-| LR09 | `setDoc` sem merge regravando o documento | nega |
+| LR09 | `setDoc` sem merge: (a) omitindo um campo protegido, (b) alterando um campo protegido, (c) preservando todos os protegidos e mudando só campos permitidos | nega, nega, **permite** (no Firestore é um `update`, avaliado pelo diff de `affectedKeys`) |
 | LR10 | `status` fora do enum, número ou ausente | nega |
 | LR11 | `statusUpdatedBy` de outro uid; `statusUpdatedAt` diferente do horário do servidor | nega |
 | LR12 | `statusNote` com 1001 caracteres ou não texto; `assignedTo` `"a b"`, `"<x>"` ou número | nega |
