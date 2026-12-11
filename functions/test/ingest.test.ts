@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Timestamp } from 'firebase-admin/firestore';
 import { expect, it, vi } from 'vitest';
+import { readIngestConfig } from '../src/config.js';
 import { handleBrforms } from '../src/handler.js';
 import { alertBuckets, ingestLead, recordNotification, type IngestConfig } from '../src/ingest.js';
 import { defaultFieldMap, defaultQualifyRules } from '../src/lead.js';
@@ -177,7 +178,7 @@ const sendAccepted = async () => accepted();
 const apiError = (status: number, code: number) =>
   Response.json({ error: { code, message: 'Sensitive upstream error details' } }, { status });
 
-function connected(send: typeof fetch, runtimeConfig = alertConfig) {
+function connected(send: typeof fetch, runtimeConfig: IngestConfig = alertConfig) {
   const logs: LeadLog[] = [];
   const log = (entry: LeadLog) => { logs.push(entry); };
   const request = (id: string, fixture = sample, extra = {}, change = {}) =>
@@ -358,6 +359,40 @@ it('LF20 logs only an allowlisted error code and answers 503 on a write failure'
   })).toBe(503);
   expect(logs).toEqual([{ result: 'rejected:write', code: 'unavailable' }]);
   expect(logCode({ code: 'private@example.invalid' })).toBe('unknown');
+});
+
+
+it.each([
+  ['ALERT_RECIPIENTS', '{'],
+  ['ALERT_ALL_MAX_PER_DAY', '-1'],
+  ['ALERT_MAX_PER_HOUR', '20oops'],
+  ['STORE_FBCLID', 'unknown'],
+])('accepts an intake when %s is invalid and logs only the config code', async (name, value) => {
+  await seedOwners();
+  vi.stubEnv('FIELD_MAP', JSON.stringify(defaultFieldMap));
+  vi.stubEnv('QUALIFY_RULES', JSON.stringify(defaultQualifyRules));
+  vi.stubEnv('LEAD_OWNERS', 'OwnerB');
+  vi.stubEnv('ALERT_RECIPIENTS', JSON.stringify(Object.fromEntries(phones)));
+  vi.stubEnv('ALERT_ALL_MAX_PER_DAY', '10');
+  vi.stubEnv('ALERT_MAX_PER_HOUR', '20');
+  vi.stubEnv('STORE_FBCLID', 'false');
+  vi.stubEnv(name, value);
+  try {
+    const send = vi.fn(sendAccepted);
+    const { request, logs } = connected(send, readIngestConfig());
+    expect(await request('invalid-alert-config', sample, { fbclid: 'synthetic-click' })).toBe(204);
+    expect(send).not.toHaveBeenCalled();
+    expect((await leads.doc('brf_invalid-alert-config').get()).data()).toMatchObject({
+      assignedTo: 'OwnerB', notify: { status: 'no_recipients', recipients: 0, errorCodes: [] },
+    });
+    expect((await tracking.doc('brf_invalid-alert-config').get()).exists).toBe(false);
+    expect(logs).toEqual([{
+      result: 'created', leadId: 'brf_invalid-alert-config', formId: sample.form.id,
+      code: 'invalid_config', mode: 'all', okCount: 0, recipients: 0,
+    }]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 it('reports no recipients without sending if the owner has no configured phone', async () => {

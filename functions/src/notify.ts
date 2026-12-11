@@ -10,6 +10,7 @@ export interface AlertConfig {
   allMaxPerDay: number;
   maxPerHour: number;
   recipients: ReadonlyMap<string, string>;
+  configurationError?: 'invalid_config';
 }
 
 export type NotifyMode = 'all' | 'owner';
@@ -26,6 +27,7 @@ export interface NotifyResult {
 export interface NotificationPlan {
   initial: NotifyResult;
   phones: string[];
+  configurationError?: 'invalid_config';
 }
 
 export function planNotification(
@@ -39,6 +41,7 @@ export function planNotification(
   const skipped = (status: NotifyStatus, mode: NotifyMode | null = null): NotificationPlan => ({
     initial: { status, mode, recipients: 0, okCount: 0, errorCodes: [] },
     phones: [],
+    ...(config.configurationError ? { configurationError: config.configurationError } : {}),
   });
 
   if (!owner) return skipped('no_recipients');

@@ -1,7 +1,7 @@
 import { defineInt, defineSecret, defineString } from 'firebase-functions/params';
 import type { IngestConfig } from './ingest.js';
 import { defaultFieldMap, defaultQualifyRules, type QualifyRules } from './lead.js';
-import type { WhatsAppConfig } from './notify.js';
+import type { AlertConfig, WhatsAppConfig } from './notify.js';
 import { isRecord } from './payload.js';
 
 export const tokenCurrent = defineSecret('BRFORMS_TOKEN_CURRENT');
@@ -14,8 +14,10 @@ const forms = defineString('ALLOWED_FORM_IDS', { default: '' });
 const fields = defineString('FIELD_MAP', { default: JSON.stringify(defaultFieldMap) });
 const qualification = defineString('QUALIFY_RULES', { default: JSON.stringify(defaultQualifyRules) });
 const owners = defineString('LEAD_OWNERS', { default: 'Bruno,Julia,Xavier,Rose' });
-const allMax = defineInt('ALERT_ALL_MAX_PER_DAY', { default: 10 });
-const maxHourly = defineInt('ALERT_MAX_PER_HOUR', { default: 20 });
+const defaultAllMaxPerDay = 10;
+const defaultMaxPerHour = 20;
+const allMax = defineInt('ALERT_ALL_MAX_PER_DAY', { default: defaultAllMaxPerDay });
+const maxHourly = defineInt('ALERT_MAX_PER_HOUR', { default: defaultMaxPerHour });
 const storeFbclid = defineString('STORE_FBCLID', { default: 'true' });
 const phoneNumberId = defineString('WHATSAPP_PHONE_NUMBER_ID', { default: '' });
 const templateName = defineString('WHATSAPP_TEMPLATE_NAME', { default: 'novo_lead_qualificado' });
@@ -56,22 +58,40 @@ function questionRule(value: unknown): QualifyRules['revenue'] {
   return { aliases: stringList(value.aliases), prefixes: stringList(value.prefixes) };
 }
 
+function readAlertLimit(name: string, fallback: number): number {
+  // Firebase's integer parameter getter accepts numeric prefixes of malformed values.
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const limit = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(limit)) invalidConfig();
+  return limit;
+}
+
+function readAlertConfig(tracking: string): AlertConfig {
+  try {
+    if (tracking !== 'true' && tracking !== 'false') invalidConfig();
+    const allMaxPerDay = readAlertLimit(allMax.name, defaultAllMaxPerDay);
+    const maxPerHour = readAlertLimit(maxHourly.name, defaultMaxPerHour);
+    const recipients = new Map<string, string>();
+    for (const [personId, phone] of Object.entries(jsonObject(alertRecipients.value() || '{}'))) {
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(personId) || typeof phone !== 'string' || !/^55\d{10,11}$/.test(phone)) {
+        invalidConfig();
+      }
+      recipients.set(personId, phone);
+    }
+    return { allMaxPerDay, maxPerHour, recipients };
+  } catch {
+    return {
+      allMaxPerDay: defaultAllMaxPerDay, maxPerHour: defaultMaxPerHour,
+      recipients: new Map(), configurationError: 'invalid_config',
+    };
+  }
+}
+
 export function readIngestConfig(): IngestConfig {
   const map = jsonObject(fields.value());
   const rules = jsonObject(qualification.value());
-  const recipients = new Map<string, string>();
-  for (const [personId, phone] of Object.entries(jsonObject(alertRecipients.value() || '{}'))) {
-    if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(personId) || typeof phone !== 'string' || !/^55\d{10,11}$/.test(phone)) {
-      invalidConfig();
-    }
-    recipients.set(personId, phone);
-  }
-  const allMaxPerDay = allMax.value();
-  const maxPerHour = maxHourly.value();
-  if (![allMaxPerDay, maxPerHour].every(value => Number.isSafeInteger(value) && value >= 0)) invalidConfig();
-
   const tracking = storeFbclid.value();
-  if (tracking !== 'true' && tracking !== 'false') invalidConfig();
 
   return {
     fields: {
@@ -85,7 +105,7 @@ export function readIngestConfig(): IngestConfig {
     },
     owners: csv(owners.value()),
     storeFbclid: tracking === 'true',
-    alerts: { allMaxPerDay, maxPerHour, recipients },
+    alerts: readAlertConfig(tracking),
   };
 }
 

@@ -28,7 +28,7 @@ export async function processSubmission(payload: BrformsPayload, deps: ProcessDe
     }, deps.whatsapp(), deps.send);
     await deps.record(reservation.id, result);
   }
-  const code = notificationCode(result.status, result.errorCodes);
+  const code = plan.configurationError ?? notificationCode(result.status, result.errorCodes);
   deps.log({
     result: 'created', ...ids, mode: result.mode, recipients: result.recipients, okCount: result.okCount,
     ...(code ? { code } : {}),
