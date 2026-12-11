@@ -263,6 +263,25 @@ it('LF11 sends the 11th lead only to its owner', async () => {
   });
 });
 
+it('LF11 extra counts organic intake and still sends the 10th qualified lead to all active owners', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request } = connected(send);
+  for (let number = 1; number <= 10; number += 1) {
+    expect(await request('organic-' + number)).toBe(204);
+  }
+  expect(send).toHaveBeenCalledTimes(30);
+  expect((await leads.doc('brf_organic-10').get()).get('notify')).toMatchObject({
+    mode: 'all', status: 'sent', recipients: 3,
+  });
+  const counters = (await meta.get()).docs;
+  for (const [prefix, field] of [['day_', 'qualified'], ['hour_', 'alerts']] as const) {
+    const total = counters.filter(doc => doc.id.startsWith(prefix))
+      .reduce((count, doc) => count + Number(doc.get(field)), 0);
+    expect(total).toBe(10);
+  }
+}, 10_000);
+
 it('LF12 caps the 21st alert in an hour without dropping the lead', async () => {
   await seedOwners();
   await seedCount('hour', 20);
@@ -287,11 +306,23 @@ it('LF13 assigns weak leads without any WhatsApp send', async () => {
 it('LF14 retries server errors, rate limits and timeouts, and records failures', async () => {
   await seedOwners();
   const solo = { ...alertConfig, alerts: { ...alertConfig.alerts, allMaxPerDay: 0 } };
-  const timeout = new DOMException('Synthetic timeout details', 'TimeoutError');
+  const attemptDurations: number[] = [];
+  const hang: typeof fetch = async (_url, options) => new Promise((_resolve, reject) => {
+    const signal = options?.signal;
+    if (!signal || signal.aborted) {
+      reject(new Error('A fresh abort signal is required per attempt'));
+      return;
+    }
+    const start = performance.now();
+    signal.addEventListener('abort', () => {
+      attemptDurations.push(performance.now() - start);
+      reject(signal.reason);
+    }, { once: true });
+  });
   const send = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(apiError(500, 42)).mockResolvedValueOnce(accepted())
     .mockResolvedValueOnce(apiError(400, 131000))
-    .mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout)
+    .mockImplementationOnce(hang).mockImplementationOnce(hang)
     .mockResolvedValueOnce(apiError(429, 4)).mockResolvedValueOnce(accepted());
   const { request } = connected(send, solo);
   for (const [id, status, errorCodes, totalRequests] of [
@@ -302,7 +333,12 @@ it('LF14 retries server errors, rate limits and timeouts, and records failures',
     expect(send).toHaveBeenCalledTimes(totalRequests);
     expect((await leads.doc('brf_' + id).get()).get('notify')).toMatchObject({ status, errorCodes });
   }
-});
+  expect(attemptDurations).toHaveLength(2);
+  for (const duration of attemptDurations) {
+    expect(duration).toBeGreaterThanOrEqual(2_950);
+    expect(duration).toBeLessThan(4_000);
+  }
+}, 12_000);
 
 it('LF15 cleans the first name before removing the form field line break', async () => {
   await seedOwners();

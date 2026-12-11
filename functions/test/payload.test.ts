@@ -31,6 +31,15 @@ it('LF01 rejects wrong, missing, empty and ambiguous tokens', async () => {
   }
 });
 
+it.each(['', 'x'.repeat(42)])('LF01 rejects an unusable NEXT slot and still accepts CURRENT', async unusable => {
+  const { req, deps, ingest } = setup({ query: { token: unusable } });
+  const slots = { ...deps, nextToken: () => unusable };
+  expect(await handleBrforms(req, slots)).toBe(404);
+  expect(ingest).not.toHaveBeenCalled();
+  expect(await handleBrforms({ ...req, query: { token: current } }, slots)).toBe(204);
+  expect(ingest).toHaveBeenCalledOnce();
+});
+
 it('LF02 accepts the next slot', async () => {
   const { req, deps, ingest } = setup({ query: { token: next } });
   expect(await handleBrforms(req, deps)).toBe(204);
