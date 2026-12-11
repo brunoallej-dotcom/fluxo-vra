@@ -1,0 +1,8 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "fluxo_leads", "fieldPath": "retainUntil", "ttl": true, "indexes": [] },
+    { "collectionGroup": "fluxo_lead_tracking", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "fluxo_lead_meta", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+  ]
+}
