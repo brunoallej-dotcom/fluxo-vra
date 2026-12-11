@@ -449,7 +449,7 @@ em 2026-12-10. Os IDs são os do relatório.
 | Ameaça | Mitigação nesta spec |
 |---|---|
 | T-019 XSS armazenado vindo do formulário público (crítico) | RLD-47, RLD-42, RLD-80–82; E2E LE04 |
-| T-001 Token vaza na URL (painel do BRForms, logs) | RLD-02 (2 slots, rotação), RLD-12 (sem URL no log); rotação a cada 90 dias e quando houver suspeita (runbook §7.4) |
+| T-001 Token vaza na URL (painel do BRForms, logs) | RLD-02 (2 slots, rotação), RLD-12 (sem URL no log **da aplicação**); o log de requisições do Cloud Run (`run.googleapis.com/requests`) grava a URL com a query, então, **antes do primeiro POST com o token real (LD8)**, criar filtro de exclusão no sink `_Default` para esse log; rotação a cada 90 dias e quando houver suspeita (runbook §7.4) |
 | T-003 Reenvio ou replay sobrescreve o lead | RLD-06 (transação, só cria) |
 | T-004 Path traversal no id | RLD-05 (regex antes de montar o caminho); LF16 |
 | T-005 Mass assignment | RLD-07 (campo a campo) |
@@ -458,7 +458,7 @@ em 2026-12-10. Os IDs são os do relatório.
 | T-010 Dado pessoal no log | RLD-12 |
 | T-015 / T-016 Membro altera contato ou origem; autoria | RLD-60 (só os campos de status, com autoria e horário do servidor) |
 | T-017 Coleta em massa por sessão roubada | RLD-60 (só CEO; `limit <= 200`), retenção RLD-70 |
-| T-022 Phishing pelo texto do aviso | RLD-25 (parâmetros limpos, sem telefone, sem e-mail, destinatários fixos) |
+| T-022 Phishing pelo texto do aviso | RLD-25 (parâmetros limpos, sem telefone, sem e-mail, destinatários fixos); o `{{2}}` leva o texto canônico da faixa que casou na regra, nunca a resposta crua |
 | T-026 / T-027 Minimização e retenção | RLD-70–73 |
 
 Riscos aceitos no MVP:
