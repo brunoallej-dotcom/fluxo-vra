@@ -11,5 +11,8 @@ export function matchesToken(token: unknown, current: string, next: string): boo
   const provided = digest(token);
   const matchesCurrent = timingSafeEqual(provided, digest(current));
   const matchesNext = timingSafeEqual(provided, digest(next));
-  return (matchesCurrent && current !== '') || (matchesNext && next !== '');
+  const slotFormat = /^[A-Za-z0-9_-]{43,}$/;
+  const currentConfigured = slotFormat.test(current);
+  const nextConfigured = slotFormat.test(next);
+  return (matchesCurrent && currentConfigured) || (matchesNext && nextConfigured);
 }

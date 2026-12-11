@@ -132,7 +132,7 @@ export function buildLead(payload: BrformsPayload, fields: FieldMap, rules: Qual
     !startsWithAny(startTiming ?? '', rules.startTiming.prefixes);
 
   const source = submission.optional;
-  return {
+  const lead = {
     schemaVersion: 1 as const,
     source: 'brforms' as const,
     formId: cleanText(form.id, 120),
@@ -164,4 +164,5 @@ export function buildLead(payload: BrformsPayload, fields: FieldMap, rules: Qual
       country: optionalText(source.country, 64),
     },
   };
+  return { lead, templateName: name ?? '' };
 }

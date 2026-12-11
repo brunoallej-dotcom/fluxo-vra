@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { buildLead, defaultFieldMap, defaultQualifyRules, normalizePhone } from '../src/lead.js';
+import { firstName, revenueRange } from '../src/sanitize.js';
 import { parsePayload } from '../src/payload.js';
 
 const sample = JSON.parse(readFileSync(new URL('../../tests/fixtures/brforms/sample.json', import.meta.url), 'utf8'));
@@ -16,7 +17,7 @@ function fromAnswers(answers: Record<string, string | string[]> = sample.submiss
     ...sample, submission: { ...sample.submission, answers, created_at },
   })));
   if (!payload) throw new Error('Invalid fixture');
-  return buildLead(payload, defaultFieldMap, defaultQualifyRules);
+  return buildLead(payload, defaultFieldMap, defaultQualifyRules).lead;
 }
 
 it('LF19 parses dates as UTC and preserves unknown formats', () => {
@@ -74,4 +75,12 @@ it('LF28 ignores case, accents, outer spaces and trailing dots', () => {
 it('joins multiple choices and removes controls and bidi markers before storage', () => {
   const lead = fromAnswers({ ...sample.submission.answers, 'Extra\u202e': ['A\u0000', 'B\u000a'] });
   expect(lead.answers).toContainEqual({ q: 'Extra', a: 'A, B' });
+});
+
+it('sanitizes and truncates WhatsApp fields', () => {
+  expect(firstName('E\u0301rica-de-Oliveira Silva')).toBe('Érica-de-Oliveira');
+  expect(firstName('A'.repeat(31))).toHaveLength(30);
+  expect(revenueRange('R$ 40 mil./: @')).toBe('R$ 40 mil');
+  expect(revenueRange('./:@')).toBe('não informada');
+  expect(revenueRange('x'.repeat(41))).toHaveLength(40);
 });

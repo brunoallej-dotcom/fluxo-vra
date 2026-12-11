@@ -1,6 +1,6 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { buildLead, cleanText, type FieldMap, type QualifyRules } from './lead.js';
-import { planNotification, type AlertConfig, type LeadOwner, type NotificationPlan } from './notify.js';
+import { planNotification, type AlertConfig, type LeadOwner, type NotificationPlan, type NotifyResult } from './notify.js';
 import type { BrformsPayload } from './payload.js';
 
 const dayMs = 86_400_000;
@@ -29,6 +29,8 @@ export interface CreatedLead {
   id: string;
   owner: LeadOwner | null;
   plan: NotificationPlan;
+  templateName: string;
+  revenueRange: string | null;
 }
 
 function counter(value: unknown): number {
@@ -40,7 +42,7 @@ export async function ingestLead(
   payload: BrformsPayload,
   config: IngestConfig,
 ): Promise<CreatedLead | { kind: 'duplicate'; id: string }> {
-  const lead = buildLead(payload, config.fields, config.qualification);
+  const { lead, templateName } = buildLead(payload, config.fields, config.qualification);
   const id = 'brf_' + lead.submissionId;
   const doc = db.collection('fluxo_leads').doc(id);
   const meta = db.collection('fluxo_lead_meta');
@@ -116,6 +118,12 @@ export async function ingestLead(
       }
       // RLD-71: the exact receivedAt fallback needs a decision because commit resolves it after this write.
     }
-    return { kind: 'created', id, owner, plan };
+    return { kind: 'created', id, owner, plan, templateName, revenueRange: lead.revenueRange };
+  });
+}
+
+export async function recordNotification(db: Firestore, id: string, result: NotifyResult): Promise<void> {
+  await db.collection('fluxo_leads').doc(id).update({
+    notify: { ...result, at: FieldValue.serverTimestamp() },
   });
 }

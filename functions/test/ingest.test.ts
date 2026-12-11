@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { Timestamp } from 'firebase-admin/firestore';
 import { expect, it, vi } from 'vitest';
 import { handleBrforms } from '../src/handler.js';
-import { alertBuckets, ingestLead, type IngestConfig } from '../src/ingest.js';
+import { alertBuckets, ingestLead, recordNotification, type IngestConfig } from '../src/ingest.js';
 import { defaultFieldMap, defaultQualifyRules } from '../src/lead.js';
+import { logCode, type LeadLog } from '../src/log.js';
+import { processSubmission } from '../src/process.js';
+import type { WhatsAppConfig } from '../src/notify.js';
 import { parsePayload } from '../src/payload.js';
 import { db, seedOwners } from './firestore.fixture.js';
 
@@ -142,4 +145,211 @@ it('uses São Paulo day boundaries for counters', () => {
   expect(alertBuckets(new Date('2026-12-11T03:00:00Z'))).toEqual({
     day: 'day_2026-12-11', hour: 'hour_2026-12-11T00',
   });
+});
+
+const whatsapp: WhatsAppConfig = {
+  accessToken: 'synthetic-whatsapp-test-token', graphVersion: 'v99.0',
+  phoneNumberId: '123', templateName: 'novo_lead_qualificado',
+};
+const phones = new Map(['OwnerA', 'OwnerB', 'OwnerC', 'OwnerD', 'Staff']
+  .map((person, index) => [person, '55' + '11' + '90000' + '000' + index]));
+const alertConfig = { ...config, alerts: { ...config.alerts, recipients: phones } };
+const accepted = () => new Response(null, { status: 200 });
+const sendAccepted = async () => accepted();
+const apiError = (status: number, code: number) =>
+  Response.json({ error: { code, message: 'Sensitive upstream error details' } }, { status });
+
+function connected(send: typeof fetch, runtimeConfig = alertConfig) {
+  const logs: LeadLog[] = [];
+  const log = (entry: LeadLog) => { logs.push(entry); };
+  const request = (id: string, fixture = sample, extra = {}, change = {}) =>
+    handleBrforms({
+      method: 'POST', path: '/brformsWebhook', query: { token }, rawBody: rawBody(id, fixture, extra), ...change,
+    }, {
+      currentToken: () => token,
+      nextToken: () => '',
+      allowedFormIds: () => [sample.form.id],
+      ingest: payload => processSubmission(payload, {
+        reserve: submission => ingestLead(db, submission, runtimeConfig),
+        record: (leadId, result) => recordNotification(db, leadId, result),
+        whatsapp: () => whatsapp,
+        send,
+        log,
+      }),
+      onReject: reason => log({ result: `rejected:${reason}` }),
+      onFailure: error => log({ result: 'rejected:write', code: logCode(error) }),
+    });
+  return { request, logs };
+}
+
+async function seedCount(kind: 'day' | 'hour', count: number) {
+  const time = (await meta.doc('rotation').get()).readTime.toMillis();
+  const buckets = new Set([time, time + 60_000].map(value => alertBuckets(new Date(value))[kind]));
+  for (const bucket of buckets) {
+    await meta.doc(bucket).set({
+      [kind === 'day' ? 'qualified' : 'alerts']: count,
+      expireAt: Timestamp.fromMillis(time + 7 * dayMs),
+    });
+  }
+}
+
+it('LF08 sends once on an authenticated duplicate replay', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request } = connected(send, { ...alertConfig, alerts: { ...alertConfig.alerts, allMaxPerDay: 0 } });
+  expect(await request('duplicate')).toBe(204);
+  await leads.doc('brf_duplicate').update({ status: 'contacted' });
+  expect(await request('duplicate')).toBe(204);
+  expect(send).toHaveBeenCalledOnce();
+  expect((await leads.doc('brf_duplicate').get()).get('status')).toBe('contacted');
+});
+
+it('LF10 sends the template only to configured active CEOs', async () => {
+  await seedOwners();
+  const send = vi.fn<typeof fetch>(async () => accepted());
+  const { request } = connected(send);
+  expect(await request('notify-all', sample, { recipients: ['untrusted'], phone: 'untrusted' })).toBe(204);
+  expect(send).toHaveBeenCalledTimes(3);
+  const bodies = send.mock.calls.map(([url, options]) => {
+    expect(url).toBe('https://graph.facebook.com/v99.0/123/messages');
+    expect(options?.signal).toBeInstanceOf(AbortSignal);
+    expect(options?.method).toBe('POST');
+    return JSON.parse(String(options?.body));
+  });
+  expect(bodies.map(body => body.to)).toEqual([phones.get('OwnerB'), phones.get('OwnerA'), phones.get('OwnerC')]);
+  for (const body of bodies) {
+    expect(body.template).toEqual({
+      name: 'novo_lead_qualificado', language: { code: 'pt_BR' },
+      components: [
+        { type: 'body', parameters: ['Ana', 'Acima de R$ 40 mil até R$ 80 mil', 'OwnerB'].map(text => ({ type: 'text', text })) },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: 'brf_notify-all' }] },
+      ],
+    });
+  }
+  expect((await leads.doc('brf_notify-all').get()).get('notify')).toMatchObject({
+    status: 'sent', mode: 'all', recipients: 3, okCount: 3, errorCodes: [], at: expect.any(Timestamp),
+  });
+});
+
+it('LF11 sends the 11th lead only to its owner', async () => {
+  await seedOwners();
+  await seedCount('day', 10);
+  const send = vi.fn<typeof fetch>(async () => accepted());
+  const { request } = connected(send);
+  expect(await request('notify-owner')).toBe(204);
+  expect(send).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body)).to).toBe(phones.get('OwnerB'));
+  expect((await leads.doc('brf_notify-owner').get()).get('notify')).toMatchObject({
+    status: 'sent', mode: 'owner', recipients: 1,
+  });
+});
+
+it('LF12 caps the 21st alert in an hour without dropping the lead', async () => {
+  await seedOwners();
+  await seedCount('hour', 20);
+  const send = vi.fn(sendAccepted);
+  const { request } = connected(send);
+  expect(await request('hourly-cap')).toBe(204);
+  expect(send).not.toHaveBeenCalled();
+  expect((await leads.doc('brf_hourly-cap').get()).get('notify')).toMatchObject({ status: 'capped', recipients: 0 });
+});
+
+it('LF13 assigns weak leads without any WhatsApp send', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request } = connected(send);
+  expect(await request('not-qualified', weak)).toBe(204);
+  expect(send).not.toHaveBeenCalled();
+  expect((await leads.doc('brf_not-qualified').get()).data()).toMatchObject({
+    formQualified: false, assignedTo: 'OwnerB', notify: { status: 'not_qualified' },
+  });
+});
+
+it('LF14 retries server errors, rate limits and timeouts, and records failures', async () => {
+  await seedOwners();
+  const solo = { ...alertConfig, alerts: { ...alertConfig.alerts, allMaxPerDay: 0 } };
+  const timeout = new DOMException('Synthetic timeout details', 'TimeoutError');
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(apiError(500, 42)).mockResolvedValueOnce(accepted())
+    .mockResolvedValueOnce(apiError(400, 131000))
+    .mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout)
+    .mockResolvedValueOnce(apiError(429, 4)).mockResolvedValueOnce(accepted());
+  const { request } = connected(send, solo);
+  for (const [id, status, errorCodes, totalRequests] of [
+    ['recovered', 'sent', [], 2], ['rejected', 'failed', ['131000'], 3],
+    ['timeout', 'failed', ['timeout'], 5], ['rate-limit', 'sent', [], 7],
+  ] as const) {
+    expect(await request(id)).toBe(204);
+    expect(send).toHaveBeenCalledTimes(totalRequests);
+    expect((await leads.doc('brf_' + id).get()).get('notify')).toMatchObject({ status, errorCodes });
+  }
+});
+
+it('LF15 cleans the first name before removing the form field line break', async () => {
+  await seedOwners();
+  const send = vi.fn<typeof fetch>(async () => accepted());
+  const solo = { ...alertConfig, alerts: { ...alertConfig.alerts, allMaxPerDay: 0 } };
+  const { request } = connected(send, solo);
+  for (const [index, [name, expected]] of [
+    ['Ana\nhttps://x.invalid pague', 'Ana'], ['<b>Zé</b>', 'Sem nome'], ['   ', 'Sem nome'],
+  ].entries()) {
+    expect(await request('name' + index, sample, { answers: { ...sample.submission.answers, 'Seu nome': name } })).toBe(204);
+    const body = JSON.parse(String(send.mock.calls[index]?.[1]?.body));
+    expect(body.template.components[0].parameters[0].text).toBe(expected);
+  }
+});
+
+it('records partial deliveries and excludes error messages and contact details from logs', async () => {
+  await seedOwners();
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(accepted())
+    .mockResolvedValueOnce(apiError(400, 12))
+    .mockResolvedValueOnce(Response.json({ error: { code: 'private@example.invalid' } }, { status: 400 }));
+  const { request, logs } = connected(send);
+  const email = 'person' + '@' + 'example.invalid';
+  const answers = { ...sample.submission.answers, 'E-mail': email };
+  expect(await request('partial', sample, { answers })).toBe(204);
+  expect((await leads.doc('brf_partial').get()).get('notify')).toMatchObject({
+    status: 'partial', okCount: 1, recipients: 3, errorCodes: ['12', '400'],
+  });
+  expect(await request('partial', sample, { answers })).toBe(204);
+  expect(await request('denied', sample, { answers }, { query: { token: 'wrong-fixture' } })).toBe(404);
+  expect(await request('invalid', sample, {}, { rawBody: Buffer.from('{') })).toBe(400);
+  expect(await request('../fluxo_users/test')).toBe(400);
+  expect((await leads.get()).size).toBe(1);
+  expect(logs).toEqual([
+    { result: 'created', leadId: 'brf_partial', formId: sample.form.id, mode: 'all', recipients: 3, okCount: 1, code: '12' },
+    { result: 'duplicate', leadId: 'brf_partial', formId: sample.form.id },
+    { result: 'rejected:token' }, { result: 'rejected:payload' }, { result: 'rejected:submission_id' },
+  ]);
+  for (const secret of [token, whatsapp.accessToken, email, 'private@example.invalid', 'https://', 'Ana', 'Sensitive upstream']) {
+    expect(JSON.stringify(logs)).not.toContain(secret);
+  }
+});
+
+it('LF20 logs only an allowlisted error code and answers 503 on a write failure', async () => {
+  const logs: LeadLog[] = [];
+  const error = Object.assign(new Error('Sensitive error details'), { code: 'unavailable' });
+  expect(await handleBrforms({
+    method: 'POST', path: '/brformsWebhook', query: { token }, rawBody: rawBody('write-failed'),
+  }, {
+    currentToken: () => token, nextToken: () => '', allowedFormIds: () => [sample.form.id],
+    ingest: async () => { throw error; },
+    onReject: vi.fn(),
+    onFailure: caught => { logs.push({ result: 'rejected:write', code: logCode(caught) }); },
+  })).toBe(503);
+  expect(logs).toEqual([{ result: 'rejected:write', code: 'unavailable' }]);
+  expect(logCode({ code: 'private@example.invalid' })).toBe('unknown');
+});
+
+it('reports no recipients without sending if the owner has no configured phone', async () => {
+  await seedOwners();
+  const send = vi.fn(sendAccepted);
+  const { request, logs } = connected(send, {
+    ...alertConfig, alerts: { ...alertConfig.alerts, recipients: new Map() },
+  });
+  expect(await request('no-recipient')).toBe(204);
+  expect(send).not.toHaveBeenCalled();
+  expect((await leads.doc('brf_no-recipient').get()).get('notify')).toMatchObject({ status: 'no_recipients' });
+  expect(logs[0]).toMatchObject({ result: 'created', code: 'no_recipients' });
 });
