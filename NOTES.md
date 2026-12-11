@@ -218,11 +218,11 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
 | LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | ✅ (#50) |
-| LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | ⏳ |
+| LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | 🟡 em andamento (2026-12-11): feitos (a) WABA e número cadastrados (status Pendente na Meta), (b) template enviado e em análise, usuário de sistema e token gerados, (c) aceite dos 4 CEOs em 2026-12-11 (relato do usuário; os registros ficam com ele), (e) aviso de privacidade publicado no formulário, (f) payload real capturado e formulário criado; (d) contas de Xavier e Rose criadas e com primeiro acesso feito em 2026-12-11 (papel `ceo`); falta só (g) clique real do anúncio |
 | LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
 | LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
 | LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |
-| LD5 | Cloud Function `brformsWebhook` + LF01–LF23 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
+| LD5 | Cloud Function `brformsWebhook` + LF01–LF28 + CI | `wk1` | Manager + revisão + threat model | ⏳ |
 | LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ⏳ |
 | LD7 | Integração, revisão, PR | Manager | — | ⏳ |
 | LD8 | Publicar regras, Hosting, secrets, função, TTL; teste real | Usuário confirma | — | ⏳ |
@@ -347,6 +347,27 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-11 — LD1 em andamento: Meta, formulário e qualificação
+
+- LD3 publicada (PR #51, `main` `041be90`, Hosting no ar com o mesmo arquivo da `main`).
+- Usuário retomou a parte da Meta. Feito com ele: conta do WhatsApp Business com
+  o número do chip parado (status Pendente), template `novo_lead_qualificado`
+  como utility (em análise), app `Fluxo Alertas`, usuário de sistema
+  `fluxo-alertas` e token só com `whatsapp_business_messaging`, guardado por
+  ele (nunca no chat).
+- Formulário "Diagnóstico VRA" criado no BRForms. Payload real capturado em
+  webhook.site com dados de teste (removido depois). Descobertas: as chaves de
+  `answers` são o texto inteiro da pergunta; não há campo de e-mail; o
+  webhook só manda `events: ["lead"]`, a ação "evento Meta" da aba Lógica não
+  aparece nele.
+- Decisão D7: a função decide quem é qualificado pelas respostas (faturamento a
+  partir de R$ 40 mil, sem as respostas fracas de momento e de início).
+  Spec RLD-10, LF24–LF28, contrato e fixtures fictícias em
+  `tests/fixtures/brforms/`.
+- Aviso de privacidade publicado no formulário; aceite dos 4 CEOs (só a data aqui).
+- Pendências do formulário (do usuário): faixas de faturamento sobrepostas
+  (20–50, 40–80, 50–100) e perguntas obrigatórias.
 
 ### 2026-12-10 (fim da noite) — LD3: endurecimento contra XSS
 

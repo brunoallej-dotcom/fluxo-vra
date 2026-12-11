@@ -1,0 +1,39 @@
+{
+  "events": [
+    "lead"
+  ],
+  "form": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "Diagnóstico Exemplo"
+  },
+  "submission": {
+    "id": "00000000-0000-4000-8000-0000000000a1",
+    "created_at": "2026-12-11 16:25:24",
+    "answers": {
+      "Seu nome": "Ana Exemplo",
+      "Nome da empresa": "Empresa Exemplo",
+      "WhatsApp com DDD": "11912345678",
+      "Instagram ou site da empresa (opcional)": "exemplo.com.br",
+      "1. O que sua empresa vende ou oferece?": "Produtos de exemplo",
+      "2. Quem compra seus produtos ou serviços?": "Empresas.",
+      "3. Como sua empresa gera receita?": "Venda de produtos.",
+      "4. Qual é o alcance do seu atendimento?": "Estadual.",
+      "5. Em qual momento sua empresa está?": "Já tenho vendas regulares, mas preciso organizar a gestão.",
+      "6. Qual é o faturamento bruto mensal aproximado da empresa?": "Acima de R$ 40 mil até R$ 80 mil.",
+      "7. Como a maioria dos seus clientes chega até você hoje? (até duas opções)": "Anúncios pagos.",
+      "8. Qual é a principal prioridade da sua empresa neste momento?": "Atrair mais potenciais clientes.",
+      "9. Hoje, você consegue saber quanto sobra de lucro na empresa?": "Sim, acompanho receitas, custos, despesas e lucro mensalmente.",
+      "10. Quando pretende iniciar as melhorias no seu negócio?": "Nos próximos 30 dias."
+    },
+    "utm_source": null,
+    "utm_medium": null,
+    "utm_campaign": null,
+    "utm_content": null,
+    "utm_term": null,
+    "fbclid": null,
+    "gclid": null,
+    "referrer": null,
+    "landing_url": "https://brforms.com/exemplo/diagnostico",
+    "country": "BR"
+  }
+}

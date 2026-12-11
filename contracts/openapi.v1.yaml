@@ -886,7 +886,7 @@ components:
           type: array
           maxItems: 10
           items: { type: string, maxLength: 64 }
-          description: '`lead` (toda resposta, se ligado) e o nome de cada regra de lógica atendida, ex. `lead-qualificado`.'
+          description: '`lead` (toda resposta, se ligado). Confirmado em teste (2026-12-11): a ação "evento Meta personalizado" da aba Lógica não entra aqui.'
         form:
           type: object
           required: [id]
@@ -969,7 +969,7 @@ components:
           items: { type: string, maxLength: 64 }
         formQualified:
           type: boolean
-          description: events contém QUALIFIED_EVENT (padrão `lead-qualificado`).
+          description: calculado pela função a partir das respostas (QUALIFY_RULES; padrão, faturamento a partir de R$ 40 mil e sem as respostas fracas de momento e de início).
         contact:
           type: object
           additionalProperties: false
