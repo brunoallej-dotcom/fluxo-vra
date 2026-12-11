@@ -218,7 +218,7 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | Onda | Entrega | Executor | Revisão | Status |
 |------|---------|----------|---------|--------|
 | LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | ✅ (#50) |
-| LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | 🟡 em andamento (2026-12-11): feitos (a) WABA e número cadastrados (status Pendente na Meta), (b) template enviado e em análise, usuário de sistema e token gerados, (c) aceite dos 4 CEOs em 2026-12-11 (relato do usuário; os registros ficam com ele), (e) aviso de privacidade publicado no formulário, (f) payload real capturado e formulário criado; faltam (d) contas de Xavier e Rose e (g) clique real do anúncio |
+| LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | 🟡 em andamento (2026-12-11): feitos (a) WABA e número cadastrados (status Pendente na Meta), (b) template enviado e em análise, usuário de sistema e token gerados, (c) aceite dos 4 CEOs em 2026-12-11 (relato do usuário; os registros ficam com ele), (e) aviso de privacidade publicado no formulário, (f) payload real capturado e formulário criado; (d) contas de Xavier e Rose criadas e com primeiro acesso feito em 2026-12-11 (papel `ceo`); falta só (g) clique real do anúncio |
 | LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
 | LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
 | LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ⏳ |

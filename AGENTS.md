@@ -7,7 +7,7 @@ Instruções específicas do Claude Code ficam no `CLAUDE.md`.
 
 Fluxo é o dashboard de produtividade interno da VRA: tarefas, agenda semanal e
 mensal, kanban, health score de clientes, CEO View, rotina base e relatórios.
-Usuários: 4 pessoas (2 CEOs, 2 na equipe). Interface em português do Brasil.
+Usuários: 6 pessoas (4 CEOs: Bruno, Júlia, Xavier e Rose; 2 na equipe: Vinicius e Luiza). Interface em português do Brasil.
 
 ## Stack
 
