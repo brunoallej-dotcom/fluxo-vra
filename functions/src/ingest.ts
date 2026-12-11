@@ -1,0 +1,121 @@
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { buildLead, cleanText, type FieldMap, type QualifyRules } from './lead.js';
+import { planNotification, type AlertConfig, type LeadOwner, type NotificationPlan } from './notify.js';
+import type { BrformsPayload } from './payload.js';
+
+const dayMs = 86_400_000;
+const saoPaulo = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+});
+
+export function alertBuckets(date: Date) {
+  const parts = saoPaulo.formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value;
+  const day = get('year') + '-' + get('month') + '-' + get('day');
+  return { day: 'day_' + day, hour: 'hour_' + day + 'T' + get('hour') };
+}
+
+export interface IngestConfig {
+  fields: FieldMap;
+  qualification: QualifyRules;
+  owners: readonly string[];
+  storeFbclid: boolean;
+  alerts: AlertConfig;
+}
+
+export interface CreatedLead {
+  kind: 'created';
+  id: string;
+  owner: LeadOwner | null;
+  plan: NotificationPlan;
+}
+
+function counter(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+export async function ingestLead(
+  db: Firestore,
+  payload: BrformsPayload,
+  config: IngestConfig,
+): Promise<CreatedLead | { kind: 'duplicate'; id: string }> {
+  const lead = buildLead(payload, config.fields, config.qualification);
+  const id = 'brf_' + lead.submissionId;
+  const doc = db.collection('fluxo_leads').doc(id);
+  const meta = db.collection('fluxo_lead_meta');
+  const rotationRef = meta.doc('rotation');
+  const ownersQuery = db.collection('fluxo_users').where('active', '==', true).where('role', '==', 'ceo');
+
+  return db.runTransaction(async tx => {
+    const existing = await tx.get(doc);
+    if (existing.exists) return { kind: 'duplicate', id };
+
+    // The transaction's read time is server-provided. Firestore resolves receivedAt at commit.
+    const now = existing.readTime.toMillis();
+    const expiry = (days: number) => Timestamp.fromMillis(now + days * dayMs);
+    const buckets = alertBuckets(existing.readTime.toDate());
+    const [profiles, rotation] = await Promise.all([tx.get(ownersQuery), tx.get(rotationRef)]);
+    const profilesById = new Map<string, LeadOwner>();
+    for (const profile of profiles.docs) {
+      const personId: unknown = profile.get('personId');
+      const name: unknown = profile.get('name');
+      if (typeof personId === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(personId)) {
+        profilesById.set(personId, { personId, name: typeof name === 'string' ? name : '' });
+      }
+    }
+    const owners = [...new Set(config.owners)]
+      .map(personId => profilesById.get(personId))
+      .filter((profile): profile is LeadOwner => profile !== undefined);
+    const rotationKey = lead.formQualified ? 'qualifiedNext' : 'otherNext';
+    const next = counter(rotation.get(rotationKey));
+    const owner = owners[next % owners.length] ?? null;
+
+    const dailyRef = meta.doc(buckets.day);
+    const hourlyRef = meta.doc(buckets.hour);
+    let dailyQualified = 0;
+    let hourlyAlerts = 0;
+    if (lead.formQualified) {
+      const [daily, hourly] = await Promise.all([tx.get(dailyRef), tx.get(hourlyRef)]);
+      dailyQualified = counter(daily.get('qualified')) + 1;
+      hourlyAlerts = counter(hourly.get('alerts'));
+    }
+    const plan = planNotification(lead.formQualified, owner, owners, dailyQualified, hourlyAlerts, config.alerts);
+
+    if (owner) {
+      tx.set(rotationRef, {
+        qualifiedNext: counter(rotation.get('qualifiedNext')),
+        otherNext: counter(rotation.get('otherNext')),
+        [rotationKey]: next + 1,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    if (lead.formQualified) tx.set(dailyRef, { qualified: dailyQualified, expireAt: expiry(7) });
+    if (plan.phones.length) tx.set(hourlyRef, { alerts: hourlyAlerts + 1, expireAt: expiry(7) });
+
+    tx.create(doc, {
+      ...lead,
+      receivedAt: FieldValue.serverTimestamp(),
+      retainUntil: expiry(365),
+      assignedTo: owner?.personId ?? null,
+      status: 'new',
+      statusNote: '',
+      statusUpdatedBy: null,
+      statusUpdatedAt: null,
+      notify: { ...plan.initial, at: FieldValue.serverTimestamp() },
+    });
+    const rawFbclid = payload.submission.optional.fbclid;
+    if (config.storeFbclid && rawFbclid) {
+      const fbclid = cleanText(rawFbclid, 500).trim();
+      if (fbclid && lead.submittedAt) {
+        tx.create(db.collection('fluxo_lead_tracking').doc(id), {
+          fbclid,
+          fbc: 'fb.1.' + lead.submittedAt.getTime() + '.' + fbclid,
+          expireAt: expiry(90),
+        });
+      }
+      // RLD-71: the exact receivedAt fallback needs a decision because commit resolves it after this write.
+    }
+    return { kind: 'created', id, owner, plan };
+  });
+}
