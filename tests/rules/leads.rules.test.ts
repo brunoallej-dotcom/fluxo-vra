@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, limitToLast, orderBy, query, serverTimestamp, setDoc, setLogLevel, updateDoc, where } from 'firebase/firestore';
 import { loadUsers, userByKey, type FixtureKey } from '../fixtures/users.ts';
 
 setLogLevel('silent');
@@ -56,7 +56,7 @@ describe('Leads — regras LR01–LR15', () => {
       const db = dbOf(key);
       await assertDenied(getDoc(doc(db, path)));
       await assertDenied(getDocs(query(collection(db, 'fluxo_leads'), limit(200))));
-      await assertDenied(updateDoc(doc(db, path), valid()));
+      await assertDenied(updateDoc(doc(db, path), { ...valid(), statusUpdatedBy: userByKey(key).uid }));
       await assertDenied(deleteDoc(doc(db, path)));
     }
   });
@@ -65,12 +65,15 @@ describe('Leads — regras LR01–LR15', () => {
       const db = dbOf(key);
       await assertSucceeds(getDoc(doc(db, path)));
       await assertSucceeds(getDocs(query(collection(db, 'fluxo_leads'), limit(200))));
+      await assertSucceeds(getDocs(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limit(100))));
     }
   });
   it('LR05 CEO não lista sem limite ou acima de 200', async () => {
     const db = dbOf('ceo');
     await assertDenied(getDocs(collection(db, 'fluxo_leads')));
     await assertDenied(getDocs(query(collection(db, 'fluxo_leads'), limit(201))));
+    await assertDenied(getDocs(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limitToLast(201))));
+    await assertDenied(getDocs(query(collection(db, 'fluxo_leads'), where('status', '==', 'new'))));
   });
   it('LR06 ninguém cria pelo cliente', async () => {
     for (const db of [anon(), dbOf('ceo'), dbOf('staff'), dbOf('inactive'), dbOf('noprofile')])
@@ -82,6 +85,11 @@ describe('Leads — regras LR01–LR15', () => {
   it('LR08 campos protegidos e chave nova não podem mudar', async () => {
     const ref = doc(dbOf('ceo'), path);
     for (const change of [{ contact: {} }, { attribution: { utmSource: 'x' } }, { notify: {} }, { receivedAt: Timestamp.fromMillis(1) }, { retainUntil: Timestamp.fromMillis(1) }, { extra: true }])
+      await assertDenied(updateDoc(ref, { ...valid(), ...change }));
+  });
+  it('LR08b campos protegidos aninhados, removidos ou com tipo nulo são negados', async () => {
+    const ref = doc(dbOf('ceo'), path);
+    for (const change of [{ 'contact.name': 'x' }, { 'attribution.utmSource': 'x' }, { source: deleteField() }, { notify: deleteField() }, { retainUntil: 'x' }, { status: null }, { statusNote: null }, { statusUpdatedBy: null }, { statusUpdatedAt: null }])
       await assertDenied(updateDoc(ref, { ...valid(), ...change }));
   });
   it('LR09a substituição omitindo campo protegido é negada', async () => {
@@ -103,12 +111,22 @@ describe('Leads — regras LR01–LR15', () => {
     await assertDenied(updateDoc(ref, { ...valid(), statusUpdatedBy: userByKey('ceo2').uid }));
     await assertDenied(updateDoc(ref, { ...valid(), statusUpdatedAt: stamp }));
   });
-  it('LR12 nota e responsável inválidos são negados', async () => {
+  it('LR12 valores de nota, responsável e status válidos são permitidos', async () => {
+    const ref = doc(dbOf('ceo'), path);
+    await assertSucceeds(updateDoc(ref, { ...valid(), assignedTo: null }));
+    await assertSucceeds(updateDoc(ref, { ...valid(), statusNote: 'x'.repeat(1000) }));
+    await assertSucceeds(updateDoc(ref, { ...valid(), assignedTo: 'A' + 'a_'.repeat(15) + 'a' }));
+    for (const status of ['new', 'contacted', 'qualified', 'disqualified', 'converted', 'spam'])
+      await assertSucceeds(updateDoc(ref, { ...valid(), status }));
+  });
+  it('LR12b nota, responsável e status inválidos são negados', async () => {
     const ref = doc(dbOf('ceo'), path);
     for (const statusNote of ['x'.repeat(1001), 1]) await assertDenied(updateDoc(ref, { ...valid(), statusNote }));
-    for (const assignedTo of ['a b', '<x>', 1]) await assertDenied(updateDoc(ref, { ...valid(), assignedTo }));
+    for (const assignedTo of ['a b', '<x>', 1, 'A' + 'a_'.repeat(15) + 'aa']) await assertDenied(updateDoc(ref, { ...valid(), assignedTo }));
+    await assertDenied(updateDoc(ref, { ...valid(), status: 'invalid' }));
   });
-  it('LR13 CEO exclui e staff não exclui', async () => {
+  it('LR13 CEO exclui e staff ou anônimo não excluem', async () => {
+    await assertDenied(deleteDoc(doc(anon(), path)));
     await assertDenied(deleteDoc(doc(dbOf('staff'), path)));
     await assertSucceeds(deleteDoc(doc(dbOf('ceo'), path)));
   });
