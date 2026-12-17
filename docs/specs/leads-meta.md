@@ -323,6 +323,15 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   recebe os dados e para quê). Isso é tarefa do usuário na LD1, fora do
   código.
 
+- **RLD-75** — **Expurgo no VPS, no lugar do TTL** (o TTL é cobrado e o plano é
+  o gratuito). Uma vez por dia, dentro do contêiner do serviço (mesma
+  credencial `leads-ingest`), apaga **só** documentos com o campo de validade
+  vencido: `fluxo_leads.retainUntil`, `fluxo_lead_tracking.expireAt` e
+  `fluxo_lead_meta.expireAt`. Documento sem o campo, ou com valor que não seja
+  data, nunca é apagado (ex.: `rotation`). Tem modo ensaio (`--dry-run`, só
+  conta). O log traz só quantidades, sem id nem dado pessoal. Os cartões do
+  Kanban não são tocados. Cópias antigas do backup somem em 14 dias.
+
 ### 2.6 Endurecimento do front antes de receber dados de fora (XSS)
 
 - **RLD-80** — Nenhum campo de dado entra cru em HTML. A spec pedia 2

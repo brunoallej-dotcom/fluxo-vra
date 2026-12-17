@@ -1,0 +1,9 @@
+[Unit]
+Description=Limpeza dos dados vencidos dos leads do Fluxo
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# Roda dentro do contêiner do serviço, com a credencial que ele já tem. "$$" é o "$" do shell.
+ExecStart=/bin/sh -c 'docker exec "$$(docker ps -q -f label=com.docker.swarm.service.name=fluxo-leads_leads | head -n 1)" node lib/cleanup/cli.js'
