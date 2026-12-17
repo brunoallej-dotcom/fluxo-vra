@@ -40,7 +40,7 @@ Fora do escopo do MVP (vai para a fase 2, §10):
 - reenvio periódico de aviso e webhook de status da Meta;
 - resumo diário;
 - detecção de repetido no servidor (`lead_keys` com HMAC);
-- "Virar oportunidade" no Kanban Comercial;
+- Envio **automático** de lead para o Kanban (o envio manual sem dados pessoais é o RLD-48);
 - evento de volta para a Meta (Conversions API);
 - qualquer mensagem para o lead.
 
@@ -236,6 +236,46 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - Nenhum dado de lead entra em atributo de evento (`onclick` e afins): usar
     `data-lead-id="${escHtml(id)}"` e ler `this.dataset.leadId`.
   - Links só com `hsSafeUrl` + `escHtml` + `rel="noopener noreferrer"`.
+
+- **RLD-48** — **"Enviar para o Kanban"** (decisão do usuário, 2026-12-17).
+  Cada lead, na linha e no detalhe, ganha o botão **"Enviar para o Kanban"**,
+  só para CEO. Ele abre o modal de nova oportunidade do Kanban Comercial
+  (RC-03), **sem nenhum dado pessoal**:
+  - Vêm preenchidos só dados que não identificam a pessoa: etapa **Lead**,
+    responsável = `assignedTo` do lead (se for um membro ativo; senão, quem
+    está logado), origem **Meta Ads** e o vínculo `leadId`.
+  - **Nunca** vêm do lead: nome, e-mail, telefone, faixa de faturamento,
+    respostas, UTMs, empresa. `company`, `contactName`, `contactInfo`, `notes`
+    e `nextStep` começam vazios; o CEO digita o que quiser que a equipe veja.
+    `company` continua obrigatória (RC-04).
+  - Nada do lead é lido para preencher o modal além de `id` e `assignedTo`.
+- **RLD-49** — **Vínculo opaco.** O cartão guarda `leadId` (o id do lead,
+  `^brf_[A-Za-z0-9_-]{1,64}$`, ou `null`). É só um identificador sem
+  informação pessoal; quem não é CEO não consegue abrir o lead por ele
+  (RLD-60). O id do cartão é determinístico: `ld_<leadId>` (máx. 64
+  caracteres, casa com o padrão de `dealId`).
+  - A tela de edição do Kanban **preserva** `leadId` ao salvar (`cmReadDeal` e
+    o formulário não podem descartá-lo) e **nunca** o mostra.
+  - A equipe vê o cartão normalmente e não vê o vínculo.
+- **RLD-50** — **Sem duplicar.** Se já existe cartão com id `ld_<leadId>` entre
+  as oportunidades carregadas, o botão vira **"Já no Kanban"** (desligado) e o
+  clique só avisa "Este lead já está no Kanban Comercial." O botão é
+  desligado durante a gravação, para duplo clique não gravar duas vezes.
+  Excluir o cartão libera o envio de novo. A checagem é local (o CEO carrega
+  todos os cartões); duas pessoas enviando o mesmo lead no mesmo segundo é
+  caso aceito (último grava).
+- **RLD-51** — **O lead não é alterado.** O envio não grava nada em
+  `fluxo_leads` (as regras só permitem os campos de status, RLD-60) e não muda
+  o status. A aba Leads mostra o selo "No Kanban" calculado no navegador a
+  partir dos cartões, no mesmo estilo do RLD-46.
+- **RLD-52** — **Contrato e regras.**
+  - `DealSource` ganha `meta_ads` ("Meta Ads"); a lista de origens do Kanban
+    (`CM_SOURCES`) e o leitor tolerante aceitam o novo valor.
+  - `Deal` ganha o campo opcional `leadId` (string `^brf_…$` ou `null`;
+    ausente = `null`). Contrato sobe para 1.7.0, só com acréscimos.
+  - **Nenhuma mudança em `firestore.rules`**: `fluxo_deals` já aceita qualquer
+    membro ativo (K1) e o conteúdo vai no JSON de `data`.
+  - Todo texto continua por `escHtml`/`textContent` (RLD-47).
 
 ### 2.4 Regras do Firestore
 
@@ -747,6 +787,27 @@ Regras da Meta que valem aqui:
    3. tirar o número de `ALERT_RECIPIENTS`;
    4. reatribuir os leads dele.
 
+### 7.5 Enviar para o Kanban (LD12) — `tests/e2e/leads.spec.ts`
+
+- **E2E (CEO):** com um lead no emulador, clicar em "Enviar para o Kanban":
+  - o modal abre com `company`, `contactName`, `contactInfo`, `notes` e
+    `nextStep` **vazios**, etapa Lead, origem Meta Ads e o responsável do lead;
+  - nenhum texto do lead (nome, e-mail, telefone, faixa) aparece no modal;
+  - salvar sem empresa mostra "Informe o nome da empresa." e não grava;
+  - salvar com empresa cria o documento `fluxo_deals/ld_<leadId>` com
+    `source: "meta_ads"` e `leadId`, e o **JSON gravado não contém** nome,
+    e-mail nem telefone do lead (busca por substring, com valores únicos);
+  - o cartão aparece na coluna Lead; o lead continua intacto em `fluxo_leads`.
+- **Sem duplicar:** depois do envio o botão fica "Já no Kanban" e o clique não
+  cria outro cartão; excluir o cartão libera o botão.
+- **Equipe (não CEO):** não vê a aba Leads nem o botão; vê o cartão no Kanban
+  sem qualquer dado do lead; editar e salvar o cartão **preserva** `leadId`.
+- **Leitor:** cartão antigo (sem `leadId`) segue abrindo; `leadId` fora do
+  padrão é descartado como `null`; `source` desconhecido continua virando vazio.
+- **Contrato:** `DealSource` com `meta_ads` e `Deal.leadId` opcional (1.7.0).
+- **Regras:** nenhum teste novo, porque `firestore.rules` não muda (os testes
+  atuais de `fluxo_deals` seguem passando).
+
 ## 8. Decisões do usuário (2026-12-10) e padrões adotados
 
 | # | Pergunta | Decisão |
@@ -823,8 +884,9 @@ Respondidas pelo usuário em 2026-12-10:
     Manager e `keyVersion`;
   - mesma retenção do lead;
   - detecção de repetido no servidor.
-- **LD12** — "Virar oportunidade": cria o cartão em `fluxo_deals` com
-  `source: meta_ads` (contrato) e guarda o `dealId` no lead.
+- **LD12** — "Enviar para o Kanban": RLD-48 a RLD-52 (botão manual na aba
+  Leads; cartão sem dado pessoal; `source: meta_ads` e `leadId` no contrato
+  1.7.0; sem mudar `firestore.rules`). Plano de testes na §7.5 abaixo.
 - **LD13** — Paginação da aba Leads além de 100 e filtro por status no
   servidor (índice composto `status` + `receivedAt`).
 - **LD14** — CAPI: evento `QualifiedLead` quando o CEO marca `qualified`.
