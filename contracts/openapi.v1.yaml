@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.6.0
+  version: 1.7.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O navegador fala direto com o Cloud Firestore e o Firebase Authentication
@@ -506,10 +506,10 @@ components:
 
     DealSource:
       type: string
-      enum: ['', referral, instagram, website, outbound, event, other]
+      enum: ['', referral, instagram, website, outbound, event, other, meta_ads]
       description: |
         Origem da oportunidade: Indicação, Instagram, Site, Prospecção ativa,
-        Evento, Outro; vazio = sem origem.
+        Evento, Outro, Meta Ads; vazio = sem origem.
 
     Deal:
       type: object
@@ -550,6 +550,10 @@ components:
           description: personId do responsável (ver UserProfile.personId).
         source:
           $ref: '#/components/schemas/DealSource'
+        leadId:
+          type: [string, 'null']
+          pattern: '^brf_[A-Za-z0-9_-]{1,64}$'
+          description: Vínculo opcional com lead; ausente equivale a null.
         nextStep:
           type: string
           maxLength: 200
