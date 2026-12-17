@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup Firestore do Fluxo
+
+[Service]
+Type=oneshot
+User=fluxo-leads
+WorkingDirectory=/opt/fluxo-leads/functions
+EnvironmentFile=/etc/fluxo-leads/backup.env
+ExecStart=/usr/bin/npm run backup
+UMask=0077
