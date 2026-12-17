@@ -89,3 +89,27 @@ preservando os dados já exportados, use o comando abaixo.
 ```sh
 systemctl disable --now fluxo-backup.timer
 ```
+
+## Recuperar dados
+
+A recuperação **só cria o que falta**: documento que já existe no banco não é
+sobrescrito. Antes de gravar, confere cada arquivo contra o `MANIFEST.json`.
+Fora do emulador, só roda se `RESTORE_CONFIRM_PROJECT` repetir o nome do
+projeto. A conta do backup é só de leitura e não consegue recuperar; use uma
+credencial temporária com escrita e apague-a depois.
+
+Primeiro faça um ensaio, que confere os arquivos e não grava nada. Troque a
+pasta pela data desejada.
+
+```sh
+docker run --rm --pull=never --user 65532:65532 --read-only --cap-drop=ALL \
+  --mount type=bind,source=/var/backups/fluxo,target=/var/backups/fluxo,readonly \
+  -e GCLOUD_PROJECT=fluxo-app-59174 -e RESTORE_CONFIRM_PROJECT=fluxo-app-59174 \
+  fluxo-leads:latest node lib/backup/restore-cli.js /var/backups/fluxo/AAAA-MM-DDTHHMMSSZ --dry-run
+```
+
+A gravação real acrescenta a credencial temporária (`--mount` do arquivo e
+`-e GOOGLE_APPLICATION_CREDENTIALS`) e retira o `--dry-run`. Produção é
+sensível: só com confirmação do responsável.
+
+Teste automatizado, no emulador: `npm run test:functions`.
