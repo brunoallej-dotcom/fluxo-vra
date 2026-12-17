@@ -127,12 +127,11 @@ Leia antes de começar; atualize antes de encerrar.
   regras e aba Leads publicadas; envio manual do lead para o Kanban Comercial
   sem dado pessoal (#56, Hosting publicado); backup diário do Firestore no VPS
   (03:30, 14 dias) e ferramenta de recuperação (#58); **aviso no WhatsApp
-  ligado** para os 4 CEOs (segredo `leads_env2`, teste real recebido).
-- **Próximo passo**: uma semana de observação (LD9); limpeza dos dados vencidos
-  (TTL no plano gratuito não confirmado); corrigir o formulário (faixas de
-  faturamento sobrepostas; perguntas 5–7 obrigatórias); apagar o lead de teste;
-  Ainda: alguém apertar
-  "Adicionar às tarefas" na reunião da Tuva Plast.
+  ligado** para os 4 CEOs (segredo `leads_env2`, teste real recebido); limpeza diária dos dados
+  vencidos (#60, 04:00); formulário ajustado e leads de teste apagados.
+- **Próximo passo**: uma semana de observação (LD9): leads chegando e aviso no
+  WhatsApp. Trocar o token do webhook em meados de março de 2027. Ainda:
+  alguém apertar "Adicionar às tarefas" na reunião da Tuva Plast.
 
 ### Roadmap (espelho de `docs/plan/implementation-waves.md`)
 
@@ -229,7 +228,7 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | LD5 | Cloud Function `brformsWebhook` + LF01–LF32 + CI | `wk1` | Manager + revisão + threat model | ✅ (59/59; revisão e STRIDE feitos, D8 aplicada) |
 | LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ✅ (E2E 76/76) |
 | LD7 | Integração, revisão, PR | Manager | — | ✅ (#53) |
-| LD8 | Publicar regras, Hosting, secrets, serviço, TTL; teste real | Usuário confirma | — | 🟡 no ar no VPS (#54, #55, #57); falta TTL/limpeza |
+| LD8 | Publicar regras, Hosting, secrets, serviço, TTL; teste real | Usuário confirma | — | ✅ no VPS (#54, #55, #57); limpeza própria no lugar do TTL (#60) |
 | LD9 | Uma semana de observação | Manager + usuário | — | ⏳ |
 | LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | LD12 ✅ (#56); demais ⏸ |
 
@@ -362,6 +361,8 @@ Detalhes e propostas na spec, §8.
   serviço.
 - Backup diário instalado (conta `leads-backup`, só leitura) e `restore-cli`
   (#58); ensaio no backup real leu as 9 coleções.
+- Limpeza diária (RLD-75, #60) instalada no lugar do TTL; 1ª execução sem nada
+  a apagar.
 - WhatsApp: modelo `novo_lead_qualificado` ativo (utilidade), pagamento
   cadastrado, configuração no segredo `leads_env2`; mensagem de teste recebida.
 - O console web da Hostinger ficou em tela preta; o acesso passou a ser por SSH
