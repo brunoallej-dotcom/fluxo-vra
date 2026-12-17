@@ -1,0 +1,24 @@
+# Mescle com o bloco global existente. O filtro também protege os erros do proxy.
+{
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+			}
+		}
+	}
+}
+
+leads.example.com {
+	# Nunca registrar a URL de acesso, inclusive em rotas recusadas.
+	log {
+		output discard
+	}
+	handle /brforms {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		respond 404
+	}
+}
