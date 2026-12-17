@@ -1,10 +1,15 @@
 [Unit]
-Description=Backup Firestore do Fluxo
+Description=Backup diário do Firestore do Fluxo
+Requires=docker.service
+After=docker.service network-online.target
 
 [Service]
 Type=oneshot
-User=fluxo-leads
-WorkingDirectory=/opt/fluxo-leads/functions
-EnvironmentFile=/etc/fluxo-leads/backup.env
-ExecStart=/usr/bin/npm run backup
 UMask=0077
+ExecStart=/usr/bin/docker run --rm --pull=never \
+  --user 65532:65532 --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount type=bind,source=/etc/fluxo-leads/sa-key.json,target=/run/sa-key.json,readonly \
+  --mount type=bind,source=/var/backups/fluxo,target=/var/backups/fluxo \
+  --env-file /etc/fluxo-leads/backup.env \
+  fluxo-leads:latest node lib/backup/cli.js
