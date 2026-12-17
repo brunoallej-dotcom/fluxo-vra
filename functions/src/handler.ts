@@ -1,11 +1,14 @@
 import { matchingTokenSlot, type TokenSlot } from './auth.js';
 import { isSubmissionId, parsePayload, type BrformsPayload } from './payload.js';
 
+export const maxBodyBytes = 16 * 1024;
+
 export interface BrformsRequest {
   method: string;
   path: string;
   query: { token?: unknown };
-  rawBody: Buffer;
+  // The Node adapter reads only after authentication and returns null on overflow.
+  rawBody: Buffer | (() => Promise<Buffer | null>);
 }
 
 export type Rejection = 'route' | 'token' | 'body_size' | 'payload' | 'form' | 'submission_id';
@@ -30,9 +33,10 @@ export async function handleBrforms(req: BrformsRequest, deps: BrformsDeps): Pro
     if (req.method !== 'POST' || req.path !== '/brformsWebhook') return reject(404, 'route');
     tokenSlot = matchingTokenSlot(req.query.token, deps.currentToken(), deps.nextToken());
     if (!tokenSlot) return reject(404, 'token');
-    if (req.rawBody.length > 16 * 1024) return reject(413, 'body_size');
+    const rawBody = typeof req.rawBody === 'function' ? await req.rawBody() : req.rawBody;
+    if (!rawBody || rawBody.length > maxBodyBytes) return reject(413, 'body_size');
 
-    const payload = parsePayload(req.rawBody);
+    const payload = parsePayload(rawBody);
     if (!payload) return reject(400, 'payload');
     if (!deps.allowedFormIds().includes(payload.form.id)) return reject(404, 'form');
     if (!isSubmissionId(payload.submission.id)) return reject(400, 'submission_id');

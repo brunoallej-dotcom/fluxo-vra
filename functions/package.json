@@ -7,9 +7,10 @@
     "node": "24"
   },
   "scripts": {
+    "start": "node lib/server.js",
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --no-file-parallelism",
     "test:unit": "vitest run test/payload.test.ts test/lead.test.ts"
   },
   "dependencies": {
