@@ -146,3 +146,22 @@ test('LE10 equipe preserva vínculo e leitor aceita cartão antigo', async ({pag
   await page.getByTestId('cm-card').filter({hasText:'Sem vínculo LE10'}).click();
   await expect(page.getByTestId('cm-modal')).toBeVisible();
 });
+
+test('LE11 limite do vínculo aceita 57 caracteres e descarta 58', async ({page}) => {
+  const valid = 'brf_' + 'a'.repeat(57);
+  const invalid = 'brf_' + 'b'.repeat(58);
+  await seedLead(valid);
+  await loginAs(page, userByKey('ceo')); await open(page);
+  const result = await page.evaluate(({valid, invalid}) => {
+    const reader = (window as any).cmReadDeal;
+    return [reader({id:'x', company:'X', stage:'lead', leadId:valid}).leadId,
+      reader({id:'x', company:'X', stage:'lead', leadId:invalid}).leadId];
+  }, {valid, invalid});
+  expect(result).toEqual([valid, null]);
+  await page.getByTestId('lead-send').click();
+  await page.getByTestId('cm-company').fill('Empresa limite');
+  await page.getByTestId('cm-save').click();
+  await expect(page.getByTestId('cm-modal')).toBeHidden();
+  const saved = await readStoredDoc('fluxo_deals/ld_' + valid);
+  expect(JSON.parse(saved!.data).leadId).toBe(valid);
+});

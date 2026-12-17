@@ -552,7 +552,8 @@ components:
           $ref: '#/components/schemas/DealSource'
         leadId:
           type: [string, 'null']
-          pattern: '^brf_[A-Za-z0-9_-]{1,64}$'
+          pattern: '^brf_[A-Za-z0-9_-]{1,57}$'
+          maxLength: 61
           description: Vínculo opcional com lead; ausente equivale a null.
         nextStep:
           type: string

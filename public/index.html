@@ -3073,6 +3073,7 @@ function applyIdentity(){
 // ─── LEADS ───────────────────────────────────────────────────────────────────
 const LEAD_STATUSES = {new:'Novo', contacted:'Em contato', qualified:'Qualificado', disqualified:'Desqualificado', converted:'Virou cliente', spam:'Spam'};
 const leadIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,64}$/.test(id);
+const leadKanbanIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,57}$/.test(id);
 let leads = [], leadFilter = 'mine', leadState = 'loading', leadSelected = null, leadWarned = false, leadDeepLink = null;
 function leadReset() {
   leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
@@ -3115,7 +3116,7 @@ function leadOnKanban(id) { return deals.some(deal => deal.id === 'ld_' + id); }
 function leadSendToKanban(id) {
   if (!window._session || !iAmCeo() || !leadIdOk(id)) return;
   if (leadOnKanban(id)) { toast('Este lead já está no Kanban Comercial.', 'info'); return; }
-  if (('ld_' + id).length > 64) { toast('Não foi possível enviar este lead ao Kanban.', 'warning'); return; }
+  if (!leadKanbanIdOk(id)) { toast('O identificador deste lead é longo demais para o Kanban.', 'warning'); return; }
   const item = leads.find(lead => lead.id === id);
   if (!item) return;
   const owner = activePerson(item.assignedTo) ? item.assignedTo : meId();
@@ -3709,7 +3710,7 @@ function cmReadDeal(deal) {
     stage: deal.stage,
     owner: readText('owner'),
     source: CM_SOURCES.some(([source]) => source === deal.source) ? deal.source : '',
-    leadId: leadIdOk(deal.leadId) ? deal.leadId : null,
+    leadId: leadKanbanIdOk(deal.leadId) ? deal.leadId : null,
     nextStep: readText('nextStep', 200),
     nextStepDate: cmReadDate(deal.nextStepDate),
     notes: readText('notes', 2000),

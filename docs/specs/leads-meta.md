@@ -250,10 +250,10 @@ Fora do escopo do MVP (vai para a fase 2, §10):
     `company` continua obrigatória (RC-04).
   - Nada do lead é lido para preencher o modal além de `id` e `assignedTo`.
 - **RLD-49** — **Vínculo opaco.** O cartão guarda `leadId` (o id do lead,
-  `^brf_[A-Za-z0-9_-]{1,64}$`, ou `null`). É só um identificador sem
+  `^brf_[A-Za-z0-9_-]{1,57}$`, ou `null`). É só um identificador sem
   informação pessoal; quem não é CEO não consegue abrir o lead por ele
   (RLD-60). O id do cartão é determinístico: `ld_<leadId>` (máx. 64
-  caracteres, casa com o padrão de `dealId`).
+  caracteres, casa com o padrão de `dealId`). O limite de 57 após `brf_` deixa espaço para o prefixo `ld_` nas regras existentes.
   - A tela de edição do Kanban **preserva** `leadId` ao salvar (`cmReadDeal` e
     o formulário não podem descartá-lo) e **nunca** o mostra.
   - A equipe vê o cartão normalmente e não vê o vínculo.
@@ -804,6 +804,7 @@ Regras da Meta que valem aqui:
   sem qualquer dado do lead; editar e salvar o cartão **preserva** `leadId`.
 - **Leitor:** cartão antigo (sem `leadId`) segue abrindo; `leadId` fora do
   padrão é descartado como `null`; `source` desconhecido continua virando vazio.
+- **Limite do vínculo:** 57 caracteres após `brf_` são aceitos; 58 ou mais viram `null` no leitor, pois `ld_<leadId>` deve caber em 64 caracteres.
 - **Contrato:** `DealSource` com `meta_ads` e `Deal.leadId` opcional (1.7.0).
 - **Regras:** nenhum teste novo, porque `firestore.rules` não muda (os testes
   atuais de `fluxo_deals` seguem passando).
