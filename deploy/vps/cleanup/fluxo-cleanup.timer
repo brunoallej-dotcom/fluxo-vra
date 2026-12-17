@@ -1,0 +1,10 @@
+[Unit]
+Description=Limpeza diária dos dados vencidos do Fluxo
+
+[Timer]
+# Depois do backup das 03:30.
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
