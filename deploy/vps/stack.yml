@@ -1,0 +1,58 @@
+version: "3.8"
+
+services:
+  leads:
+    image: fluxo-leads:latest
+    environment:
+      PORT: "8787"
+      HOST: "0.0.0.0"
+      ENV_FILE: /run/secrets/leads_env
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/leads_sa_key
+    secrets:
+      - source: leads_env
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+      - source: leads_sa_key
+        uid: "1000"
+        gid: "1000"
+        mode: 0400
+    networks:
+      - automacaotrafegopagoredeinterna
+    read_only: true
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          size: 16777216
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 12s
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+      labels:
+        - "traefik.enable=true"
+        - "traefik.docker.network=automacaotrafegopagoredeinterna"
+        - "traefik.http.routers.fluxo-leads.entrypoints=websecure"
+        - "traefik.http.routers.fluxo-leads.rule=Host(`leads.somosvra.com.br`) && Path(`/brforms`)"
+        - "traefik.http.routers.fluxo-leads.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.fluxo-leads.service=fluxo-leads"
+        - "traefik.http.services.fluxo-leads.loadbalancer.server.port=8787"
+        - "traefik.http.services.fluxo-leads.loadbalancer.passhostheader=1"
+
+networks:
+  automacaotrafegopagoredeinterna:
+    external: true
+
+secrets:
+  leads_env:
+    external: true
+  leads_sa_key:
+    external: true
