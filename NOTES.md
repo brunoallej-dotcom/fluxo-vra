@@ -352,7 +352,7 @@ Detalhes e propostas na spec, §8.
 
 - O Blaze segue bloqueado (erro `OR_BACR2_59`; contas de faturamento encerradas
   à espera de pré-pagamento de R$ 170). O usuário escolheu rodar o mesmo código
-  como serviço Node no VPS da Hostinger, atrás do Caddy. Spec: RLD-96.
+  em um stack Docker Swarm no VPS da Hostinger, atrás do Traefik existente, com a chave em Docker secret (RLD-96).
 - Branch `feat/ld9-vps-ingest`: ADR-0004, `functions/src/server.ts` (corpo lido só
   depois do token), modelos em `deploy/vps/` e exportação diária por leitura em
   `functions/src/backup/` (substitui o backup gerenciado). Funções 67/67, regras 74/74.
