@@ -1,0 +1,23 @@
+[Unit]
+Description=Fluxo BRForms webhook
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=fluxo-leads
+Group=fluxo-leads
+WorkingDirectory=/opt/fluxo-leads
+EnvironmentFile=/etc/fluxo-leads/leads.env
+ExecStart=/usr/bin/node /opt/fluxo-leads/lib/server.js
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=12s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

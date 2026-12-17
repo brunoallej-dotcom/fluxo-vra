@@ -357,6 +357,17 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   - `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME`, `GRAPH_API_VERSION`
   - `STORE_FBCLID` (true no lançamento, Q1)
   - `LEAD_OWNERS` em produção: `Bruno,Julia,Xavier,Rose`, nessa ordem (Q2)
+- **RLD-96** — **Implantação alternativa em VPS (ADR-0004), vale enquanto o
+  Blaze não estiver ativo.** O mesmo código roda como serviço Node
+  (`functions/src/server.ts`) atrás do Caddy. Substituem-se: RLD-90 (sem Blaze
+  nem orçamento; o uso fica na cota gratuita do Firestore), RLD-92 (serviço
+  `systemd` em 127.0.0.1, 1 processo, no máximo 8 requisições simultâneas,
+  corpo ≤ 16 KB) e RLD-93/94 (variáveis em `/etc/fluxo-leads/leads.env`,
+  modo 600, com os mesmos nomes). O RLD-91 vira exportação diária por leitura
+  com retenção de 14 dias e restauração de teste; o TTL (RLD-70–73) é
+  confirmado na LD8 e, se não valer no plano gratuito, um job diário apaga os
+  vencidos. Modelos de implantação ficam em `deploy/vps/`, sem segredos.
+
 - **RLD-95** — Limpeza das imagens de deploy com
   `firebase functions:artifacts:setpolicy` (padrão: 1 dia).
 
