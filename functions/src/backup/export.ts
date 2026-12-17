@@ -3,10 +3,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { FieldPath, Timestamp, GeoPoint, DocumentReference, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
-export const DEFAULT_COLLECTIONS = ['fluxo', 'fluxo_clients', 'fluxo_users', 'fluxo_leads', 'fluxo_lead_tracking', 'fluxo_lead_meta'];
-
 function encode(value: unknown): unknown {
-  if (value instanceof Timestamp) return { __type: 'timestamp', iso: value.toDate().toISOString() };
+  if (value instanceof Timestamp) return { __type: 'timestamp', seconds: value.seconds, nanoseconds: value.nanoseconds, iso: value.toDate().toISOString() };
   if (value instanceof GeoPoint) return { __type: 'geopoint', value: `${value.latitude},${value.longitude}` };
   if (value instanceof DocumentReference) return { __type: 'reference', value: value.path };
   if (Buffer.isBuffer(value) || value instanceof Uint8Array) return { __type: 'bytes', value: Buffer.from(value).toString('base64') };
@@ -15,17 +13,18 @@ function encode(value: unknown): unknown {
   return value;
 }
 
-export async function exportCollections(db: Firestore, outDir: string, opts: { collections: string[]; now: () => Date }) {
+export async function exportCollections(db: Firestore, outDir: string, opts: { collections?: string[]; now: () => Date }) {
   const createdAt = opts.now().toISOString();
   const name = createdAt.slice(0, 19).replaceAll(':', '') + 'Z';
-  if (new Set(opts.collections).size !== opts.collections.length || opts.collections.some(c => !c || c === '.' || c === '..' || c.includes('/') || c.includes('\\'))) throw new Error('Invalid collection list');
+  const selected = opts.collections ?? (await db.listCollections()).map(collection => collection.id).sort();
+  if (new Set(selected).size !== selected.length || selected.some(c => !c || c === '.' || c === '..' || c.includes('/') || c.includes('\\'))) throw new Error('Invalid collection list');
   await mkdir(outDir, { recursive: true, mode: 0o700 });
   const tmp = join(outDir, `.${name}.${randomUUID()}.tmp`);
   const final = join(outDir, name);
   await mkdir(tmp, { mode: 0o700 });
   const collections: Record<string, number> = Object.create(null) as Record<string, number>;
   try {
-    for (const collection of opts.collections) {
+    for (const collection of selected) {
       const file = await open(join(tmp, `${collection}.jsonl`), 'wx', 0o600);
       let count = 0;
       try {

@@ -15,7 +15,7 @@ async function setup() { root = await mkdtemp(join(tmpdir(), 'fluxo-backup-')); 
 describe('backup', () => {
   it('exports every page, nested timestamps and empty collections, and restores documents', async () => {
     const dir = await setup();
-    const stamp = Timestamp.fromDate(new Date('2025-01-02T03:04:05.000Z'));
+    const stamp = new Timestamp(1735787045, 123456000);
     const source = db.collection('backup_source');
     const batch = db.batch();
     for (let i = 0; i < 305; i++) batch.set(source.doc(`doc${String(i).padStart(3, '0')}`), { n: i, nested: { timestamp: stamp, array: ['text', i] } });
@@ -36,13 +36,25 @@ describe('backup', () => {
     const restore = db.collection('backup_restored');
     const batch2 = db.batch();
     for (const line of lines) {
-      const row = JSON.parse(line) as { id: string; data: { n: number; nested: { timestamp: { __type: string; iso: string }; array: (string | number)[] } } };
-      expect(row.data.nested.timestamp).toEqual({ __type: 'timestamp', iso: stamp.toDate().toISOString() });
-      batch2.set(restore.doc(row.id), { ...row.data, nested: { ...row.data.nested, timestamp: Timestamp.fromDate(new Date(row.data.nested.timestamp.iso)) } });
+      const row = JSON.parse(line) as { id: string; data: { n: number; nested: { timestamp: { __type: string; seconds: number; nanoseconds: number; iso: string }; array: (string | number)[] } } };
+      expect(row.data.nested.timestamp).toEqual({ __type: 'timestamp', seconds: stamp.seconds, nanoseconds: stamp.nanoseconds, iso: stamp.toDate().toISOString() });
+      batch2.set(restore.doc(row.id), { ...row.data, nested: { ...row.data.nested, timestamp: new Timestamp(row.data.nested.timestamp.seconds, row.data.nested.timestamp.nanoseconds) } });
     }
     await batch2.commit();
     const restored = await restore.orderBy('__name__').get();
     expect(restored.docs.map(d => [d.id, d.data()])).toEqual(original.docs.map(d => [d.id, d.data()]));
+  });
+
+  it('discovers all root collections when no list is provided', async () => {
+    const dir = await setup();
+    const names = ['fluxo_deals', 'fluxo_sm_posts', 'fluxo_cw_weeks', 'zz_nova'];
+    const batch = db.batch();
+    for (const name of names) batch.set(db.collection(name).doc('sample'), { value: 1 });
+    await batch.commit();
+    const manifest = await exportCollections(db, dir, { now: () => now });
+    expect(Object.keys(manifest.collections)).toEqual([...names].sort());
+    for (const name of names) expect(manifest.collections[name]).toBe(1);
+    expect(JSON.parse(await readFile(join(dir, '2026-12-17T033000Z', 'MANIFEST.json'), 'utf8'))).toEqual(manifest);
   });
 
   it('does not publish a partial directory on failure', async () => {
