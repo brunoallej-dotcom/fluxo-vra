@@ -26,8 +26,7 @@ services:
         tmpfs:
           size: 16777216
     cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+    # O Swarm não suporta esta opção; a proteção vem de usuário não root, cap_drop: ALL, read_only e sem portas.
     stop_grace_period: 12s
     deploy:
       replicas: 1

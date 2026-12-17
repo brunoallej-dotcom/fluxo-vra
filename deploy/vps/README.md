@@ -42,8 +42,11 @@ docker node ls
 ## 2. Baixar e construir a imagem
 
 Use uma pasta nova. O comando baixa o repositório público.
+Rode `umask 022` antes do clone. Se a pasta já foi clonada com permissões
+restritas, rode `chmod -R go+rX functions` antes do build.
 
 ```sh
+umask 022
 git clone https://github.com/brunoallej-dotcom/fluxo-vra.git
 ```
 
