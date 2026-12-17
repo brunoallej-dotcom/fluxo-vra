@@ -123,12 +123,16 @@ Leia antes de começar; atualize antes de encerrar.
   oficiais e threat model) e revisada pela "Sexta-feira"; decisões D1–D5 do
   usuário na §8 da spec. Ondas LD0–LD9 (MVP, ~23–28 h + 1 a 3 dias na Meta);
   LD10–LD14 na fase 2.
-- **Pausa (2026-12-10)**: o usuário pediu para não fazer nada fora desta
-  sessão por enquanto. LD0 na `main` (#50); LD3 (XSS) feita na sessão.
-- **Próximo passo**: PR da LD3; depois LD1 (usuário: Meta, chip, template,
-  CEOs novos, payload real) e LD2 (Blaze e backup, fecha o S2) em paralelo
-  com LD3–LD6 nos workers. Ainda: alguém apertar "Adicionar às tarefas" na
-  reunião da Tuva Plast.
+- **Leads no ar (2026-12-17)**: serviço no VPS (ADR-0004), webhook no BRForms,
+  regras e aba Leads publicadas; envio manual do lead para o Kanban Comercial
+  sem dado pessoal (#56, Hosting publicado); backup diário do Firestore no VPS
+  (03:30, 14 dias) e ferramenta de recuperação (#58); **aviso no WhatsApp
+  ligado** para os 4 CEOs (segredo `leads_env2`, teste real recebido).
+- **Próximo passo**: uma semana de observação (LD9); limpeza dos dados vencidos
+  (TTL no plano gratuito não confirmado); corrigir o formulário (faixas de
+  faturamento sobrepostas; perguntas 5–7 obrigatórias); apagar o lead de teste;
+  Ainda: alguém apertar
+  "Adicionar às tarefas" na reunião da Tuva Plast.
 
 ### Roadmap (espelho de `docs/plan/implementation-waves.md`)
 
@@ -219,15 +223,15 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 |------|---------|----------|---------|--------|
 | LD0 | Spec, ADR-0003, contrato 1.6.0, plano | Manager | — | ✅ (#50) |
 | LD1 | Meta/WABA, chip, template, aceites, contas de Xavier e Rose (CEOs), payload real | Usuário + manager | Manager | 🟡 em andamento (2026-12-11): feitos (a) WABA e número cadastrados (status Pendente na Meta), (b) template enviado e em análise, usuário de sistema e token gerados, (c) aceite dos 4 CEOs em 2026-12-11 (relato do usuário; os registros ficam com ele), (e) aviso de privacidade publicado no formulário, (f) payload real capturado e formulário criado; (d) contas de Xavier e Rose criadas e com primeiro acesso feito em 2026-12-11 (papel `ceo`); falta só (g) clique real do anúncio |
-| LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | ⏳ |
+| LD2 | Blaze, orçamento, teto, backup diário + restauração de teste (fecha o S2) | Manager + usuário | — | 🟡 Blaze substituído pelo VPS (ADR-0004); backup diário ligado e ensaio de recuperação ok (2026-12-17) |
 | LD3 | XSS: escapes e ids seguros na leitura + E2E | Manager (pedido do usuário) | `code-reviewer` | ✅ (falta o PR; Hosting só quando o usuário decidir) |
 | LD4 | Regras `fluxo_leads` + LR01–LR15 | `wk2` | Manager + auditor | ✅ (74/74 regras) |
 | LD5 | Cloud Function `brformsWebhook` + LF01–LF32 + CI | `wk1` | Manager + revisão + threat model | ✅ (59/59; revisão e STRIDE feitos, D8 aplicada) |
 | LD6 | Aba Leads + LE01–LE08 | `wk2` | Manager | ✅ (E2E 76/76) |
-| LD7 | Integração, revisão, PR | Manager | — | 🟡 branch `feat/ld7-leads-integration` montada e verde; falta o PR (aguarda o usuário) |
-| LD8 | Publicar regras, Hosting, secrets, função, TTL; teste real | Usuário confirma | — | ⏳ |
+| LD7 | Integração, revisão, PR | Manager | — | ✅ (#53) |
+| LD8 | Publicar regras, Hosting, secrets, serviço, TTL; teste real | Usuário confirma | — | 🟡 no ar no VPS (#54, #55, #57); falta TTL/limpeza |
 | LD9 | Uma semana de observação | Manager + usuário | — | ⏳ |
-| LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | ⏸ |
+| LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | LD12 ✅ (#56); demais ⏸ |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
@@ -304,12 +308,12 @@ Detalhes e propostas na spec, §8.
   regras completas no ar; sem login, leitura e escrita recebem 403. (Histórico:
   totalmente aberto até 2026-11-16; regras de contenção de 2026-11-16 a
   2026-11-18, com leitura ainda pública.)
-- **Sem recuperação de dados** (confirmado em 2026-11-16): nenhum backup
-  agendado, PITR desativado, retenção de versões de 1 h, proteção contra exclusão
-  do banco desativada. Banco `(default)` em `southamerica-east1`. Backup
-  agendado e PITR exigem o plano Blaze. Hoje só há cópias locais manuais em
-  `backups/` (2026-11-16 e 2026-11-18, esta logo antes do cutover); backup
-  diário pelo GitHub Actions é o próximo passo do S2.
+- ~~Sem recuperação de dados~~ — desde 2026-12-17 há exportação diária no VPS
+  (14 dias) e cópia semanal do servidor pela Hostinger. A recuperação foi
+  testada no emulador e, com o backup real, só em ensaio (leitura).
+- **Token do webhook no log do Traefik** (aceito em 2026-12-17): o access log
+  registra a URL com `?token=`, e o token atual também apareceu num print no
+  chat. Quem o tiver só consegue enviar lead falso. Trocar a cada 90 dias.
 - **Documento único para tarefas e reuniões**: gravações quase simultâneas se
   sobrescrevem (a última vence) e há o limite de 1 MiB por documento. Resolvido
   na Fase 2.
@@ -347,6 +351,21 @@ Detalhes e propostas na spec, §8.
   (Cloud Functions + Admin SDK).
 
 ## Diário de sessões
+
+### 2026-12-17 (tarde e noite) — Leads no ar, envio ao Kanban e backup
+
+- Serviço instalado no VPS (Swarm + Traefik), `leads.somosvra.com.br`, webhook
+  no BRForms; teste real criou o lead em produção. Regras e aba Leads publicadas.
+- Botão "Enviar para o Kanban" (#56): o cartão abre sem dado pessoal; regras
+  inalteradas; Hosting publicado.
+- Permissões da imagem Docker (#57): um `umask 077` no servidor derrubava o
+  serviço.
+- Backup diário instalado (conta `leads-backup`, só leitura) e `restore-cli`
+  (#58); ensaio no backup real leu as 9 coleções.
+- WhatsApp: modelo `novo_lead_qualificado` ativo (utilidade), pagamento
+  cadastrado, configuração no segredo `leads_env2`; mensagem de teste recebida.
+- O console web da Hostinger ficou em tela preta; o acesso passou a ser por SSH
+  com chave, do PC do usuário.
 
 ### 2026-12-17 — Leads sem Blaze: serviço no VPS (ADR-0004)
 

@@ -9,7 +9,8 @@ services:
       ENV_FILE: /run/secrets/leads_env
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/leads_sa_key
     secrets:
-      - source: leads_env
+      - source: leads_env2
+        target: leads_env
         uid: "1000"
         gid: "1000"
         mode: 0400
@@ -51,7 +52,7 @@ networks:
     external: true
 
 secrets:
-  leads_env:
+  leads_env2:
     external: true
   leads_sa_key:
     external: true

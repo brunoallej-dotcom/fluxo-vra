@@ -155,6 +155,11 @@ Aguarde `1/1` em réplicas, sem porta publicada. Se houver aviso de opção
 ignorada pelo Swarm, confira as proteções efetivas com o administrador antes
 de ativar o BRForms.
 
+O stack atual lê o segredo `leads_env2` (configuração com o WhatsApp), montado
+como `leads_env`. Segredos do Swarm não mudam: para trocar token ou
+destinatários, crie `leads_env3` e atualize o `source` no stack. Numa
+instalação nova, crie o segredo já com o nome `leads_env2`.
+
 ## 5. Testar sem cadastrar lead
 
 O token fictício deve retornar 404. Confira com o administrador se
