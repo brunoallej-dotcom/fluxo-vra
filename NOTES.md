@@ -348,6 +348,18 @@ Detalhes e propostas na spec, §8.
 
 ## Diário de sessões
 
+### 2026-12-17 — Leads sem Blaze: serviço no VPS (ADR-0004)
+
+- O Blaze segue bloqueado (erro `OR_BACR2_59`; contas de faturamento encerradas
+  à espera de pré-pagamento de R$ 170). O usuário escolheu rodar o mesmo código
+  como serviço Node no VPS da Hostinger, atrás do Caddy. Spec: RLD-96.
+- Branch `feat/ld9-vps-ingest`: ADR-0004, `functions/src/server.ts` (corpo lido só
+  depois do token), modelos em `deploy/vps/` e exportação diária por leitura em
+  `functions/src/backup/` (substitui o backup gerenciado). Funções 67/67, regras 74/74.
+- Antes de instalar no VPS: confirmar se a organização deixa criar a chave da
+  conta de serviço; TTL no plano gratuito (se não valer, job de limpeza);
+  restauração de teste do backup. Nada foi instalado nem publicado.
+
 ### 2026-12-11 — LD1 em andamento: Meta, formulário e qualificação
 
 - LD4–LD6 feitos pelos workers e integrados na `feat/ld7-leads-integration`
