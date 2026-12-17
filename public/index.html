@@ -2087,7 +2087,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="form-group"><label class="form-label" for="leadAssignee">Responsável</label><select class="form-input" id="leadAssignee"></select></div>
     <div class="form-group"><label class="form-label" for="leadNote">Nota</label><textarea class="form-input" id="leadNote" maxlength="1000" rows="3"></textarea></div>
     <p id="leadError" role="alert"></p>
-    <div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="leadClose()">Cancelar</button><button id="leadSave" class="btn btn-primary" type="submit">Salvar</button></div>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" id="leadSendDetail" data-testid="lead-send-detail" onclick="leadSendToKanban(leadSelected)">Enviar para o Kanban</button><button type="button" class="btn btn-ghost" onclick="leadClose()">Cancelar</button><button id="leadSave" class="btn btn-primary" type="submit">Salvar</button></div>
   </form>
 </div>
 <!-- SEMANA DO CLIENTE MODALS -->
@@ -2896,6 +2896,7 @@ function syncFromFirebase() {
     deals = remote;
     cmPersist();
     renderCommercial();
+    renderLeads();
   }, onError));
 
   // Posts — um documento por ficha, com confirmação do snapshot vazio pelo servidor.
@@ -3110,6 +3111,20 @@ function leadDate(value) {
   const date = value?.toDate?.();
   return date instanceof Date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}).format(date) : '—';
 }
+function leadOnKanban(id) { return deals.some(deal => deal.id === 'ld_' + id); }
+function leadSendToKanban(id) {
+  if (!window._session || !iAmCeo() || !leadIdOk(id)) return;
+  if (leadOnKanban(id)) { toast('Este lead já está no Kanban Comercial.', 'info'); return; }
+  if (('ld_' + id).length > 64) { toast('Não foi possível enviar este lead ao Kanban.', 'warning'); return; }
+  const item = leads.find(lead => lead.id === id);
+  if (!item) return;
+  const owner = activePerson(item.assignedTo) ? item.assignedTo : meId();
+  leadClose();
+  cmOpenDealModal();
+  cmLeadId = id;
+  document.getElementById('cmOwner').value = owner;
+  document.getElementById('cmSource').value = 'meta_ads';
+}
 function renderLeads() {
   if (!window._session || !iAmCeo()) return;
   const count = leads.filter(item => item.status === 'new' && item.assignedTo === meId()).length;
@@ -3126,17 +3141,19 @@ function renderLeads() {
   if (!visible.length) { list.textContent = 'Nenhum lead encontrado.'; return; }
   list.innerHTML = visible.map(item => {
     const warning = ['failed','partial','capped','no_recipients'].includes(item.notify?.status);
-    return `<button type="button" class="cm-card kb-card" style="width:100%;text-align:left;margin-bottom:10px" data-testid="lead-row" data-lead-id="${escHtml(item.id)}" onclick="leadSelect(this.dataset.leadId)">
+    return `<div style="margin-bottom:10px"><button type="button" class="cm-card kb-card" style="width:100%;text-align:left" data-testid="lead-row" data-lead-id="${escHtml(item.id)}" onclick="leadSelect(this.dataset.leadId)">
       <span>${escHtml(leadDate(item.receivedAt))}</span> · <strong>${escHtml(item.contact?.name || 'Sem nome')}</strong>
       ${item.formQualified ? '<span> · Qualificado</span>' : ''} · ${escHtml(item.revenueRange || 'Sem faixa')} · ${escHtml(item.assignedTo || 'Sem responsável')} · ${escHtml(LEAD_STATUSES[item.status])}
       ${warning ? `<span data-testid="lead-notify-warning" title="${escHtml(item.notify.status)}"> · aviso não saiu</span>` : ''}
-      ${leadDuplicate(item) ? '<span data-testid="lead-dup"> · possível repetido</span>' : ''}</button>`;
+      ${leadDuplicate(item) ? '<span data-testid="lead-dup"> · possível repetido</span>' : ''}${leadOnKanban(item.id) ? '<span data-testid="lead-in-kanban"> · No Kanban</span>' : ''}</button><button type="button" class="btn btn-ghost" data-testid="lead-send" data-lead-id="${escHtml(item.id)}" onclick="leadSendToKanban(this.dataset.leadId)" ${leadOnKanban(item.id) || cmLeadSaving ? 'disabled' : ''}>${leadOnKanban(item.id) ? 'Já no Kanban' : 'Enviar para o Kanban'}</button></div>`;
   }).join('');
 }
 function leadSelect(id) {
   if (!window._session || !iAmCeo() || !leadIdOk(id)) return;
   const item = leads.find(lead => lead.id === id); if (!item) return;
   leadSelected = id;
+  const send = document.getElementById('leadSendDetail');
+  send.disabled = leadOnKanban(id) || cmLeadSaving; send.textContent = leadOnKanban(id) ? 'Já no Kanban' : 'Enviar para o Kanban';
   document.getElementById('leadTitle').textContent = item.contact?.name || 'Lead';
   const phone = item.contact?.phoneE164;
   const url = typeof phone === 'string' && /^\d+$/.test(phone) ? hsSafeUrl('https://wa.me/' + phone) : '';
@@ -3656,7 +3673,7 @@ const CM_STAGES = [
 ];
 const CM_SOURCES = [
   ['', '—'], ['referral', 'Indicação'], ['instagram', 'Instagram'], ['website', 'Site'],
-  ['outbound', 'Prospecção ativa'], ['event', 'Evento'], ['other', 'Outro']
+  ['outbound', 'Prospecção ativa'], ['event', 'Evento'], ['other', 'Outro'], ['meta_ads', 'Meta Ads']
 ];
 const CM_MAX_VALUE = 99999999.99;
 const CM_BRL = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
@@ -3664,6 +3681,7 @@ const CM_BRL_INTEGER = new Intl.NumberFormat('pt-BR', { style:'currency', curren
 let deals = [];
 let cmOwnerFilter = 'all';
 let cmEditingId = null;
+let cmLeadId = null, cmLeadSaving = false;
 let cmDragging = false;
 
 function cmIsClosed(stage) { return stage === 'won' || stage === 'lost'; }
@@ -3691,6 +3709,7 @@ function cmReadDeal(deal) {
     stage: deal.stage,
     owner: readText('owner'),
     source: CM_SOURCES.some(([source]) => source === deal.source) ? deal.source : '',
+    leadId: leadIdOk(deal.leadId) ? deal.leadId : null,
     nextStep: readText('nextStep', 200),
     nextStepDate: cmReadDate(deal.nextStepDate),
     notes: readText('notes', 2000),
@@ -3762,6 +3781,7 @@ function cmOpenDealModal(id) {
   const deal = deals.find(item => item.id === id);
   if (id !== undefined && !deal) return;
   cmEditingId = deal?.id ?? null;
+  cmLeadId = null;
   const form = document.getElementById('cmDealForm');
   const { stage, owner, source } = form.elements;
   stage.innerHTML = cmOptionsHtml(CM_STAGES);
@@ -3781,7 +3801,9 @@ function cmCloseDealModal() {
   document.getElementById('cmDealModal').classList.remove('open');
   const id = cmEditingId;
   cmEditingId = null;
+  cmLeadId = null;
   renderCommercial();
+  renderLeads();
   if (id !== null) {
     document.querySelector(`#page-comercial.active #cmBoard [data-deal-id="${CSS.escape(id)}"]`)?.focus();
   }
@@ -3798,8 +3820,8 @@ function cmApplyStage(deal, stage, today) {
 function cmRoundValue(value) {
   return Math.round((value + Number.EPSILON * value) * 100) / 100;
 }
-function cmSaveDeal() {
-  if (!window._session || !document.getElementById('cmDealModal').classList.contains('open')) return;
+async function cmSaveDeal() {
+  if (!window._session || cmLeadSaving || !document.getElementById('cmDealModal').classList.contains('open')) return;
   const previous = deals.find(deal => deal.id === cmEditingId);
   if (cmEditingId !== null && !previous) {
     toast('Essa oportunidade foi excluída por outra pessoa.', 'warning');
@@ -3822,7 +3844,8 @@ function cmSaveDeal() {
 
   const today = hsToday();
   const deal = {
-    id: previous?.id ?? crypto.randomUUID(),
+    id: previous?.id ?? (cmLeadId ? 'ld_' + cmLeadId : crypto.randomUUID()),
+    leadId: previous?.leadId ?? cmLeadId,
     company,
     contactName: fields.contactName.value.trim(),
     contactInfo: fields.contactInfo.value.trim(),
@@ -3840,6 +3863,22 @@ function cmSaveDeal() {
     closedAt: previous?.closedAt ?? null
   };
   cmApplyStage(deal, fields.stage.value, today);
+  if (cmLeadId) {
+    if (!iAmCeo() || leadOnKanban(cmLeadId)) { error.textContent = 'Este lead já está no Kanban Comercial.'; return; }
+    if (!window._fbReady) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
+    const session = window._session;
+    const saveButton = document.querySelector('[data-testid="cm-save"]');
+    cmLeadSaving = true; saveButton.disabled = true; renderLeads();
+    try {
+      const ok = await fbWrite(['fluxo_deals', deal.id], deal);
+      if (session !== window._session) return;
+      if (!ok) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
+      const index = deals.findIndex(item => item.id === deal.id);
+      if (index < 0) deals.push(deal); else deals[index] = deal;
+      cmPersist(); cmCloseDealModal();
+    } finally { cmLeadSaving = false; saveButton.disabled = false; renderLeads(); }
+    return;
+  }
   saveDeal(deal);
   cmCloseDealModal();
 }
@@ -3853,6 +3892,7 @@ function cmDeleteDeal() {
   if (!confirm(`Excluir a oportunidade "${deal.company}"? Não dá para desfazer.`)) return;
   removeDeal(deal.id);
   cmCloseDealModal();
+  renderLeads();
 }
 function cmMoveDeal(id, stage) {
   if (!window._session) return;

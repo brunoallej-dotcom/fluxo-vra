@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs, submitLogin } from './support/app.ts';
-import { resetEmulators, seedAll, seedLead } from './support/emulator.ts';
+import { resetEmulators, seedAll, seedLead, readStoredDoc, seedStoredDoc } from './support/emulator.ts';
 
 const contact = (name: string, phone: string | null = null) => ({name, email:null, phoneRaw:'', phoneE164:phone});
 const open = async (page: Page) => { await page.getByTestId('nav-leads').click(); };
@@ -89,4 +89,60 @@ test('LE08 id inválido descartado e aviso exibido', async ({page}) => {
   await loginAs(page, userByKey('ceo')); await open(page);
   await expect(page.getByTestId('lead-row')).toHaveCount(0);
   await expect(page.locator('.toast').filter({hasText:'leads'})).toBeVisible();
+});
+
+test('LE09 envio manual sem dados pessoais, duplicação e exclusão', async ({page}) => {
+  const privateContact = {name:'NomeSigilosoLE09', email:'sigilo-le09@example.test', phoneRaw:'11987654321', phoneE164:'5511987654321'};
+  await seedLead('brf_envio', { contact:privateContact, revenueRange:'FaixaSigilosaLE09' });
+  const leadUrl = 'http://127.0.0.1:8080/v1/projects/demo-fluxo/databases/(default)/documents/fluxo_leads/brf_envio';
+  const readLead = async () => (await fetch(leadUrl, {headers:{Authorization:'Bearer owner'}})).json();
+  const before = await readLead();
+  await loginAs(page, userByKey('ceo')); await open(page);
+  await page.getByTestId('lead-row').click();
+  await page.getByTestId('lead-send-detail').click();
+  const modal = page.getByTestId('cm-modal');
+  await expect(modal).toBeVisible();
+  for (const field of ['cm-company','cm-contact-name','cm-contact-info','cm-next-step','cm-notes']) await expect(page.getByTestId(field)).toHaveValue('');
+  await expect(page.getByTestId('cm-stage')).toHaveValue('lead');
+  await expect(page.getByTestId('cm-source')).toHaveValue('meta_ads');
+  await expect(page.getByTestId('cm-owner')).toHaveValue('Bruno');
+  for (const text of [...Object.values(privateContact), 'FaixaSigilosaLE09']) await expect(modal).not.toContainText(text);
+  await page.getByTestId('cm-save').click();
+  await expect(page.getByTestId('cm-error')).toHaveText('Informe o nome da empresa.');
+  expect(await readStoredDoc('fluxo_deals/ld_brf_envio')).toBeNull();
+  await page.getByTestId('cm-company').fill('Empresa LE09');
+  await page.getByTestId('cm-save').click();
+  await expect(modal).toBeHidden();
+  const stored = await readStoredDoc('fluxo_deals/ld_brf_envio');
+  expect(stored).not.toBeNull();
+  const deal = JSON.parse(stored!.data);
+  expect(deal).toMatchObject({ id:'ld_brf_envio', leadId:'brf_envio', source:'meta_ads', stage:'lead' });
+  expect(await readLead()).toEqual(before);
+  for (const text of Object.values(privateContact)) expect(stored!.data).not.toContain(text);
+  await expect(page.getByTestId('lead-send')).toBeDisabled();
+  await expect(page.getByTestId('lead-send')).toHaveText('Já no Kanban');
+  await expect(page.getByTestId('lead-in-kanban')).toBeVisible();
+  await page.getByTestId('nav-comercial').click();
+  const card = page.getByTestId('cm-col-lead').getByTestId('cm-card').filter({hasText:'Empresa LE09'});
+  await expect(card).toBeVisible(); await card.click();
+  page.once('dialog', dialog => void dialog.accept());
+  await page.getByTestId('cm-delete').click();
+  await open(page); await expect(page.getByTestId('lead-send')).toBeEnabled();
+});
+
+test('LE10 equipe preserva vínculo e leitor aceita cartão antigo', async ({page}) => {
+  await seedStoredDoc('fluxo_deals/ld_brf_1', {id:'ld_brf_1', company:'Vinculado LE10', stage:'lead', leadId:'brf_1', source:'meta_ads'});
+  await seedStoredDoc('fluxo_deals/antigo', {id:'antigo', company:'Antigo LE10', stage:'lead', source:'desconhecida', leadId:'inválido'});
+  await seedStoredDoc('fluxo_deals/semvinculo', {id:'semvinculo', company:'Sem vínculo LE10', stage:'lead'});
+  await loginAs(page, userByKey('staff'));
+  await expect(page.getByTestId('nav-leads')).toBeHidden();
+  await page.getByTestId('nav-comercial').click();
+  await page.getByTestId('cm-card').filter({hasText:'Vinculado LE10'}).click();
+  await page.getByTestId('cm-company').fill('Editado LE10'); await page.getByTestId('cm-save').click();
+  await expect.poll(async () => JSON.parse((await readStoredDoc('fluxo_deals/ld_brf_1'))!.data).leadId).toBe('brf_1');
+  await page.getByTestId('cm-card').filter({hasText:'Antigo LE10'}).click();
+  await expect(page.getByTestId('cm-source')).toHaveValue(''); await page.getByTestId('cm-save').click();
+  await expect.poll(async () => JSON.parse((await readStoredDoc('fluxo_deals/antigo'))!.data).leadId).toBeNull();
+  await page.getByTestId('cm-card').filter({hasText:'Sem vínculo LE10'}).click();
+  await expect(page.getByTestId('cm-modal')).toBeVisible();
 });
