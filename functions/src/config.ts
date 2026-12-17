@@ -27,6 +27,14 @@ const phoneNumberId = defineString('WHATSAPP_PHONE_NUMBER_ID', { default: '' });
 const templateName = defineString('WHATSAPP_TEMPLATE_NAME', { default: 'novo_lead_qualificado' });
 const graphVersion = defineString('GRAPH_API_VERSION', { default: '' });
 
+// Outside the Functions CLI, .value() reads process.env but does not apply declared defaults.
+export function applyServerDefaults(): void {
+  for (const secret of boundSecrets) process.env[secret.name] ??= '';
+  for (const param of [fields, qualification, owners, allMax, maxHourly, maxDaily, storeFbclid, templateName]) {
+    if (!process.env[param.name]) process.env[param.name] = String(param.options.default);
+  }
+}
+
 function csv(raw: string): string[] {
   return raw.split(',').map(item => item.trim()).filter(Boolean);
 }
