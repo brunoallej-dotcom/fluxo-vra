@@ -351,6 +351,14 @@ Detalhes e propostas na spec, §8.
 
 ## Diário de sessões
 
+### 2026-12-18 — Comercial integrado, partes A e B
+
+- Em `feat/comercial-integrado`, o cartão ganho pode vincular ou cadastrar um
+  cliente no Health Score. O próximo passo com data gera uma tarefa da Julia.
+  Só ações locais disparam a integração. As tarefas concluídas ficam no histórico.
+- [Spec](docs/specs/comercial-integrado.md), contrato 1.8.0, regras inalteradas.
+  Parte C (funil na CEO View) pendente. Sem publicação.
+
 ### 2026-12-17 (tarde e noite) — Leads no ar, envio ao Kanban e backup
 
 - Serviço instalado no VPS (Swarm + Traefik), `leads.somosvra.com.br`, webhook

@@ -3741,7 +3741,6 @@ function cmIntegrationReady() {
 }
 function cmPrepareWonClient(deal, previous) {
   if (deal.stage !== 'won' || previous?.stage === 'won' || hsGet(deal.clientId)) return;
-  if (!cmIntegrationReady()) return;
   const key = cmSearchKey(deal.company.trim());
   const existing = clients.find(c => Number.isSafeInteger(c.id) && typeof c.name === 'string' && cmSearchKey(c.name.trim()) === key);
   if (existing) {
@@ -3760,15 +3759,44 @@ function cmSaveNewClient(client) {
   clients.push(client);
   saveClient(client);
 }
+function cmSyncDealTask(id, deal = null) {
+  const linked = tasks.filter(t => t.dealId === id);
+  const pending = linked.filter(t => !t.done);
+  const active = deal && !cmIsClosed(deal.stage) && deal.nextStep && deal.nextStepDate;
+  const current = active ? pending[0] : null;
+  // Uma tarefa concluída pode ter sido reaberta quando já existia outra pendente.
+  let changed = false;
+  if (pending.length > (current ? 1 : 0)) {
+    tasks = tasks.filter(t => t.dealId !== id || t.done || t === current);
+    pruneTimers();
+    changed = true;
+  }
+  if (active) {
+    const title = deal.nextStep + ' — ' + deal.company;
+    const date = deal.nextStepDate;
+    if (current) {
+      const fields = { title, date, clientId:deal.clientId, owner:'Julia', category:'Sucesso do Cliente', priority:'medium' };
+      if (Object.keys(fields).some(key => current[key] !== fields[key])) {
+        Object.assign(current, fields);
+        changed = true;
+      }
+    } else if (!linked.some(t => t.done && t.title === title && t.date === date)) {
+      tasks.push(hsNewTask({ id:deal.clientId }, title, date, { owner:'Julia', dealId:id }));
+      changed = true;
+    }
+  }
+  if (changed) saveState();
+}
 function saveDeal(deal) {
   if (!window._session) return;
   const index = deals.findIndex(item => item.id === deal.id);
-  const client = cmPrepareWonClient(deal, deals[index]);
-  cmSaveNewClient(client);
+  const ready = cmIntegrationReady();
+  if (ready) cmSaveNewClient(cmPrepareWonClient(deal, deals[index]));
   if (index < 0) deals.push(deal);
   else deals[index] = deal;
   cmPersist();
   if (window._fbReady) fbWrite(['fluxo_deals', deal.id], deal);
+  if (ready) cmSyncDealTask(deal.id, deal);
 }
 function removeDeal(id) {
   if (!window._session) return;
@@ -3778,6 +3806,7 @@ function removeDeal(id) {
     const { db, doc, deleteDoc } = window._fb;
     syncTrack(deleteDoc(doc(db, 'fluxo_deals', id)));
   }
+  if (cmIntegrationReady()) cmSyncDealTask(id);
 }
 
 function cmOptionsHtml(options) {
@@ -3909,11 +3938,13 @@ async function cmSaveDeal() {
     const saveButton = document.querySelector('[data-testid="cm-save"]');
     cmLeadSaving = true; saveButton.disabled = true; renderLeads();
     try {
-      const client = cmPrepareWonClient(deal);
+      const ready = cmIntegrationReady();
+      const client = ready && cmPrepareWonClient(deal);
       const ok = await fbWrite(['fluxo_deals', deal.id], deal);
       if (session !== window._session) return;
       if (!ok) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
       cmSaveNewClient(client);
+      if (ready) cmSyncDealTask(deal.id, deal);
       const index = deals.findIndex(item => item.id === deal.id);
       if (index < 0) deals.push(deal); else deals[index] = deal;
       cmPersist(); cmCloseDealModal();
