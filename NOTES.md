@@ -129,6 +129,12 @@ Leia antes de começar; atualize antes de encerrar.
   (03:30, 14 dias) e ferramenta de recuperação (#58); **aviso no WhatsApp
   ligado** para os 4 CEOs (segredo `leads_env2`, teste real recebido); limpeza diária dos dados
   vencidos (#60, 04:00); formulário ajustado e leads de teste apagados.
+- **Comercial integrado (2026-12-18, no ar)**: CEO exclui lead (#62); campo
+  manual "Status" saiu da aba Leads (#63); cartão ganho vincula ou cadastra o
+  cliente no Health Score, próximo passo com data vira tarefa da Julia e a CEO
+  View mostra o funil do mês (#64); cartão ganho cria a tarefa
+  "Onboarding — <empresa>" (#65). Contrato 1.9.0, regras inalteradas
+  ([spec](docs/specs/comercial-integrado.md)).
 - **Próximo passo**: uma semana de observação (LD9): leads chegando e aviso no
   WhatsApp. Trocar o token do webhook em meados de março de 2027. Ainda:
   alguém apertar "Adicionar às tarefas" na reunião da Tuva Plast.
@@ -231,6 +237,14 @@ Leads do Meta Ads com aviso no WhatsApp ([spec](docs/specs/leads-meta.md)):
 | LD8 | Publicar regras, Hosting, secrets, serviço, TTL; teste real | Usuário confirma | — | ✅ no VPS (#54, #55, #57); limpeza própria no lugar do TTL (#60) |
 | LD9 | Uma semana de observação | Manager + usuário | — | ⏳ |
 | LD10–LD14 | Fase 2: reenvio, HMAC, oportunidade, paginação, CAPI | — | — | LD12 ✅ (#56); demais ⏸ |
+
+Comercial integrado ([spec](docs/specs/comercial-integrado.md)):
+
+| Parte | Entrega | Status |
+|-------|---------|--------|
+| A | Cartão ganho → cliente no Health Score; próximo passo → tarefa da Julia | ✅ (#64, no ar) |
+| B | Funil do mês na CEO View | ✅ (#64, no ar) |
+| C | Cartão ganho → tarefa de onboarding (RCI-15) | ✅ (#65, no ar) |
 
 Frentes paralelas depois de S1–S5: **A** = Ondas 1 → 3 (`public/index.html`,
 front-end, sessão principal), **B** = Onda 2 (regras do banco), **C** = Onda 4a
@@ -351,13 +365,20 @@ Detalhes e propostas na spec, §8.
 
 ## Diário de sessões
 
-### 2026-12-18 — Comercial integrado, partes A e B
+### 2026-12-18 — Exclusão de lead e comercial integrado
 
-- Em `feat/comercial-integrado`, o cartão ganho pode vincular ou cadastrar um
-  cliente no Health Score. O próximo passo com data gera uma tarefa da Julia.
-  Só ações locais disparam a integração. As tarefas concluídas ficam no histórico.
-- [Spec](docs/specs/comercial-integrado.md), contrato 1.8.0, regras inalteradas.
-  Parte C (funil na CEO View) pendente. Sem publicação.
+- Aba Leads: botão "Excluir lead" com confirmação, dentro do lead (#62); o
+  campo manual "Status" saiu da tela, porque não conversava com o resto (#63).
+- Cartão ganho pode vincular ou cadastrar um cliente no Health Score; o próximo
+  passo com data gera tarefa da Julia; funil do mês na CEO View (#64).
+- Cartão que passa a Ganho cria "Onboarding — <empresa>" para a Julia, uma por
+  cartão; sair de Ganho ou excluir remove a pendente (#65, RCI-15).
+- Só ações feitas na própria sessão disparam a integração. Cartões que já
+  estavam em Ganho não ganham tarefa de onboarding.
+- [Spec](docs/specs/comercial-integrado.md), contrato 1.9.0, regras
+  inalteradas. Hosting publicado a partir da `main` `11fea3b`, CI verde.
+- Um teste repetido (mesmo contato em menos de 24 h) não avisa no WhatsApp: é a
+  trava `duplicate_contact`, não falha.
 
 ### 2026-12-17 (tarde e noite) — Leads no ar, envio ao Kanban e backup
 

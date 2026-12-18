@@ -760,6 +760,17 @@ LD8. LD3–LD6 rodam em paralelo enquanto isso.
 | LD13 | Paginação e filtro de status no servidor (índice composto) | ⏸ |
 | LD14 | CAPI `QualifiedLead` (só se Q1 = sim) | ⏸ |
 
+## Comercial integrado
+
+Spec: [comercial-integrado.md](../specs/comercial-integrado.md). Sem mudança de
+regras; contrato 1.9.0.
+
+| Parte | Entrega | Status |
+|-------|---------|--------|
+| A | Cartão ganho → cliente no Health Score; próximo passo → tarefa da Julia | ✅ (#64, no ar) |
+| B | Funil do mês na CEO View | ✅ (#64, no ar) |
+| C | Cartão ganho → tarefa de onboarding (RCI-15) | ✅ (#65, no ar) |
+
 ## Notas de execução
 
 - Ondas sequenciais rodam na sessão principal, uma branch/PR por onda
