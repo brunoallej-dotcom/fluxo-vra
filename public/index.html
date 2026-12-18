@@ -2896,6 +2896,7 @@ function syncFromFirebase() {
     cmPersist();
     renderCommercial();
     renderLeads();
+    ceoRefreshFunnel();
   }, onError));
 
   // Posts — um documento por ficha, com confirmação do snapshot vazio pelo servidor.
@@ -3073,9 +3074,10 @@ function applyIdentity(){
 const LEAD_STATUSES = {new:'Novo', contacted:'Em contato', qualified:'Qualificado', disqualified:'Desqualificado', converted:'Virou cliente', spam:'Spam'};
 const leadIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,64}$/.test(id);
 const leadKanbanIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,57}$/.test(id);
+let leadSnapshotFullMonth = false;
 let leads = [], leadFilter = 'mine', leadState = 'loading', leadSelected = null, leadWarned = false, leadDeepLink = null;
 function leadReset() {
-  leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
+  leadSnapshotFullMonth = false; leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
   document.getElementById('leadNav').hidden = true;
 }
 function leadListen(session) {
@@ -3086,20 +3088,22 @@ function leadListen(session) {
   syncUnsubscribers.push(onSnapshot(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limit(100)), snap => {
     if (session !== window._session) return;
     let invalid = false;
+    const month = ceoFunnelMonth();
+    leadSnapshotFullMonth = snap.size === 100 && snap.docs.every(d => ceoLeadMonth(d.data().receivedAt) === month);
     leads = snap.docs.flatMap(d => {
       const data = d.data();
       if (!leadIdOk(d.id) || !Object.hasOwn(LEAD_STATUSES, data.status)) { invalid = true; return []; }
       return [{...data, id:d.id}];
     });
     if (invalid && !leadWarned) { leadWarned = true; syncUnreadable('leads'); }
-    leadState = 'ready'; renderLeads();
+    leadState = 'ready'; renderLeads(); ceoRefreshFunnel();
     if (leadDeepLink) {
       const selected = leadDeepLink; leadDeepLink = null;
       if (leads.some(item => item.id === selected)) { showPage('leads', document.getElementById('leadNav')); leadSelect(selected); }
     }
   }, e => {
     if (session !== window._session) return;
-    console.error(e.code); leads = []; leadState = 'error'; renderLeads();
+    console.error(e.code); leads = []; leadState = 'error'; renderLeads(); ceoRefreshFunnel();
   }));
 }
 function leadSetFilter(value) { leadFilter = value; renderLeads(); }
@@ -3718,6 +3722,7 @@ function cmReadDeal(deal) {
     owner: readText('owner'),
     source: CM_SOURCES.some(([source]) => source === deal.source) ? deal.source : '',
     leadId: leadKanbanIdOk(deal.leadId) ? deal.leadId : null,
+    clientId: Number.isSafeInteger(deal.clientId) ? deal.clientId : null,
     nextStep: readText('nextStep', 200),
     nextStepDate: cmReadDate(deal.nextStepDate),
     notes: readText('notes', 2000),
@@ -3732,13 +3737,71 @@ function cmReadDeal(deal) {
 function cmPersist() {
   if (window._session) localStorage.setItem('fluxo_deals', JSON.stringify(deals));
 }
+// Só ações locais passam por aqui. Snapshots apenas leem os vínculos.
+function cmIntegrationReady() {
+  if (_tasksLoaded && _clientsLoaded) return true;
+  toast('Clientes ou tarefas ainda não carregaram. A integração foi ignorada.', 'warning');
+  return false;
+}
+function cmPrepareWonClient(deal, previous) {
+  if (deal.stage !== 'won' || previous?.stage === 'won' || hsGet(deal.clientId)) return;
+  const key = cmSearchKey(deal.company.trim());
+  const existing = clients.find(c => Number.isSafeInteger(c.id) && typeof c.name === 'string' && cmSearchKey(c.name.trim()) === key);
+  if (existing) {
+    deal.clientId = existing.id;
+    toast('Oportunidade vinculada ao cliente existente no Health Score.', 'success');
+    return;
+  }
+  deal.clientId = null;
+  if (!confirm('Cadastrar esta empresa como cliente no Health Score?')) return;
+  const client = hsNewClient(deal.company);
+  deal.clientId = client.id;
+  return client;
+}
+function cmSaveNewClient(client) {
+  if (!client) return;
+  clients.push(client);
+  saveClient(client);
+}
+function cmSyncDealTask(id, deal = null) {
+  const linked = tasks.filter(t => t.dealId === id);
+  const pending = linked.filter(t => !t.done);
+  const active = deal && !cmIsClosed(deal.stage) && deal.nextStep && deal.nextStepDate;
+  const current = active ? pending[0] : null;
+  // Uma tarefa concluída pode ter sido reaberta quando já existia outra pendente.
+  let changed = false;
+  if (pending.length > (current ? 1 : 0)) {
+    tasks = tasks.filter(t => t.dealId !== id || t.done || t === current);
+    pruneTimers();
+    changed = true;
+  }
+  if (active) {
+    const title = deal.nextStep + ' — ' + deal.company;
+    const date = deal.nextStepDate;
+    if (current) {
+      const fields = { title, date, clientId:deal.clientId, owner:'Julia', category:'Sucesso do Cliente', priority:'medium' };
+      if (Object.keys(fields).some(key => current[key] !== fields[key])) {
+        Object.assign(current, fields);
+        changed = true;
+      }
+    } else if (!linked.some(t => t.done && t.title === title && t.date === date)) {
+      tasks.push(hsNewTask({ id:deal.clientId }, title, date, { owner:'Julia', dealId:id }));
+      changed = true;
+    }
+  }
+  if (changed) saveState();
+}
 function saveDeal(deal) {
   if (!window._session) return;
   const index = deals.findIndex(item => item.id === deal.id);
+  const ready = cmIntegrationReady();
+  if (ready) cmSaveNewClient(cmPrepareWonClient(deal, deals[index]));
   if (index < 0) deals.push(deal);
   else deals[index] = deal;
   cmPersist();
   if (window._fbReady) fbWrite(['fluxo_deals', deal.id], deal);
+  if (ready) cmSyncDealTask(deal.id, deal);
+  ceoRefreshFunnel();
 }
 function removeDeal(id) {
   if (!window._session) return;
@@ -3748,6 +3811,8 @@ function removeDeal(id) {
     const { db, doc, deleteDoc } = window._fb;
     syncTrack(deleteDoc(doc(db, 'fluxo_deals', id)));
   }
+  if (cmIntegrationReady()) cmSyncDealTask(id);
+  ceoRefreshFunnel();
 }
 
 function cmOptionsHtml(options) {
@@ -3854,6 +3919,7 @@ async function cmSaveDeal() {
   const deal = {
     id: previous?.id ?? (cmLeadId ? 'ld_' + cmLeadId : crypto.randomUUID()),
     leadId: previous?.leadId ?? cmLeadId,
+    clientId: previous?.clientId ?? null,
     company,
     contactName: fields.contactName.value.trim(),
     contactInfo: fields.contactInfo.value.trim(),
@@ -3878,9 +3944,13 @@ async function cmSaveDeal() {
     const saveButton = document.querySelector('[data-testid="cm-save"]');
     cmLeadSaving = true; saveButton.disabled = true; renderLeads();
     try {
+      const ready = cmIntegrationReady();
+      const client = ready && cmPrepareWonClient(deal);
       const ok = await fbWrite(['fluxo_deals', deal.id], deal);
       if (session !== window._session) return;
       if (!ok) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
+      cmSaveNewClient(client);
+      if (ready) cmSyncDealTask(deal.id, deal);
       const index = deals.findIndex(item => item.id === deal.id);
       if (index < 0) deals.push(deal); else deals[index] = deal;
       cmPersist(); cmCloseDealModal();
@@ -3910,10 +3980,10 @@ function cmMoveDeal(id, stage) {
   const today = hsToday();
   const deal = { ...previous, createdAt: previous.createdAt ?? today };
   cmApplyStage(deal, stage, today);
-  saveDeal(deal);
   toast(stage === 'lost'
     ? 'Movida para Perdido. Abra o cartão para registrar o motivo.'
     : 'Movida para ' + stageEntry[1], 'success');
+  saveDeal(deal);
 }
 
 function cmFormatBRL(value) {
@@ -5787,6 +5857,29 @@ function selectCEO(who){
 }
 function renderCEO(){ selectCEO(ceoSelected || (iAmCeo() ? meId() : 'Bruno')); }
 
+const CEO_FUNNEL_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit' });
+function ceoFunnelMonth() { return CEO_FUNNEL_MONTH.format(new Date()); }
+function ceoLeadMonth(value) {
+  const date = value?.toDate?.();
+  return date instanceof Date && Number.isFinite(date.getTime()) ? CEO_FUNNEL_MONTH.format(date) : '';
+}
+function ceoFunnelHtml() {
+  if (!window._session || !iAmCeo()) return '';
+  const month = ceoFunnelMonth();
+  const monthLeads = leads.filter(lead => ceoLeadMonth(lead.receivedAt) === month);
+  const proposal = deals.filter(deal => deal.stage === 'proposal');
+  const won = deals.filter(deal => deal.stage === 'won' && deal.closedAt?.startsWith(month));
+  const count = leadState === 'ready' ? (leadSnapshotFullMonth ? '100+' : String(monthLeads.length)) : '—';
+  const qualified = leadState === 'ready' ? (leadSnapshotFullMonth ? `${monthLeads.filter(lead => lead.formQualified === true).length}+` : String(monthLeads.filter(lead => lead.formQualified === true).length)) : '—';
+  const item = (label, id, value) => `<div class="cm-summary-item"><span class="cm-caption">${label}</span><strong class="cm-summary-number" data-testid="${id}">${escHtml(value)}</strong></div>`;
+  return `<section class="card dash-card" data-testid="ceo-funnel"><h2 class="dash-card-h2">Funil comercial do mês</h2><div class="grid-4 dash-stats">${item('Leads que chegaram', 'funnel-leads', count)}${item('Qualificados', 'funnel-qualified', qualified)}${item('Em proposta', 'funnel-proposal', `${proposal.length} · ${cmFormatBRL(cmSum(proposal))}`)}${item('Ganhos', 'funnel-won', `${won.length} · ${cmFormatBRL(cmSum(won))}`)}</div></section>`;
+}
+function ceoRefreshFunnel() {
+  if (!window._session || !iAmCeo() || !document.getElementById('page-ceo').classList.contains('active')) return;
+  const funnel = document.querySelector('[data-testid="ceo-funnel"]');
+  if (funnel) funnel.outerHTML = ceoFunnelHtml();
+}
+
 function renderCEOContent(who){
   const myTasks  = tasks.filter(t => t.owner === who);
   const todayStr = fmt(currentDate);
@@ -5886,7 +5979,7 @@ function renderCEOContent(who){
       <span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span>
     </div>`).join('') || '<div class="hsm-empty">Nenhuma tarefa sem horário</div>';
 
-  document.getElementById('ceoContent').innerHTML = statsHtml + `
+  document.getElementById('ceoContent').innerHTML = statsHtml + ceoFunnelHtml() + `
     <div class="ceo-grid">
       <div class="card dash-card">
         <div class="dash-card-head"><h2>Agenda do dia</h2><a class="see-all" onclick="showPage('semanal',null)">Ver todas →</a></div>
@@ -7662,6 +7755,9 @@ function hsOpenClientModal(id) {
   hsOpenModal('hsClientModal');
   document.getElementById('hsName').focus();
 }
+function hsNewClient(name, segment = '', dueDay = '') {
+  return { id:hsId(), name, segment, createdAt:hsToday(), notes:'', contracts:[], dueDay, payments:[], csContacts:[], meetings:[] };
+}
 function hsSaveClient() {
   const name = document.getElementById('hsName').value.trim();
   if (!name) { toast('Informe o nome do cliente', 'warning'); return; }
@@ -7671,7 +7767,7 @@ function hsSaveClient() {
   let c = hsEditingClientId ? hsGet(hsEditingClientId) : null;
   if (c) { c.name = name; c.segment = segment; c.dueDay = day; }
   else {
-    c = { id:hsId(), name, segment, createdAt:hsToday(), notes:'', contracts:[], dueDay:day, payments:[], csContacts:[], meetings:[] };
+    c = hsNewClient(name, segment, day);
     clients.push(c);
     hsOpenClientId = c.id; hsTab = 'contratos';
   }

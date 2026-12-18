@@ -17,6 +17,7 @@ export interface Task {
   owner: string;
   done: boolean;
   clientId: number | null;
+  dealId?: string;
   fromMeetingId?: number;
   fromPlanText?: string;
 }

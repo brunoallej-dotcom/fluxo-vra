@@ -2,7 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs, loginInFreshContext } from './support/app.ts';
-import { resetEmulators, seedAll } from './support/emulator.ts';
+import { readStoredDoc, resetEmulators, seedAll, seedLead, seedStoredDoc } from './support/emulator.ts';
+import { makeClientWithPlan, readTasks, seedClient } from './support/tasks.ts';
 import { cm, listDeals, readDeal, todayLocal, normalizeSpaces, type CommercialTestId } from './support/comercial.ts';
 
 const timeout = AUTH_TIMEOUT;
@@ -147,4 +148,196 @@ test('KE10 perdida com motivo volta a Lead e limpa fechamento', async ({ page })
   await cm(page, 'cm-stage').selectOption('lead');
   await cm(page, 'cm-save').click();
   await waitDeal(id, deal => deal?.data.stage === 'lead' && deal.data.closedAt === null && deal.data.lostReason === '');
+});
+
+async function openIntegratedBoard(page: Page) {
+  await openCommercial(page);
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+}
+
+async function changeStage(page: Page, id: string, stage: string) {
+  await cardById(page, id).click();
+  await cm(page, 'cm-stage').selectOption(stage);
+  await cm(page, 'cm-save').click();
+  await waitDeal(id, deal => deal?.data.stage === stage);
+}
+
+const clientPrompt = 'Cadastrar esta empresa como cliente no Health Score?';
+
+test('RCI-01 ganhar pelo formulário cria cliente sem contato e mantém vínculo ao reabrir', async ({ page }) => {
+  await openIntegratedBoard(page);
+  const id = await createDeal(page, 'Órbita');
+  const dialogs: string[] = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.accept(); });
+  await cardById(page, id).click();
+  await cm(page, 'cm-contact-name').fill('Contato reservado');
+  await cm(page, 'cm-contact-info').fill('privado@example.test');
+  await cm(page, 'cm-stage').selectOption('won');
+  await cm(page, 'cm-save').click();
+  await waitDeal(id, deal => deal?.data.stage === 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  const clientId = (await readDeal(id))?.data.clientId;
+  expect(Number.isSafeInteger(clientId)).toBe(true);
+  const client = await readStoredDoc(`fluxo_clients/${clientId}`);
+  expect(JSON.parse(client!.data)).toEqual({
+    id: clientId, name: 'Órbita', createdAt: expect.any(String), segment: '', notes: '', dueDay: '',
+    contracts: [], payments: [], csContacts: [], meetings: [],
+  });
+  await page.reload();
+  await cm(page, 'nav-comercial').click();
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+  await changeStage(page, id, 'proposal');
+  expect((await readDeal(id))?.data.clientId).toBe(clientId);
+  await changeStage(page, id, 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  expect((await readDeal(id))?.data.clientId).toBe(clientId);
+  expect(await page.evaluate('clients.length')).toBe(1);
+});
+
+test('RCI-02 cancelar mantém a venda ganha sem cliente', async ({ page }) => {
+  await openIntegratedBoard(page);
+  const dialogs: string[] = [];
+  page.once('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
+  const id = await createDeal(page, 'Cancelada', undefined, 'won');
+  await waitDeal(id, deal => deal?.data.stage === 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  expect((await readDeal(id))?.data.clientId).toBeNull();
+  expect(await page.evaluate('clients.length')).toBe(0);
+});
+
+test('RCI-01 mover para Ganho liga por nome normalizado e avisa sem duplicar', async ({ page }) => {
+  await seedClient(makeClientWithPlan({ id: 71, name: '  ÓRBITA  ' }));
+  await seedStoredDoc('fluxo_deals/antigo', { id: 'antigo', company: 'orbita', stage: 'lead', clientId: 99 });
+  await openIntegratedBoard(page);
+  await expect(cardById(page, 'antigo')).toBeVisible();
+  const dialogs: string[] = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
+  await page.evaluate("cmMoveDeal('antigo', 'won')");
+  await expect(page.locator('.toast')).toContainText(/cliente/i);
+  await waitDeal('antigo', deal => deal?.data.clientId === 71);
+  expect(dialogs).toEqual([]);
+  expect(await page.evaluate('clients.length')).toBe(1);
+});
+
+const nextDate = '2027-02-10';
+async function fillStep(page: Page) {
+  await cm(page, 'cm-company').fill('Acme');
+  await cm(page, 'cm-next-step').fill('Telefonar');
+  await cm(page, 'cm-next-date').fill(nextDate);
+  await cm(page, 'cm-save').click();
+}
+async function withStep(page: Page) {
+  await openIntegratedBoard(page);
+  await cm(page, 'cm-new').click();
+  await fillStep(page);
+  await expect.poll(readTasks, { timeout }).toHaveLength(2);
+  const id = await cm(page, 'cm-card').getAttribute('data-deal-id');
+  expect(id).toBeTruthy();
+  return id!;
+}
+
+test('RCI-10/11 salva e edita a mesma tarefa da Julia, preservando o vínculo no editor', async ({ page }) => {
+  const id = await withStep(page);
+  const task = (await readTasks())[1]!;
+  expect(task).toMatchObject({ dealId: id, title: 'Telefonar — Acme', date: nextDate, done: false,
+    owner: 'Julia', category: 'Sucesso do Cliente', priority: 'medium', clientId: null });
+  await page.evaluate(`editTask(${task.id})`);
+  await page.locator('#taskDescInput').fill('Nota local');
+  await page.locator('#saveTaskBtn').click();
+  await expect.poll(readTasks).toMatchObject([{}, { dealId: id, desc: 'Nota local' }]);
+  await cardById(page, id).click();
+  await cm(page, 'cm-company').fill('Acme II');
+  await cm(page, 'cm-next-step').fill('Visitar');
+  await cm(page, 'cm-next-date').fill('2027-02-11');
+  await cm(page, 'cm-save').click();
+  await expect.poll(readTasks).toMatchObject([{}, { id: task.id, dealId: id, desc: 'Nota local',
+    title: 'Visitar — Acme II', date: '2027-02-11' }]);
+});
+
+for (const action of ['won', 'lost', 'cm-next-step', 'cm-next-date', 'delete'] as const) {
+  test(`RCI-12 remove a pendente ao mudar o cartão (${action})`, async ({ page }) => {
+    const id = await withStep(page);
+    if (action === 'won' || action === 'lost') {
+      await changeStage(page, id, action);
+    } else {
+      await cardById(page, id).click();
+      if (action === 'delete') {
+        page.once('dialog', d => { void d.accept(); });
+        await cm(page, 'cm-delete').click();
+      } else {
+        await cm(page, action).fill('');
+        await cm(page, 'cm-save').click();
+      }
+    }
+    await expect.poll(readTasks).toMatchObject([{ id: 1 }]);
+  });
+}
+
+test('RCI-13 concluída fica e só há nova pendente quando muda o passo ou a data', async ({ page }) => {
+  const id = await withStep(page);
+  const task = (await readTasks())[1]!;
+  await page.evaluate(`toggleDone(${task.id})`);
+  const done = { ...task, done: true };
+  await expect.poll(readTasks).toMatchObject([{}, done]);
+  await changeStage(page, id, 'proposal');
+  expect(await page.evaluate('tasks.length')).toBe(2);
+  await cardById(page, id).click();
+  await cm(page, 'cm-next-date').fill('2027-02-11');
+  await cm(page, 'cm-save').click();
+  await expect.poll(readTasks).toMatchObject([{}, done, { date: '2027-02-11', done: false, dealId: id }]);
+  await changeStage(page, id, 'lost');
+  await expect.poll(readTasks).toMatchObject([{}, done]);
+});
+
+test('RCI-14 snapshot não cria tarefa, mover cartão antigo cria com o cliente vinculado', async ({ page }) => {
+  await seedClient(makeClientWithPlan({ id: 72, name: 'Acme' }));
+  await openIntegratedBoard(page);
+  await seedStoredDoc('fluxo_deals/externo', { id: 'externo', company: 'Acme', stage: 'lead',
+    clientId: 72, nextStep: 'Telefonar', nextStepDate: nextDate }, userByKey('ceo').uid);
+  await expect(cardById(page, 'externo')).toBeVisible();
+  expect(await page.evaluate('tasks.length')).toBe(1);
+  expect(await readTasks()).toHaveLength(1);
+  await page.evaluate("cmMoveDeal('externo', 'proposal')");
+  await expect.poll(readTasks).toMatchObject([{}, { clientId: 72, dealId: 'externo', owner: 'Julia' }]);
+});
+
+test('RCI-10 envio de lead com próximo passo também cria tarefa', async ({ page }) => {
+  await seedLead('brf_passo');
+  await loginAs(page, userByKey('ceo'));
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+  await page.getByTestId('nav-leads').click();
+  await page.getByTestId('lead-row').click();
+  await page.getByTestId('lead-send-detail').click();
+  await fillStep(page);
+  await expect.poll(readTasks).toMatchObject([{}, { dealId: 'ld_brf_passo', owner: 'Julia' }]);
+});
+
+test('RCI dados incompletos avisam e nem a outra sessão gera cliente ou tarefa', async ({ page, browser, baseURL }) => {
+  await openIntegratedBoard(page);
+  const second = await loginInFreshContext(browser, baseURL, userByKey('ceo'));
+  try {
+    await cm(second.page, 'nav-comercial').click();
+    await second.page.waitForFunction('_tasksLoaded && _clientsLoaded');
+    const dialogs: string[] = [];
+    for (const tab of [page, second.page]) {
+      tab.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
+    }
+    await page.evaluate('_clientsLoaded = false');
+    await cm(page, 'cm-new').click();
+    await fillStep(page);
+    await expect(page.locator('.toast.warning')).toBeVisible();
+    const remoteCard = cm(second.page, 'cm-card').filter({ hasText: 'Acme' });
+    await expect(remoteCard).toBeVisible({ timeout });
+    const id = await remoteCard.getAttribute('data-deal-id');
+    expect(await page.evaluate('tasks.length')).toBe(1);
+    expect(await second.page.evaluate('tasks.length')).toBe(1);
+    expect(await readTasks()).toHaveLength(1);
+    await page.evaluate('_clientsLoaded = true; _tasksLoaded = false');
+    await changeStage(page, id!, 'won');
+    await expect(page.locator('.toast.warning')).toBeVisible();
+    await expect(cm(second.page, 'cm-col-won')).toContainText('Acme', { timeout });
+    expect(dialogs).toEqual([]);
+    expect(await page.evaluate('clients.length')).toBe(0);
+    expect(await second.page.evaluate('clients.length')).toBe(0);
+  } finally { await second.close(); }
 });
