@@ -3718,6 +3718,7 @@ function cmReadDeal(deal) {
     owner: readText('owner'),
     source: CM_SOURCES.some(([source]) => source === deal.source) ? deal.source : '',
     leadId: leadKanbanIdOk(deal.leadId) ? deal.leadId : null,
+    clientId: Number.isSafeInteger(deal.clientId) ? deal.clientId : null,
     nextStep: readText('nextStep', 200),
     nextStepDate: cmReadDate(deal.nextStepDate),
     notes: readText('notes', 2000),
@@ -3732,9 +3733,38 @@ function cmReadDeal(deal) {
 function cmPersist() {
   if (window._session) localStorage.setItem('fluxo_deals', JSON.stringify(deals));
 }
+// Só ações locais passam por aqui. Snapshots apenas leem os vínculos.
+function cmIntegrationReady() {
+  if (_tasksLoaded && _clientsLoaded) return true;
+  toast('Clientes ou tarefas ainda não carregaram. A integração foi ignorada.', 'warning');
+  return false;
+}
+function cmPrepareWonClient(deal, previous) {
+  if (deal.stage !== 'won' || previous?.stage === 'won' || hsGet(deal.clientId)) return;
+  if (!cmIntegrationReady()) return;
+  const key = cmSearchKey(deal.company.trim());
+  const existing = clients.find(c => Number.isSafeInteger(c.id) && typeof c.name === 'string' && cmSearchKey(c.name.trim()) === key);
+  if (existing) {
+    deal.clientId = existing.id;
+    toast('Oportunidade vinculada ao cliente existente no Health Score.', 'success');
+    return;
+  }
+  deal.clientId = null;
+  if (!confirm('Cadastrar esta empresa como cliente no Health Score?')) return;
+  const client = hsNewClient(deal.company);
+  deal.clientId = client.id;
+  return client;
+}
+function cmSaveNewClient(client) {
+  if (!client) return;
+  clients.push(client);
+  saveClient(client);
+}
 function saveDeal(deal) {
   if (!window._session) return;
   const index = deals.findIndex(item => item.id === deal.id);
+  const client = cmPrepareWonClient(deal, deals[index]);
+  cmSaveNewClient(client);
   if (index < 0) deals.push(deal);
   else deals[index] = deal;
   cmPersist();
@@ -3854,6 +3884,7 @@ async function cmSaveDeal() {
   const deal = {
     id: previous?.id ?? (cmLeadId ? 'ld_' + cmLeadId : crypto.randomUUID()),
     leadId: previous?.leadId ?? cmLeadId,
+    clientId: previous?.clientId ?? null,
     company,
     contactName: fields.contactName.value.trim(),
     contactInfo: fields.contactInfo.value.trim(),
@@ -3878,9 +3909,11 @@ async function cmSaveDeal() {
     const saveButton = document.querySelector('[data-testid="cm-save"]');
     cmLeadSaving = true; saveButton.disabled = true; renderLeads();
     try {
+      const client = cmPrepareWonClient(deal);
       const ok = await fbWrite(['fluxo_deals', deal.id], deal);
       if (session !== window._session) return;
       if (!ok) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
+      cmSaveNewClient(client);
       const index = deals.findIndex(item => item.id === deal.id);
       if (index < 0) deals.push(deal); else deals[index] = deal;
       cmPersist(); cmCloseDealModal();
@@ -3910,10 +3943,10 @@ function cmMoveDeal(id, stage) {
   const today = hsToday();
   const deal = { ...previous, createdAt: previous.createdAt ?? today };
   cmApplyStage(deal, stage, today);
-  saveDeal(deal);
   toast(stage === 'lost'
     ? 'Movida para Perdido. Abra o cartão para registrar o motivo.'
     : 'Movida para ' + stageEntry[1], 'success');
+  saveDeal(deal);
 }
 
 function cmFormatBRL(value) {
@@ -7662,6 +7695,9 @@ function hsOpenClientModal(id) {
   hsOpenModal('hsClientModal');
   document.getElementById('hsName').focus();
 }
+function hsNewClient(name, segment = '', dueDay = '') {
+  return { id:hsId(), name, segment, createdAt:hsToday(), notes:'', contracts:[], dueDay, payments:[], csContacts:[], meetings:[] };
+}
 function hsSaveClient() {
   const name = document.getElementById('hsName').value.trim();
   if (!name) { toast('Informe o nome do cliente', 'warning'); return; }
@@ -7671,7 +7707,7 @@ function hsSaveClient() {
   let c = hsEditingClientId ? hsGet(hsEditingClientId) : null;
   if (c) { c.name = name; c.segment = segment; c.dueDay = day; }
   else {
-    c = { id:hsId(), name, segment, createdAt:hsToday(), notes:'', contracts:[], dueDay:day, payments:[], csContacts:[], meetings:[] };
+    c = hsNewClient(name, segment, day);
     clients.push(c);
     hsOpenClientId = c.id; hsTab = 'contratos';
   }

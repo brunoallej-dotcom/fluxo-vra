@@ -13,6 +13,7 @@ export type CommercialTestId = (typeof COMMERCIAL_TEST_IDS)[number];
 export const cm = (page: Page, id: CommercialTestId) => page.getByTestId(id);
 
 export interface Deal {
+  clientId?: number | null;
   id: string; company: string; stage: string; createdBy: string;
   stageChangedAt: string; closedAt: string | null; lostReason: string;
 }

@@ -2,7 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs, loginInFreshContext } from './support/app.ts';
-import { resetEmulators, seedAll } from './support/emulator.ts';
+import { readStoredDoc, resetEmulators, seedAll, seedStoredDoc } from './support/emulator.ts';
+import { makeClientWithPlan, seedClient } from './support/tasks.ts';
 import { cm, listDeals, readDeal, todayLocal, normalizeSpaces, type CommercialTestId } from './support/comercial.ts';
 
 const timeout = AUTH_TIMEOUT;
@@ -147,4 +148,73 @@ test('KE10 perdida com motivo volta a Lead e limpa fechamento', async ({ page })
   await cm(page, 'cm-stage').selectOption('lead');
   await cm(page, 'cm-save').click();
   await waitDeal(id, deal => deal?.data.stage === 'lead' && deal.data.closedAt === null && deal.data.lostReason === '');
+});
+
+async function openIntegratedBoard(page: Page) {
+  await openCommercial(page);
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+}
+
+async function changeStage(page: Page, id: string, stage: string) {
+  await cardById(page, id).click();
+  await cm(page, 'cm-stage').selectOption(stage);
+  await cm(page, 'cm-save').click();
+  await waitDeal(id, deal => deal?.data.stage === stage);
+}
+
+const clientPrompt = 'Cadastrar esta empresa como cliente no Health Score?';
+
+test('RCI-01 ganhar pelo formulário cria cliente sem contato e mantém vínculo ao reabrir', async ({ page }) => {
+  await openIntegratedBoard(page);
+  const id = await createDeal(page, 'Órbita');
+  const dialogs: string[] = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.accept(); });
+  await cardById(page, id).click();
+  await cm(page, 'cm-contact-name').fill('Contato reservado');
+  await cm(page, 'cm-contact-info').fill('privado@example.test');
+  await cm(page, 'cm-stage').selectOption('won');
+  await cm(page, 'cm-save').click();
+  await waitDeal(id, deal => deal?.data.stage === 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  const clientId = (await readDeal(id))?.data.clientId;
+  expect(Number.isSafeInteger(clientId)).toBe(true);
+  const client = await readStoredDoc(`fluxo_clients/${clientId}`);
+  expect(JSON.parse(client!.data)).toEqual({
+    id: clientId, name: 'Órbita', createdAt: expect.any(String), segment: '', notes: '', dueDay: '',
+    contracts: [], payments: [], csContacts: [], meetings: [],
+  });
+  await page.reload();
+  await cm(page, 'nav-comercial').click();
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+  await changeStage(page, id, 'proposal');
+  expect((await readDeal(id))?.data.clientId).toBe(clientId);
+  await changeStage(page, id, 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  expect((await readDeal(id))?.data.clientId).toBe(clientId);
+  expect(await page.evaluate('clients.length')).toBe(1);
+});
+
+test('RCI-02 cancelar mantém a venda ganha sem cliente', async ({ page }) => {
+  await openIntegratedBoard(page);
+  const dialogs: string[] = [];
+  page.once('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
+  const id = await createDeal(page, 'Cancelada', undefined, 'won');
+  await waitDeal(id, deal => deal?.data.stage === 'won');
+  expect(dialogs).toEqual([clientPrompt]);
+  expect((await readDeal(id))?.data.clientId).toBeNull();
+  expect(await page.evaluate('clients.length')).toBe(0);
+});
+
+test('RCI-01 mover para Ganho liga por nome normalizado e avisa sem duplicar', async ({ page }) => {
+  await seedClient(makeClientWithPlan({ id: 71, name: '  ÓRBITA  ' }));
+  await seedStoredDoc('fluxo_deals/antigo', { id: 'antigo', company: 'orbita', stage: 'lead', clientId: 99 });
+  await openIntegratedBoard(page);
+  await expect(cardById(page, 'antigo')).toBeVisible();
+  const dialogs: string[] = [];
+  page.on('dialog', async d => { dialogs.push(d.message()); await d.dismiss(); });
+  await page.evaluate("cmMoveDeal('antigo', 'won')");
+  await expect(page.locator('.toast')).toContainText(/cliente/i);
+  await waitDeal('antigo', deal => deal?.data.clientId === 71);
+  expect(dialogs).toEqual([]);
+  expect(await page.evaluate('clients.length')).toBe(1);
 });
