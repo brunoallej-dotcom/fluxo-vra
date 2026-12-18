@@ -269,7 +269,10 @@ for (const action of ['won', 'lost', 'cm-next-step', 'cm-next-date', 'delete'] a
         await cm(page, 'cm-save').click();
       }
     }
-    await expect.poll(readTasks).toMatchObject([{ id: 1 }]);
+    if (action === 'won') {
+      await expect.poll(readTasks).toMatchObject([{ id: 1 }, { onboardingDealId: id, title: 'Onboarding — Acme' }]);
+      expect((await readTasks()).some(t => t.dealId === id)).toBe(false);
+    } else await expect.poll(readTasks).toEqual([expect.objectContaining({ id: 1 })]);
   });
 }
 
@@ -340,4 +343,57 @@ test('RCI dados incompletos avisam e nem a outra sessão gera cliente ou tarefa'
     expect(await page.evaluate('clients.length')).toBe(0);
     expect(await second.page.evaluate('clients.length')).toBe(0);
   } finally { await second.close(); }
+});
+
+
+test('RCI-15 cria onboarding na transição, preserva edição e remove ao sair ou excluir', async ({page}) => {
+  await seedClient(makeClientWithPlan({id:73, name:'Acme'}));
+  await openIntegratedBoard(page);
+  const id = await createDeal(page, 'Acme');
+  await changeStage(page, id, 'won');
+  await expect.poll(readTasks).toMatchObject([{}, {onboardingDealId:id, title:'Onboarding — Acme', owner:'Julia', date:todayLocal(), category:'Sucesso do Cliente', priority:'medium', clientId:73, done:false}]);
+  const task = (await readTasks())[1]!;
+  expect(task.dealId).toBeUndefined();
+  await page.evaluate(`editTask(${task.id})`);
+  await page.locator('#taskDescInput').fill('Editada');
+  await page.locator('#saveTaskBtn').click();
+  await expect.poll(readTasks).toMatchObject([{}, {onboardingDealId:id, desc:'Editada'}]);
+  await changeStage(page, id, 'won');
+  expect(await readTasks()).toHaveLength(2);
+  await changeStage(page, id, 'proposal');
+  await expect.poll(readTasks).toHaveLength(1);
+  await changeStage(page, id, 'won');
+  await expect.poll(readTasks).toHaveLength(2);
+  await cardById(page, id).click();
+  page.once('dialog', d => void d.accept());
+  await cm(page, 'cm-delete').click();
+  await expect.poll(readTasks).toHaveLength(1);
+});
+
+test('RCI-15 onboarding concluído permanece e não duplica ao ganhar novamente', async ({page}) => {
+  await openIntegratedBoard(page);
+  page.on('dialog', d => void d.dismiss());
+  const id = await createDeal(page, 'Sem cliente', undefined, 'won');
+  await expect.poll(readTasks).toMatchObject([{}, {onboardingDealId:id, clientId:null}]);
+  const task = (await readTasks())[1]!;
+  await page.evaluate(`toggleDone(${task.id})`);
+  await expect.poll(readTasks).toMatchObject([{}, {id:task.id, done:true}]);
+  await changeStage(page, id, 'proposal');
+  await changeStage(page, id, 'won');
+  await expect.poll(readTasks).toMatchObject([{}, {id:task.id, done:true, onboardingDealId:id}]);
+  expect(await readTasks()).toHaveLength(2);
+});
+
+test('RCI-15 lead criado diretamente ganho gera onboarding', async ({page}) => {
+  await seedLead('brf_onboarding');
+  await loginAs(page, userByKey('ceo'));
+  await page.waitForFunction('_tasksLoaded && _clientsLoaded');
+  await page.getByTestId('nav-leads').click();
+  await page.getByTestId('lead-row').click();
+  await page.getByTestId('lead-send-detail').click();
+  await cm(page, 'cm-company').fill('Lead convertido');
+  await cm(page, 'cm-stage').selectOption('won');
+  page.once('dialog', d => void d.dismiss());
+  await cm(page, 'cm-save').click();
+  await expect.poll(readTasks).toMatchObject([{}, {onboardingDealId:'ld_brf_onboarding', title:'Onboarding — Lead convertido', clientId:null, owner:'Julia'}]);
 });

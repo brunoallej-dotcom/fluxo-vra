@@ -3791,16 +3791,30 @@ function cmSyncDealTask(id, deal = null) {
   }
   if (changed) saveState();
 }
+function cmSyncOnboarding(id, deal = null, previous = null) {
+  const linked = tasks.filter(t => t.onboardingDealId === id);
+  if (deal?.stage === 'won') {
+    if (previous?.stage !== 'won' && linked.length === 0) {
+      tasks.push(hsNewTask({ id:deal.clientId }, 'Onboarding — ' + deal.company, hsToday(), { owner:'Julia', onboardingDealId:id }));
+      saveState();
+    }
+  } else if (linked.some(t => !t.done)) {
+    tasks = tasks.filter(t => t.onboardingDealId !== id || t.done);
+    pruneTimers();
+    saveState();
+  }
+}
 function saveDeal(deal) {
   if (!window._session) return;
   const index = deals.findIndex(item => item.id === deal.id);
+  const previous = deals[index];
   const ready = cmIntegrationReady();
-  if (ready) cmSaveNewClient(cmPrepareWonClient(deal, deals[index]));
+  if (ready) cmSaveNewClient(cmPrepareWonClient(deal, previous));
   if (index < 0) deals.push(deal);
   else deals[index] = deal;
   cmPersist();
   if (window._fbReady) fbWrite(['fluxo_deals', deal.id], deal);
-  if (ready) cmSyncDealTask(deal.id, deal);
+  if (ready) { cmSyncDealTask(deal.id, deal); cmSyncOnboarding(deal.id, deal, previous); }
   ceoRefreshFunnel();
 }
 function removeDeal(id) {
@@ -3811,7 +3825,7 @@ function removeDeal(id) {
     const { db, doc, deleteDoc } = window._fb;
     syncTrack(deleteDoc(doc(db, 'fluxo_deals', id)));
   }
-  if (cmIntegrationReady()) cmSyncDealTask(id);
+  if (cmIntegrationReady()) { cmSyncDealTask(id); cmSyncOnboarding(id); }
   ceoRefreshFunnel();
 }
 
@@ -3950,7 +3964,7 @@ async function cmSaveDeal() {
       if (session !== window._session) return;
       if (!ok) { error.textContent = 'Não foi possível salvar a oportunidade.'; return; }
       cmSaveNewClient(client);
-      if (ready) cmSyncDealTask(deal.id, deal);
+      if (ready) { cmSyncDealTask(deal.id, deal); cmSyncOnboarding(deal.id, deal); }
       const index = deals.findIndex(item => item.id === deal.id);
       if (index < 0) deals.push(deal); else deals[index] = deal;
       cmPersist(); cmCloseDealModal();

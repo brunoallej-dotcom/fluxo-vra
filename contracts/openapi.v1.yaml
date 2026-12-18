@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.8.0
+  version: 1.9.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O navegador fala direto com o Cloud Firestore e o Firebase Authentication
@@ -281,6 +281,10 @@ components:
           type: string
           pattern: '^[A-Za-z0-9_-]{1,64}$'
           description: Oportunidade (Deal.id) que originou a tarefa de próximo passo. Opcional desde a v1.8.0.
+        onboardingDealId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Oportunidade (Deal.id) que originou a tarefa de onboarding. Opcional desde a v1.9.0.
         fromMeetingId:
           type: integer
           description: id da reunião de cliente que originou a tarefa.

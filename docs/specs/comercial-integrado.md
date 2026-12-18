@@ -33,6 +33,14 @@ duplicar entre computadores). Se clientes ou tarefas ainda não carregaram, nada
   mudarem.
 - **RCI-14** — Cartões antigos só geram tarefa quando forem salvos ou movidos.
 
+- **RCI-15** — **Onboarding** (2026-12-18). Ao passar para **Ganho** (mesmo que
+  o cadastro do cliente seja recusado), cria a tarefa `Onboarding — <empresa>`,
+  responsável `Julia`, data de hoje, categoria `Sucesso do Cliente`, prioridade
+  média, `clientId` se houver e `onboardingDealId` (campo próprio, para o
+  RCI-12 não a apagar). Uma só por cartão, inclusive concluída. Se o cartão sai
+  de Ganho ou é excluído, a pendente é removida; concluída fica. Contrato 1.9.0:
+  `Task.onboardingDealId` opcional.
+
 ## C. Funil na CEO View
 
 - **RCI-20** — Bloco "Funil comercial do mês" (só CEO, número da empresa toda,
