@@ -34,6 +34,17 @@ test('funil mensal mostra números da empresa e reage a alterações', async ({ 
   await expect(page.getByTestId('funnel-proposal')).toContainText('1.500');
 });
 
+
+test("marca as contagens como parciais quando há 100 leads no mês", async ({page}) => {
+  const month = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo", year:"numeric", month:"2-digit"}).format(new Date());
+  const receivedAt = new Date(`${month}-15T15:00:00Z`);
+  await Promise.all(Array.from({length:100}, (_, index) => seedLead(`brf_funil_${String(index + 1).padStart(3, "0")}`, {receivedAt, formQualified:index < 40})));
+  await loginAs(page, userByKey("ceo"));
+  await page.getByTestId("nav-ceo").first().click();
+  await expect(page.getByTestId("funnel-leads")).toHaveText("100+");
+  await expect(page.getByTestId("funnel-qualified")).toHaveText("40+");
+});
+
 test('equipe não vê o funil', async ({page}) => {
   await loginAs(page, userByKey('staff'));
   await expect(page.getByTestId('ceo-funnel')).toHaveCount(0);

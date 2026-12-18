@@ -5870,7 +5870,7 @@ function ceoFunnelHtml() {
   const proposal = deals.filter(deal => deal.stage === 'proposal');
   const won = deals.filter(deal => deal.stage === 'won' && deal.closedAt?.startsWith(month));
   const count = leadState === 'ready' ? (leadSnapshotFullMonth ? '100+' : String(monthLeads.length)) : '—';
-  const qualified = leadState === 'ready' ? String(monthLeads.filter(lead => lead.formQualified === true).length) : '—';
+  const qualified = leadState === 'ready' ? (leadSnapshotFullMonth ? `${monthLeads.filter(lead => lead.formQualified === true).length}+` : String(monthLeads.filter(lead => lead.formQualified === true).length)) : '—';
   const item = (label, id, value) => `<div class="cm-summary-item"><span class="cm-caption">${label}</span><strong class="cm-summary-number" data-testid="${id}">${escHtml(value)}</strong></div>`;
   return `<section class="card dash-card" data-testid="ceo-funnel"><h2 class="dash-card-h2">Funil comercial do mês</h2><div class="grid-4 dash-stats">${item('Leads que chegaram', 'funnel-leads', count)}${item('Qualificados', 'funnel-qualified', qualified)}${item('Em proposta', 'funnel-proposal', `${proposal.length} · ${cmFormatBRL(cmSum(proposal))}`)}${item('Ganhos', 'funnel-won', `${won.length} · ${cmFormatBRL(cmSum(won))}`)}</div></section>`;
 }
