@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.7.0
+  version: 1.8.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O navegador fala direto com o Cloud Firestore e o Firebase Authentication
@@ -277,6 +277,10 @@ components:
         clientId:
           type: [integer, 'null']
           description: id do cliente (Client.id) quando a tarefa é de um cliente.
+        dealId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Oportunidade (Deal.id) que originou a tarefa de próximo passo. Opcional desde a v1.8.0.
         fromMeetingId:
           type: integer
           description: id da reunião de cliente que originou a tarefa.
@@ -555,6 +559,9 @@ components:
           pattern: '^brf_[A-Za-z0-9_-]{1,57}$'
           maxLength: 61
           description: Vínculo opcional com lead; ausente equivale a null.
+        clientId:
+          type: [integer, 'null']
+          description: Cliente (Client.id) vinculado ao ganhar a oportunidade. Aditivo na v1.8.0, ausente equivale a null.
         nextStep:
           type: string
           maxLength: 200
