@@ -277,6 +277,12 @@ Fora do escopo do MVP (vai para a fase 2, §10):
     membro ativo (K1) e o conteúdo vai no JSON de `data`.
   - Todo texto continua por `escHtml`/`textContent` (RLD-47).
 
+- **RLD-53** — **Excluir lead.** Botão "Excluir lead" só no detalhe do lead
+  (não na lista), só CEO, com confirmação ("Excluir este lead? Não dá para
+  desfazer."). Apaga `fluxo_leads/{leadId}`; as regras já permitem (RLD-60).
+  Não apaga o cartão do Kanban (sem dado pessoal), o rastreio (vence em 90
+  dias, RLD-75) nem as cópias de backup (14 dias).
+
 ### 2.4 Regras do Firestore
 
 - **RLD-60** — `fluxo_leads/{leadId}`:

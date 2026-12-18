@@ -2087,7 +2087,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="form-group"><label class="form-label" for="leadAssignee">Responsável</label><select class="form-input" id="leadAssignee"></select></div>
     <div class="form-group"><label class="form-label" for="leadNote">Nota</label><textarea class="form-input" id="leadNote" maxlength="1000" rows="3"></textarea></div>
     <p id="leadError" role="alert"></p>
-    <div class="modal-actions"><button type="button" class="btn btn-ghost" id="leadSendDetail" data-testid="lead-send-detail" onclick="leadSendToKanban(leadSelected)">Enviar para o Kanban</button><button type="button" class="btn btn-ghost" onclick="leadClose()">Cancelar</button><button id="leadSave" class="btn btn-primary" type="submit">Salvar</button></div>
+    <div class="modal-actions"><button type="button" class="btn btn-ghost" id="leadDelete" data-testid="lead-delete" style="color:#dc2626;margin-right:auto" onclick="leadRemove()">Excluir lead</button><button type="button" class="btn btn-ghost" id="leadSendDetail" data-testid="lead-send-detail" onclick="leadSendToKanban(leadSelected)">Enviar para o Kanban</button><button type="button" class="btn btn-ghost" onclick="leadClose()">Cancelar</button><button id="leadSave" class="btn btn-primary" type="submit">Salvar</button></div>
   </form>
 </div>
 <!-- SEMANA DO CLIENTE MODALS -->
@@ -3176,6 +3176,18 @@ async function leadUpdate(id, patch) {
   if (!window._session || !iAmCeo() || !leadIdOk(id)) throw new Error('invalid-session');
   const {db, doc, updateDoc, serverTimestamp} = window._fb;
   return updateDoc(doc(db, 'fluxo_leads', id), {status:patch.status, statusNote:patch.statusNote, assignedTo:patch.assignedTo, statusUpdatedBy:window._session.uid, statusUpdatedAt:serverTimestamp()});
+}
+async function leadRemove() {
+  const id = leadSelected, session = window._session;
+  if (!session || !iAmCeo() || !leadIdOk(id)) return;
+  if (!confirm('Excluir este lead? Não dá para desfazer.')) return;
+  const {db, doc, deleteDoc} = window._fb;
+  const button = document.getElementById('leadDelete'); button.disabled = true;
+  try {
+    await deleteDoc(doc(db, 'fluxo_leads', id));
+    if (session === window._session) { leadClose(); toast('Lead excluído.', 'success'); }
+  } catch (e) { if (session === window._session) { console.error(e.code || e.name); document.getElementById('leadError').textContent = 'Não foi possível excluir o lead.'; } }
+  finally { button.disabled = false; }
 }
 async function leadSubmit() {
   if (!leadSelected) return;
