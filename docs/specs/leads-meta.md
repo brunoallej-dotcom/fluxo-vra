@@ -196,6 +196,7 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   Social Media e o item de aprovação; os testes antigos SE01 e CWE01 fixam essa ordem),
   visível **só para CEO** (`iAmCeo()`). Equipe não vê, e as regras negam
   (RLD-60). Badge com o número de leads `new` atribuídos a mim.
+  (Desde 2026-12-18, RLD-54: conta os meus leads ainda não enviados ao Kanban.)
 - **RLD-41** — Leitura em tempo real só dos 100 mais recentes:
   `onSnapshot(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limit(100)))`.
   - O listener só é ligado para CEO, depois do login, como os demais.
@@ -282,6 +283,12 @@ Fora do escopo do MVP (vai para a fase 2, §10):
   desfazer."). Apaga `fluxo_leads/{leadId}`; as regras já permitem (RLD-60).
   Não apaga o cartão do Kanban (sem dado pessoal), o rastreio (vence em 90
   dias, RLD-75) nem as cópias de backup (14 dias).
+
+- **RLD-54** — **Sem campo de status na tela** (decisão do usuário,
+  2026-12-18): não conversava com o Kanban. Saem o select do detalhe, o filtro
+  e o texto na linha (substitui o que o RLD-43 e o RLD-44 dizem sobre status).
+  O número no menu passa a contar os meus leads sem cartão no Kanban. O campo
+  `status` continua no documento (as regras exigem) e é regravado como está.
 
 ### 2.4 Regras do Firestore
 
