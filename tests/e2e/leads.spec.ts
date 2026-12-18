@@ -165,3 +165,21 @@ test('LE11 limite do vínculo aceita 57 caracteres e descarta 58', async ({page}
   const saved = await readStoredDoc('fluxo_deals/ld_' + valid);
   expect(JSON.parse(saved!.data).leadId).toBe(valid);
 });
+test('LE12 CEO exclui lead só depois de confirmar', async ({page}) => {
+  await seedLead('brf_1', {contact:contact('Apagar')}); await seedLead('brf_2', {contact:contact('Ficar')});
+  await loginAs(page, userByKey('ceo')); await open(page);
+  await page.getByTestId('lead-row').filter({hasText:'Apagar'}).click();
+  page.once('dialog', d => void d.dismiss());
+  await page.getByTestId('lead-delete').click();
+  await expect(page.locator('#leadModal')).toBeVisible();
+  await expect(page.getByTestId('lead-row')).toHaveCount(2);
+  let message = '';
+  page.once('dialog', d => { message = d.message(); void d.accept(); });
+  await page.getByTestId('lead-delete').click();
+  await expect(page.locator('#leadModal')).toBeHidden();
+  await expect(page.getByTestId('lead-row')).toHaveCount(1);
+  await expect(page.getByTestId('lead-row')).toContainText('Ficar');
+  expect(message).toBe('Excluir este lead? Não dá para desfazer.');
+  await page.reload(); await open(page);
+  await expect(page.getByTestId('lead-row')).toHaveCount(1);
+});
