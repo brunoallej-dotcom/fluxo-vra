@@ -2896,6 +2896,7 @@ function syncFromFirebase() {
     cmPersist();
     renderCommercial();
     renderLeads();
+    ceoRefreshFunnel();
   }, onError));
 
   // Posts — um documento por ficha, com confirmação do snapshot vazio pelo servidor.
@@ -3073,9 +3074,10 @@ function applyIdentity(){
 const LEAD_STATUSES = {new:'Novo', contacted:'Em contato', qualified:'Qualificado', disqualified:'Desqualificado', converted:'Virou cliente', spam:'Spam'};
 const leadIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,64}$/.test(id);
 const leadKanbanIdOk = id => typeof id === 'string' && /^brf_[A-Za-z0-9_-]{1,57}$/.test(id);
+let leadSnapshotFullMonth = false;
 let leads = [], leadFilter = 'mine', leadState = 'loading', leadSelected = null, leadWarned = false, leadDeepLink = null;
 function leadReset() {
-  leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
+  leadSnapshotFullMonth = false; leads = []; leadFilter = 'mine'; leadState = 'loading'; leadSelected = null; leadWarned = false; leadDeepLink = null;
   document.getElementById('leadNav').hidden = true;
 }
 function leadListen(session) {
@@ -3086,20 +3088,22 @@ function leadListen(session) {
   syncUnsubscribers.push(onSnapshot(query(collection(db, 'fluxo_leads'), orderBy('receivedAt', 'desc'), limit(100)), snap => {
     if (session !== window._session) return;
     let invalid = false;
+    const month = ceoFunnelMonth();
+    leadSnapshotFullMonth = snap.size === 100 && snap.docs.every(d => ceoLeadMonth(d.data().receivedAt) === month);
     leads = snap.docs.flatMap(d => {
       const data = d.data();
       if (!leadIdOk(d.id) || !Object.hasOwn(LEAD_STATUSES, data.status)) { invalid = true; return []; }
       return [{...data, id:d.id}];
     });
     if (invalid && !leadWarned) { leadWarned = true; syncUnreadable('leads'); }
-    leadState = 'ready'; renderLeads();
+    leadState = 'ready'; renderLeads(); ceoRefreshFunnel();
     if (leadDeepLink) {
       const selected = leadDeepLink; leadDeepLink = null;
       if (leads.some(item => item.id === selected)) { showPage('leads', document.getElementById('leadNav')); leadSelect(selected); }
     }
   }, e => {
     if (session !== window._session) return;
-    console.error(e.code); leads = []; leadState = 'error'; renderLeads();
+    console.error(e.code); leads = []; leadState = 'error'; renderLeads(); ceoRefreshFunnel();
   }));
 }
 function leadSetFilter(value) { leadFilter = value; renderLeads(); }
@@ -3797,6 +3801,7 @@ function saveDeal(deal) {
   cmPersist();
   if (window._fbReady) fbWrite(['fluxo_deals', deal.id], deal);
   if (ready) cmSyncDealTask(deal.id, deal);
+  ceoRefreshFunnel();
 }
 function removeDeal(id) {
   if (!window._session) return;
@@ -3807,6 +3812,7 @@ function removeDeal(id) {
     syncTrack(deleteDoc(doc(db, 'fluxo_deals', id)));
   }
   if (cmIntegrationReady()) cmSyncDealTask(id);
+  ceoRefreshFunnel();
 }
 
 function cmOptionsHtml(options) {
@@ -5851,6 +5857,29 @@ function selectCEO(who){
 }
 function renderCEO(){ selectCEO(ceoSelected || (iAmCeo() ? meId() : 'Bruno')); }
 
+const CEO_FUNNEL_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit' });
+function ceoFunnelMonth() { return CEO_FUNNEL_MONTH.format(new Date()); }
+function ceoLeadMonth(value) {
+  const date = value?.toDate?.();
+  return date instanceof Date && Number.isFinite(date.getTime()) ? CEO_FUNNEL_MONTH.format(date) : '';
+}
+function ceoFunnelHtml() {
+  if (!window._session || !iAmCeo()) return '';
+  const month = ceoFunnelMonth();
+  const monthLeads = leads.filter(lead => ceoLeadMonth(lead.receivedAt) === month);
+  const proposal = deals.filter(deal => deal.stage === 'proposal');
+  const won = deals.filter(deal => deal.stage === 'won' && deal.closedAt?.startsWith(month));
+  const count = leadState === 'ready' ? (leadSnapshotFullMonth ? '100+' : String(monthLeads.length)) : '—';
+  const qualified = leadState === 'ready' ? String(monthLeads.filter(lead => lead.formQualified === true).length) : '—';
+  const item = (label, id, value) => `<div class="cm-summary-item"><span class="cm-caption">${label}</span><strong class="cm-summary-number" data-testid="${id}">${escHtml(value)}</strong></div>`;
+  return `<section class="card dash-card" data-testid="ceo-funnel"><h2 class="dash-card-h2">Funil comercial do mês</h2><div class="grid-4 dash-stats">${item('Leads que chegaram', 'funnel-leads', count)}${item('Qualificados', 'funnel-qualified', qualified)}${item('Em proposta', 'funnel-proposal', `${proposal.length} · ${cmFormatBRL(cmSum(proposal))}`)}${item('Ganhos', 'funnel-won', `${won.length} · ${cmFormatBRL(cmSum(won))}`)}</div></section>`;
+}
+function ceoRefreshFunnel() {
+  if (!window._session || !iAmCeo() || !document.getElementById('page-ceo').classList.contains('active')) return;
+  const funnel = document.querySelector('[data-testid="ceo-funnel"]');
+  if (funnel) funnel.outerHTML = ceoFunnelHtml();
+}
+
 function renderCEOContent(who){
   const myTasks  = tasks.filter(t => t.owner === who);
   const todayStr = fmt(currentDate);
@@ -5950,7 +5979,7 @@ function renderCEOContent(who){
       <span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span>
     </div>`).join('') || '<div class="hsm-empty">Nenhuma tarefa sem horário</div>';
 
-  document.getElementById('ceoContent').innerHTML = statsHtml + `
+  document.getElementById('ceoContent').innerHTML = statsHtml + ceoFunnelHtml() + `
     <div class="ceo-grid">
       <div class="card dash-card">
         <div class="dash-card-head"><h2>Agenda do dia</h2><a class="see-all" onclick="showPage('semanal',null)">Ver todas →</a></div>
