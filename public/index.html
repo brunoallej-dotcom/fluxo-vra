@@ -1708,7 +1708,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
         <button type="button" data-testid="leads-mine" onclick="leadSetFilter('mine')">Meus</button>
         <button type="button" data-testid="leads-all" onclick="leadSetFilter('all')">Todos</button>
       </div>
-      <select class="form-input" style="width:auto" id="leadFilterStatus" aria-label="Filtrar por status" onchange="renderLeads()"></select>
+      
     </div>
     <div id="leadList" aria-live="polite"></div>
   </div>
@@ -2083,7 +2083,6 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   <form class="modal" role="dialog" aria-modal="true" aria-labelledby="leadTitle" onsubmit="event.preventDefault();leadSubmit()">
     <div class="modal-title" id="leadTitle">Lead</div>
     <div id="leadDetails"></div>
-    <div class="form-group"><label class="form-label" for="leadStatus">Status</label><select class="form-input" id="leadStatus"></select></div>
     <div class="form-group"><label class="form-label" for="leadAssignee">Responsável</label><select class="form-input" id="leadAssignee"></select></div>
     <div class="form-group"><label class="form-label" for="leadNote">Nota</label><textarea class="form-input" id="leadNote" maxlength="1000" rows="3"></textarea></div>
     <p id="leadError" role="alert"></p>
@@ -3128,23 +3127,21 @@ function leadSendToKanban(id) {
 }
 function renderLeads() {
   if (!window._session || !iAmCeo()) return;
-  const count = leads.filter(item => item.status === 'new' && item.assignedTo === meId()).length;
+  const count = leads.filter(item => item.assignedTo === meId() && !leadOnKanban(item.id)).length;
   const badge = document.getElementById('leadBadge'); badge.textContent = count; badge.hidden = !count;
   for (const value of ['mine', 'all']) {
     const button = document.querySelector('[data-testid="leads-' + value + '"]');
     button.classList.toggle('active', leadFilter === value); button.setAttribute('aria-pressed', String(leadFilter === value));
   }
-  const filter = document.getElementById('leadFilterStatus');
-  if (!filter.options.length) filter.innerHTML = '<option value="">Todos os status</option>' + Object.entries(LEAD_STATUSES).map(([k,v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join('');
   const list = document.getElementById('leadList');
   if (leadState !== 'ready') { list.textContent = leadState === 'error' ? 'Não foi possível carregar os leads.' : 'Carregando leads…'; return; }
-  const visible = leads.filter(item => (leadFilter === 'all' || item.assignedTo === meId()) && (!filter.value || item.status === filter.value));
+  const visible = leads.filter(item => (leadFilter === 'all' || item.assignedTo === meId()));
   if (!visible.length) { list.textContent = 'Nenhum lead encontrado.'; return; }
   list.innerHTML = visible.map(item => {
     const warning = ['failed','partial','capped','no_recipients'].includes(item.notify?.status);
     return `<div style="margin-bottom:10px"><button type="button" class="cm-card kb-card" style="width:100%;text-align:left" data-testid="lead-row" data-lead-id="${escHtml(item.id)}" onclick="leadSelect(this.dataset.leadId)">
       <span>${escHtml(leadDate(item.receivedAt))}</span> · <strong>${escHtml(item.contact?.name || 'Sem nome')}</strong>
-      ${item.formQualified ? '<span> · Qualificado</span>' : ''} · ${escHtml(item.revenueRange || 'Sem faixa')} · ${escHtml(item.assignedTo || 'Sem responsável')} · ${escHtml(LEAD_STATUSES[item.status])}
+      ${item.formQualified ? '<span> · Qualificado</span>' : ''} · ${escHtml(item.revenueRange || 'Sem faixa')} · ${escHtml(item.assignedTo || 'Sem responsável')}
       ${warning ? `<span data-testid="lead-notify-warning" title="${escHtml(item.notify.status)}"> · aviso não saiu</span>` : ''}
       ${leadDuplicate(item) ? '<span data-testid="lead-dup"> · possível repetido</span>' : ''}${leadOnKanban(item.id) ? '<span data-testid="lead-in-kanban"> · No Kanban</span>' : ''}</button><button type="button" class="btn btn-ghost" data-testid="lead-send" data-lead-id="${escHtml(item.id)}" onclick="leadSendToKanban(this.dataset.leadId)" ${leadOnKanban(item.id) || cmLeadSaving ? 'disabled' : ''}>${leadOnKanban(item.id) ? 'Já no Kanban' : 'Enviar para o Kanban'}</button></div>`;
   }).join('');
@@ -3161,8 +3158,6 @@ function leadSelect(id) {
   const answers = Array.isArray(item.answers) ? item.answers : [];
   const attr = item.attribution && typeof item.attribution === 'object' ? item.attribution : {};
   document.getElementById('leadDetails').innerHTML = `<p>E-mail: ${escHtml(item.contact?.email || '—')}</p><p>Telefone: ${url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">${escHtml(phone)}</a>` : escHtml(item.contact?.phoneRaw || '—')}</p><h3>Respostas</h3>${answers.map(a => `<p><strong>${escHtml(a?.q)}</strong>: ${escHtml(a?.a)}</p>`).join('')}<h3>Origem</h3>${Object.entries(attr).map(([k,v]) => `<p>${escHtml(k)}: ${escHtml(v ?? '—')}</p>`).join('')}`;
-  const status = document.getElementById('leadStatus');
-  status.innerHTML = Object.entries(LEAD_STATUSES).map(([k,v]) => `<option value="${escHtml(k)}">${escHtml(v)}</option>`).join(''); status.value = item.status;
   const assignee = document.getElementById('leadAssignee');
   assignee.innerHTML = '<option value="">Sem responsável</option>' + activePeople().filter(p => p.role === 'ceo').map(p => `<option value="${escHtml(p.id)}">${escHtml(p.name)}</option>`).join('');
   if (item.assignedTo && ![...assignee.options].some(o => o.value === item.assignedTo)) assignee.insertAdjacentHTML('beforeend', `<option value="${escHtml(item.assignedTo)}">${escHtml(item.assignedTo)} (inativo)</option>`);
@@ -3193,7 +3188,7 @@ async function leadSubmit() {
   if (!leadSelected) return;
   const session = window._session, button = document.getElementById('leadSave'); button.disabled = true;
   try {
-    await leadUpdate(leadSelected, {status:document.getElementById('leadStatus').value, statusNote:document.getElementById('leadNote').value, assignedTo:document.getElementById('leadAssignee').value || null});
+    await leadUpdate(leadSelected, {status:leads.find(lead => lead.id === leadSelected)?.status, statusNote:document.getElementById('leadNote').value, assignedTo:document.getElementById('leadAssignee').value || null});
     if (session === window._session) { leadClose(); toast('Lead atualizado.', 'success'); }
   } catch (e) { if (session === window._session) { console.error(e.code || e.name); document.getElementById('leadError').textContent = 'Não foi possível salvar o lead.'; } }
   finally { button.disabled = false; }

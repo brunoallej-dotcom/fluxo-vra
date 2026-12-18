@@ -23,7 +23,7 @@ test('LE01 staff não vê Leads nem abre link direto', async ({page}) => {
   await expect(page.locator('#leadModal')).toBeHidden();
   expect(await page.evaluate(() => (window as any).__leadCollections)).toBe(0);
 });
-test('LE02 ordem, filtro padrão e badge', async ({page}) => {
+test('LE02 ordem, filtro padrão e badge, sem campo de status', async ({page}) => {
   await seedLead('brf_1', {contact:contact('Primeiro'), receivedAt:new Date('2026-12-10T12:00:00Z')});
   await seedLead('brf_2', {contact:contact('Segundo'), receivedAt:new Date('2026-12-10T13:00:00Z')});
   await seedLead('brf_3', {contact:contact('Outro'), assignedTo:'Julia', receivedAt:new Date('2026-12-10T14:00:00Z')});
@@ -35,17 +35,17 @@ test('LE02 ordem, filtro padrão e badge', async ({page}) => {
   await page.getByTestId('leads-all').click();
   await expect(page.getByTestId('lead-row')).toHaveCount(3);
   await expect(page.getByTestId('lead-row').first()).toContainText('Outro');
+  await expect(page.locator('#leadStatus, #leadFilterStatus')).toHaveCount(0);
+  await expect(page.getByTestId('lead-row').first()).not.toContainText('Novo');
 });
-test('LE03 edita e persiste status, responsável e nota; edição só da nota funciona', async ({page}) => {
+test('LE03 edita e persiste responsável e nota; edição só da nota funciona', async ({page}) => {
   await seedLead('brf_1'); await loginAs(page, userByKey('ceo')); await open(page);
   await page.getByTestId('lead-row').first().click();
-  await page.locator('#leadStatus').selectOption('contacted');
   await page.locator('#leadAssignee').selectOption('Julia');
   await page.locator('#leadNote').fill('Primeira nota'); await page.locator('#leadSave').click();
   await expect(page.locator('#leadModal')).toBeHidden();
   await page.reload(); await open(page); await page.getByTestId('leads-all').click();
   await page.getByTestId('lead-row').first().click();
-  await expect(page.locator('#leadStatus')).toHaveValue('contacted');
   await expect(page.locator('#leadAssignee')).toHaveValue('Julia');
   await expect(page.locator('#leadNote')).toHaveValue('Primeira nota');
   await page.locator('#leadNote').fill('Só nota'); await page.locator('#leadSave').click();
@@ -53,7 +53,6 @@ test('LE03 edita e persiste status, responsável e nota; edição só da nota fu
   await page.reload(); await open(page); await page.getByTestId('leads-all').click();
   await page.getByTestId('lead-row').first().click();
   await expect(page.locator('#leadNote')).toHaveValue('Só nota');
-  await expect(page.locator('#leadStatus')).toHaveValue('contacted');
   await expect(page.locator('#leadAssignee')).toHaveValue('Julia');
 });
 test('LE04 textos maliciosos e id inválido não executam', async ({page}) => {
