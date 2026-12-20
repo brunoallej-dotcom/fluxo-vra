@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fluxo — contrato de dados do Firestore
-  version: 1.9.0
+  version: 1.10.0
   summary: Formato dos documentos que o index.html lê e grava no Firestore.
   description: |
     O navegador fala direto com o Cloud Firestore e o Firebase Authentication
@@ -295,6 +295,13 @@ components:
             originou a tarefa. Desde a v1.5.0 (aditivo, opcional); tarefas
             antigas do plano são reconhecidas pelo título. Spec:
             docs/specs/tarefas-por-cliente-e-prazos.md §4.2.
+        waitingClient:
+          type: boolean
+          description: >-
+            true quando a tarefa depende de uma entrega do cliente; o owner é
+            quem cobra. Gravado só como true, ausente nos outros casos. Desde a
+            v1.10.0 (aditivo, opcional). Spec:
+            docs/specs/plano-de-acao-integrado.md §4.3.
         legacyId:
           type: integer
           description: id da tarefa no formato antigo (client.tasks), para migração idempotente.
