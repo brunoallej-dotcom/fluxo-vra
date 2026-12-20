@@ -21,6 +21,17 @@ test('PAE02 reconhece datas de transcrição', async ({ page }) => {
   expect(result).toEqual(['2026-12-18', '2026-12-18', '2026-12-18', '2026-12-18', '', '']);
 });
 
+test('PAE02 reconhece ano primeiro e meses em inglês só no início das dez primeiras linhas', async ({ page }) => {
+  const dates = await page.evaluate(() => {
+    const fn = (window as unknown as { hsTranscriptDate: (text: string) => string }).hsTranscriptDate;
+    return ['Reunião 2026/12/18', '2026-12-18 - Ata', 'Dec 18, 2026', 'May 5, 2026', 'February 29, 2024',
+      '2026-02-29', 'February 30, 2026', ' '.repeat(290) + '18/12/2026', ' '.repeat(291) + '18/12/2026',
+      'x'.repeat(5000) + ' 18/12/2026\nJan 2, 2027', '\n'.repeat(10) + '2026-12-18'].map(fn);
+  });
+  expect(dates).toEqual(['2026-12-18', '2026-12-18', '2026-12-18', '2026-05-05', '2024-02-29',
+    '', '', '2026-12-18', '', '2027-01-02', '']);
+});
+
 test('PAE01 gera prompt com os dados do cliente', async ({ page }) => {
   const prompt = await page.evaluate(() => (window as unknown as { hsBuildPlanPrompt: (data: object) => string }).hsBuildPlanPrompt({ name: 'Empresa Exemplo', segment: 'Varejo', date: '2026-12-20', team: ['Ana', 'Bia'], notes: 'Nota fictícia', open: [], transcript: 'Registro fictício' }));
   expect(prompt).toContain('CLIENTE: Empresa Exemplo (Varejo)\nDATA DA REUNIÃO: 20/12/2026\nNOSSA EQUIPE: Ana e Bia.');
@@ -119,6 +130,15 @@ test('PAE03 interpreta os exemplos de ações da spec', async ({ page }) => {
     { title:'Ajustar pós-venda', rawWho:'Luiza', who:'', due:'2026-12-23', client:false, suggested:false, doneWhen:'' },
     { title:'Revisar campanha', rawWho:'Bruno', who:'Bruno', due:'2026-12-18', client:false, suggested:false, doneWhen:'' },
   ]);
+});
+
+test('PAE03 títulos e linhas descartadas encerram a ação antes de uma continuação solta', async ({ page }) => {
+  const actions = await page.evaluate(() => {
+    const fn = (window as unknown as { hsPlanLines: (text: string) => { actions: string[] } }).hsPlanLines;
+    return ['3. Alinhar com o cliente:', '# Outra seção', 'Outro título'].map(line =>
+      fn('2. Ligar — Responsável: Julia\n' + line + '\nResponsável: Bruno\n4. Enviar fotos\nPrazo: amanhã').actions);
+  });
+  expect(actions).toEqual(Array(3).fill(['Ligar — Responsável: Julia', 'Enviar fotos — Prazo: amanhã']));
 });
 
 test('PAE03 limita ações e ignora duplicatas', async ({ page }) => {
@@ -233,11 +253,11 @@ test('PAE07 cancelar preserva o rascunho e a bolinha inclui a ação deixada par
   await page.locator('#hsMtTldv').fill('link inválido');
   const addAll = page.getByRole('button', { name: '＋ Adicionar todos às tarefas' });
   await addAll.click();
-  await plan(page, 'review-confirm').click();
-  await expect(plan(page, 'review-error')).toContainText('TLDV');
+  await expect(page.locator('.toast.warning')).toContainText('TLDV');
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect(page.locator('#hsMtPlanList .hs-row')).toHaveCount(2);
   expect(await storedMeetings()).toEqual([]);
   expect(await readTasks()).toEqual([]);
-  await plan(page, 'review-cancel').click();
   await page.locator('#hsMtTldv').fill('https://example.org/reuniao');
   await addAll.click();
   await plan(page, 'review-include').last().uncheck();
@@ -270,6 +290,95 @@ test('PAE07 cancelar preserva o rascunho e a bolinha inclui a ação deixada par
   expect(message).toContain('1 tarefa pendente');
   await expect.poll(storedMeetings).toEqual([]);
   expect(await readTasks()).toHaveLength(2);
+});
+
+test('PAE07 Esc confirma o descarte só após edição e Cancelar fecha direto', async ({ page }) => {
+  await processPlan(page, [second]);
+  const prompts: string[] = [];
+  page.on('dialog', async dialog => {
+    prompts.push(dialog.message());
+    if (prompts.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  const review = plan(page, 'review-modal'), add = page.getByRole('button', { name: '＋ Tarefa', exact: true });
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  expect(prompts).toEqual([]);
+  await add.click();
+  await plan(page, 'review-title').fill('Novo título');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => prompts).toEqual(['Descartar o que você conferiu?']);
+  await expect(review).toBeVisible();
+  await expect(plan(page, 'review-title')).toHaveValue('Novo título');
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  expect(prompts).toEqual(Array(2).fill('Descartar o que você conferiu?'));
+  await add.click();
+  await plan(page, 'review-client').check();
+  await plan(page, 'review-cancel').click();
+  await expect(review).toBeHidden();
+  expect(prompts).toHaveLength(2);
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+});
+
+test('PAE07 sair da conta fecha a conferência e descarta o rascunho', async ({ page }) => {
+  await processPlan(page, [second]);
+  await plan(page, 'review-title').fill('Rascunho local');
+  await page.evaluate('logout(false)');
+  await expect(page.getByTestId('login-screen')).toBeVisible();
+  const review = plan(page, 'review-modal');
+  await expect(review).not.toHaveAttribute('open');
+  await expect(review).not.toHaveClass(/\bopen\b/);
+  expect(await page.evaluate('hsReview === null')).toBe(true);
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+});
+
+test('PAE05 cria todas as tarefas pelo teclado com Tab e Enter', async ({ page }) => {
+  await openMeetings(page, [first, second]);
+  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).press('Enter');
+  await expect(plan(page, 'review-include').first()).toBeFocused();
+  const confirm = plan(page, 'review-confirm');
+  for (let i = 0; i < 30 && !(await confirm.evaluate(el => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect.poll(async () => (await readTasks()).map(t => t.fromPlanText)).toEqual([first, second]);
+});
+
+test('PAE08 mostra avisos dentro do diálogo aberto e volta ao corpo ao fechar', async ({ page }) => {
+  await processPlan(page, [second]);
+  await page.evaluate("toast('Aviso de teste', 'warning')");
+  await expect(plan(page, 'review-modal').locator('.toast.warning')).toHaveText('Aviso de teste');
+  await plan(page, 'review-cancel').click();
+  await page.evaluate("toast('Fora da conferência')");
+  await expect(page.locator('body > .toast')).toHaveText('Fora da conferência');
+});
+
+test('PAE08 não mantém conferência ativa se o navegador recusar showModal', async ({ page }) => {
+  await openMeetings(page, [second]);
+  await plan(page, 'review-modal').evaluate((dialog: HTMLDialogElement) => dialog.show());
+  // Um diálogo já aberto sem modalidade não pode ser aberto de novo como modal.
+  await page.evaluate('try { hsAddPlanTaskInline(9401, -1) } catch (e) { if (e.name !== "InvalidStateError") throw e }');
+  expect(await page.evaluate('hsReview === null')).toBe(true);
+});
+
+test('PAE08 avisa quando o emulador recusa o lote de reunião e tarefas', async ({ page }) => {
+  await processPlan(page, [second]);
+  // Força o emulador a rejeitar updatedAt e o SDK a desfazer o lote otimista.
+  await page.evaluate(() => {
+    const fb = (window as unknown as { _fb: { serverTimestamp: () => unknown } })._fb;
+    fb.serverTimestamp = () => null;
+  });
+  await plan(page, 'review-confirm').click();
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect(page.locator('.toast.warning')).toHaveText('As tarefas não foram salvas. Confira a conexão e tente de novo.');
+  await expect(page.locator('.hsm-head')).toHaveCount(0);
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
 });
 
 test('PAE08 aguarda as duas cargas e não duplica com atualização remota e clique duplo', async ({ page }) => {

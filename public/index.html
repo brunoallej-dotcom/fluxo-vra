@@ -2344,7 +2344,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   </div>
 </div>
 
-<dialog class="modal-overlay" id="hsReviewModal" data-testid="review-modal" aria-labelledby="hsReviewTitle" aria-describedby="hsReviewSummary" oncancel="event.preventDefault();hsCloseReview()">
+<dialog class="modal-overlay" id="hsReviewModal" data-testid="review-modal" aria-labelledby="hsReviewTitle" aria-describedby="hsReviewSummary" oncancel="event.preventDefault();hsCloseReview(true)">
   <div class="modal">
     <div data-testid="review-head">
       <h2 class="modal-title" id="hsReviewTitle"></h2>
@@ -2828,16 +2828,17 @@ window.addEventListener('online', () => {
 // salva quando o servidor confirma (ou quando o snapshot do servidor passa a ser o nosso estado).
 // O autosave só grava se houver revisão ainda não salva — aba esquecida aberta não regrava nada.
 let stateRev = 0, stateSavedRev = 0;
-function saveState(planClient = null) {
-  if (!window._session) return;
+async function saveState(planClient = null) {
+  if (!window._session) return false;
   localStorage.setItem('fluxo_tasks', JSON.stringify(tasks));
   if (planClient) hsPersist();
   const rev = ++stateRev;
   // Sincroniza com Firebase se disponível
-  if (window._fbReady) {
-    const companion = planClient && { path:['fluxo_clients', String(planClient.id)], value:planClient };
-    fbWrite(['fluxo', 'tasks'], tasks, {}, companion).then(saved => { if (saved && rev > stateSavedRev) stateSavedRev = rev; });
-  }
+  if (!window._fbReady) return false;
+  const companion = planClient && { path:['fluxo_clients', String(planClient.id)], value:planClient };
+  const saved = await fbWrite(['fluxo', 'tasks'], tasks, {}, companion);
+  if (saved && rev > stateSavedRev) stateSavedRev = rev;
+  return saved;
 }
 function autosaveTick() { if (window._session && stateRev > stateSavedRev) saveState(); }
 
@@ -7091,7 +7092,7 @@ function toast(msg, type='info'){
   const el = document.createElement('div');
   el.className = `toast ${type}`;
   el.textContent = msg;
-  document.body.appendChild(el);
+  (document.querySelector('dialog[open]') || document.body).appendChild(el);
   sessionTimeout(()=>el.style.opacity='0',2800);
   sessionTimeout(()=>el.remove(),3200);
 }
@@ -7751,7 +7752,6 @@ function hsOpenReview(clientId, meeting, texts, source) {
   if (!c) { toast('Este cliente não existe mais', 'warning'); return; }
   const pending = [...new Set(texts)].filter(text => !hsPlanTask(c, meeting, { text }));
   if (!pending.length) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
-  hsReview = { clientId, meetingId:meeting.id, texts:pending, source };
   const today = hsToday(), date = meeting.date || today, people = activePeople();
   document.getElementById('hsReviewTitle').textContent = 'Conferir plano · ' + c.name;
   document.getElementById('hsReviewSummary').textContent = pending.length + (pending.length === 1 ? ' ação' : ' ações') + ' da reunião de ' + hsFmtLong(date);
@@ -7782,10 +7782,12 @@ function hsOpenReview(clientId, meeting, texts, source) {
   hsUpdateReview();
   const dialog = document.getElementById('hsReviewModal');
   dialog.showModal();
+  hsReview = { clientId, meetingId:meeting.id, texts:pending, source, changed:false };
   hsOpenModal('hsReviewModal');
   dialog.querySelector('[name=include]').focus();
 }
-function hsCloseReview() {
+function hsCloseReview(ask = false) {
+  if (ask && hsReview?.changed && !confirm('Descartar o que você conferiu?')) return;
   hsReview = null;
   document.getElementById('hsReviewModal').close();
   hsCloseModal('hsReviewModal');
@@ -7803,6 +7805,7 @@ function hsReviewMissing() {
 function hsUpdateReview(input) {
   const list = document.getElementById('hsReviewRows');
   if (input) {
+    hsReview.changed = true;
     const row = input.closest('.hs-review-row');
     if (input.name === 'date') row.querySelector('.hs-review-late').hidden = !input.value || input.value >= hsToday();
     if (input.name === 'include') row.querySelectorAll('[name]:not([name=include])').forEach(el => el.disabled = !input.checked);
@@ -7850,8 +7853,12 @@ function hsConfirmReview() {
   hsReview = null; // impede uma segunda confirmação
   if (fromModal) hsCommitMeeting(c);
   const n = hsCreatePlanTasks(c, meeting, rows);
-  if (n) saveState(c);
-  else if (fromModal) saveClient(c);
+  if (n) {
+    const session = window._session;
+    saveState(c).then(saved => {
+      if (!saved && session === window._session) toast('As tarefas não foram salvas. Confira a conexão e tente de novo.', 'warning');
+    });
+  } else if (fromModal) saveClient(c);
   hsCloseReview();
   if (fromModal) hsCloseModal('hsMeetingModal');
   hsOpenClientId = c.id; hsTab = 'reunioes'; hsSelMeetingId = meetingId;
@@ -8249,15 +8256,20 @@ ${transcript}
 }
 function hsTranscriptDate(text) {
   const months = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const english = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const monthNumber = name => months.findIndex((pt, i) => [pt, pt.slice(0, 3), english[i], english[i].slice(0, 3)].includes(name)) + 1;
   const lines = String(text || '').split('\n', 10);
   for (const line of lines) {
-    const normalized = line.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    let day, month, year, m = normalized.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
-    if (m) { day = +m[1]; month = +m[2]; year = +m[3]; }
-    else {
-      m = normalized.match(/\b(\d{1,2}) de ([a-z]+)\.? de (\d{4})\b/);
-      if (m) { day = +m[1]; month = months.findIndex(x => x === m[2] || x.slice(0, 3) === m[2]) + 1; year = +m[3]; }
-      else { m = normalized.match(/\b([a-z]+)\.?\s+(\d{1,2}),\s*(\d{4})\b/); if (m) { month = months.findIndex(x => x === m[1] || x.slice(0, 3) === m[1]) + 1; day = +m[2]; year = +m[3]; } }
+    const normalized = line.slice(0, 300).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let day, month, year, m;
+    if ((m = normalized.match(/\b(\d{4})([/-])(\d{1,2})\2(\d{1,2})\b/))) {
+      year = +m[1]; month = +m[3]; day = +m[4];
+    } else if ((m = normalized.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/))) {
+      day = +m[1]; month = +m[2]; year = +m[3];
+    } else if ((m = normalized.match(/\b(\d{1,2}) de ([a-z]+)\.? de (\d{4})\b/))) {
+      day = +m[1]; month = monthNumber(m[2]); year = +m[3];
+    } else if ((m = normalized.match(/\b([a-z]+)\.?\s+(\d{1,2}),\s*(\d{4})\b/))) {
+      month = monthNumber(m[1]); day = +m[2]; year = +m[3];
     }
     if (year && month && day) { const d = new Date(year, month - 1, day, 12); if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day) return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'); }
   }
@@ -8296,11 +8308,13 @@ function hsPlanLines(raw) {
   if (/^[\s\p{P}\p{S}]*cliente\s+trocado[\s\p{P}\p{S}]*$/iu.test(String(raw || ''))) return { actions, wrongClient:true, skipped };
   String(raw || '').split('\n').forEach(line => {
     const text = line.replace(/\*\*/g, '').trim();
-    if (!text || /^```/.test(text) || /^#/.test(text) || /:\s*$/.test(text)) return;
+    if (!text || /^```/.test(text)) return;
+    if (/^#|:$/.test(text)) { flush(); return; }
     const match = text.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
     const content = match ? match[1].trim() : text;
     if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(content)) { if (current) { if (current.length + content.length + 3 > 1000) overflow = true; else current += ' — ' + content; } return; }
-    if (match || content.search(/\brespons[aá]vel:/i) > 0) { flush(); current = content; }
+    flush();
+    if (match || content.search(/\brespons[aá]vel:/i) > 0) current = content;
   });
   flush();
   return { actions, wrongClient:false, skipped };
@@ -8343,6 +8357,7 @@ function hsRenderPlan() {
 function hsRemovePlanItem(i) { hsMtPlan.splice(i, 1); hsRenderPlan(); }
 function hsAddPlanTask(i, texts) {
   const c = hsCur(); if (!c) return;
+  if (!hsMeetingLinkValid()) { toast('O link do TLDV precisa começar com http', 'warning'); return; }
   const m = { id:hsMtId, date:document.getElementById('hsMtDate').value };
   hsOpenReview(c.id, m, texts || (i < 0 ? hsMtPlan : hsMtPlan.slice(i, i + 1)).map(p => p.text), 'modal');
 }
