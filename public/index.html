@@ -2299,7 +2299,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="form-group"><label class="form-label">Link da gravação (TLDV)</label>
       <div style="display:flex;gap:8px;"><input class="form-input" id="hsMtTldv" placeholder="https://tldv.io/app/meetings/..." style="flex:1;"><button class="btn btn-ghost" onclick="hsOpenTldv()" style="flex-shrink:0;">↗</button></div>
     </div>
-    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;" oninput="hsUpdateTranscriptHint()"></textarea><div data-testid="plan-date-hint" id="hsMtDateHint" hidden><span id="hsMtDateHintText"></span> <button type="button" data-testid="plan-date-use" onclick="hsUseTranscriptDate()">Usar esta data</button></div></div>
+    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;" oninput="hsUpdateTranscriptHint()"></textarea><div data-testid="plan-date-hint" id="hsMtDateHint" style="color:var(--text);font-size:12px;" hidden><span id="hsMtDateHintText"></span> <button class="btn btn-ghost" style="font-size:12px;" type="button" data-testid="plan-date-use" onclick="hsUseTranscriptDate()">Usar esta data</button></div></div>
 
     <div class="hs-section-head"><h3>🧭 Plano de ação</h3></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -8120,9 +8120,10 @@ function hsPlanLines(raw) {
   String(raw || '').split('\n').forEach(line => {
     const text = line.replace(/\*\*/g, '').trim();
     if (!text || /^```/.test(text) || /^#/.test(text) || /:\s*$/.test(text)) return;
-    if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(text)) { if (current) { if (current.length + text.length + 3 > 1000) overflow = true; else current += ' — ' + text; } return; }
     const match = text.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
-    if (match) { flush(); current = match[1].trim(); }
+    const content = match ? match[1].trim() : text;
+    if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(content)) { if (current) { if (current.length + content.length + 3 > 1000) overflow = true; else current += ' — ' + content; } return; }
+    if (match || content.search(/\brespons[aá]vel:/i) > 0) { flush(); current = content; }
   });
   flush();
   return { actions, wrongClient:false, skipped };
