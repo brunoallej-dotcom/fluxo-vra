@@ -52,8 +52,9 @@ grande").
   leva nenhum dado. Aviso depois de copiar: "Prompt copiado — cole na IA que
   preferir".
 - **RPA-04** — **Data da transcrição**: `hsTranscriptDate(text)` lê as 10
-  primeiras linhas e reconhece `dez. 18, 2026`, `18 de dez. de 2026`, `18 de
-  dezembro de 2026` e `18/12/2026`. Se a data achada é diferente do campo Data,
+  primeiras linhas (300 caracteres de cada) e reconhece `dez. 18, 2026`, `18 de
+  dez. de 2026`, `18 de dezembro de 2026`, `18/12/2026`, `2026/12/18`,
+  `2026-12-18` e `Dec 18, 2026`. Se a data achada é diferente do campo Data,
   aparece logo abaixo da transcrição: "A transcrição diz 18/12/2026" com o
   botão **Usar esta data**. O campo nunca muda sozinho. O aviso some quando as
   datas ficam iguais.
@@ -63,6 +64,8 @@ grande").
   Ignora linha vazia, título, cerca de código e linha terminada em `:`. Linha
   que começa com um rótulo conhecido (`Responsável:`, `Prazo:`, `Pronto
   quando:`), **com ou sem marcador antes**, é **continuação** da ação anterior.
+  Título e item numerado terminado em `:` encerram a ação anterior (o rótulo
+  que vier depois não é dela); frase solta no meio da ação não encerra.
   Texto repetido não entra de novo. Vale para resposta em negrito (`**`).
 - **RPA-06** — Resposta `CLIENTE TROCADO` (sem diferença de maiúsculas, com ou
   sem pontuação, aspas ou negrito) não cria ação. Aviso: "A IA achou que esta
@@ -96,7 +99,10 @@ grande").
   pode ser adicionada depois.
 - **RPA-16** — Ao criar: grava a reunião (se veio do modal) e as tarefas numa
   tacada só, fecha os modais, mostra a aba Reuniões naquela reunião e avisa
-  "N tarefas criadas". Cancelar volta para onde estava, sem gravar nada.
+  "N tarefas criadas". Cancelar volta para onde estava, sem gravar nada; `Esc`
+  pergunta antes se algum campo foi alterado. Reunião e tarefas vão num lote
+  único do Firestore: ou entra tudo, ou nada. Se o banco recusar, avisa "As
+  tarefas não foram salvas. Confira a conexão e tente de novo."
 - **RPA-17** — Antes de gravar: exige tarefas e clientes já carregados do banco
   (senão a gravação apagaria as dos outros), busca o cliente atual por id e
   pula ação que outra pessoa já adicionou no meio tempo. Dois cliques não
@@ -306,7 +312,7 @@ inventados, data fixa em 2026-12-20 12:00 e fuso `America/Sao_Paulo`.
 | Id | O que prova |
 |---|---|
 | PAE01 | O prompt copiado é igual ao da §4.1 com cliente, data, equipe ativa e transcrição; com e sem segmento e anotações; pessoa inativa não entra; os três links abrem em nova aba, sem dados (RPA-01–03) |
-| PAE02 | `hsTranscriptDate`: os quatro formatos, sem data e data impossível; o aviso aparece, "Usar esta data" corrige e some (RPA-04) |
+| PAE02 | `hsTranscriptDate`: os formatos do RPA-04, sem data e data impossível; o aviso aparece, "Usar esta data" corrige e some (RPA-04) |
 | PAE03 | `hsPlanLines` e `hsParseAction`: tabela da §4.2, negrito, marcador, campos em linhas separadas, título ignorado, repetida, limites (RPA-05, 07) |
 | PAE04 | "CLIENTE TROCADO" avisa e não cria ação (RPA-06) |
 | PAE05 | Processar → conferência com os campos certos, inclusive "Cliente (cobrar: …)" → criar → no banco, reunião e tarefas com todos os campos da §2.3 (RPA-10–13, 16, 20, 21) |
