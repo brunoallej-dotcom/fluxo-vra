@@ -7856,7 +7856,8 @@ function hsConfirmReview() {
   if (fromModal) hsCloseModal('hsMeetingModal');
   hsOpenClientId = c.id; hsTab = 'reunioes'; hsSelMeetingId = meetingId;
   renderHealth();
-  toast(n === 1 ? '1 tarefa criada' : n + ' tarefas criadas', 'success');
+  if (!n) toast('Todas as ações já estão nas tarefas', 'info');
+  else toast(n === 1 ? '1 tarefa criada' : n + ' tarefas criadas', 'success');
 }
 function hsCreatePlanTasks(c, m, rows) {
   let n = 0;
@@ -8202,7 +8203,8 @@ function hsSaveMeeting() {
 function hsDeleteMeeting() {
   const c = hsCur(); if (!c) return;
   const n = tasks.filter(t => t.clientId === c.id && t.fromMeetingId === hsMtId && !t.done).length;
-  if (!confirm('Excluir esta reunião? ' + n + (n === 1 ? ' tarefa pendente continuará' : ' tarefas pendentes continuarão') + ' na lista.')) return;
+  const notice = n ? ' ' + n + (n === 1 ? ' tarefa pendente continuará' : ' tarefas pendentes continuarão') + ' na lista.' : '';
+  if (!confirm('Excluir esta reunião?' + notice)) return;
   c.meetings = c.meetings.filter(x => x.id !== hsMtId);
   saveClient(c); hsCloseModal('hsMeetingModal'); renderHealth();
 }

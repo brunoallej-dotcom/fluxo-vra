@@ -294,6 +294,38 @@ test('PAE08 aguarda as duas cargas e não duplica com atualização remota e cli
   expect(await readTasks()).toEqual([remote, expect.objectContaining({ fromPlanText: second })]);
 });
 
+test('PAE08 informa quando outra sessão já adicionou todas as ações', async ({ page }) => {
+  await openMeetings(page, [first, second]);
+  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click();
+  await expect(plan(page, 'review-row')).toHaveCount(2);
+  const remote = [first, second].map((text, i) => makeTask({
+    id: 80 + i, title: 'Ação remota ' + i, clientId, fromMeetingId: meetingId, fromPlanText: text,
+  }));
+  await seedTasks(remote);
+  await expect(page.locator('.hsm-item .dt-check:not(.off)')).toHaveCount(2);
+  await plan(page, 'review-confirm').click();
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect(page.locator('.toast.info')).toHaveText('Todas as ações já estão nas tarefas');
+  expect(await readTasks()).toEqual(remote);
+});
+
+test('PAE08 ao excluir reunião sem pendências faz só a pergunta de exclusão', async ({ page }) => {
+  await openMeetings(page, [second]);
+  const done = makeTask({ id: 82, title: 'Fotos revisadas', clientId, fromMeetingId: meetingId, fromPlanText: second, done: true });
+  await seedTasks([done]);
+  await expect(page.locator('.hsm-item .dt-check.done')).toBeVisible();
+  await page.locator('.hsm-actions').getByText('Editar').click();
+  const dialog = page.waitForEvent('dialog');
+  const deletion = page.locator('#hsMtDeleteBtn').click();
+  const prompt = await dialog;
+  const message = prompt.message();
+  await prompt.accept();
+  await deletion;
+  expect(message).toBe('Excluir esta reunião?');
+  await expect.poll(storedMeetings).toEqual([]);
+  expect(await readTasks()).toEqual([done]);
+});
+
 test('PAE08 consulta o cliente novamente e bloqueia a gravação se ele sumiu', async ({ page }) => {
   await processPlan(page, [second]);
   await page.evaluate('clients = []');
