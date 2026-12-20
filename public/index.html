@@ -11,7 +11,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, writeBatch, serverTimestamp, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { initializeAuth, connectAuthEmulator, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   // ── CONFIGURAÇÃO FIREBASE ─────────────────────────────────────────────────
@@ -37,7 +37,7 @@
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
-    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
+    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, writeBatch, serverTimestamp, orderBy, limit, updateDoc, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
     window._fbReady = true;
     document.dispatchEvent(new Event('firebase-ready'));
     onAuthStateChanged(auth, user => window.handleAuthStateChanged(user), e => window.handleFirebaseFailure(e));
@@ -2708,14 +2708,19 @@ function syncTrack(promise, {silentError = false} = {}) {
 }
 // Única porta de escrita de dados no Firestore (RF-11, spec §3.3): sempre o documento inteiro,
 // no envelope { data, updatedBy, updatedAt } que as regras exigem. Nunca update parcial (teste X15).
-function fbWrite(path, value, extra = {}) {
-  const { db, doc, setDoc, serverTimestamp } = window._fb;
-  return syncTrack(setDoc(doc(db, ...path), {
-    data: JSON.stringify(value),
+function fbWrite(path, value, extra = {}, companion = null) {
+  const { db, doc, setDoc, serverTimestamp, writeBatch } = window._fb;
+  const payload = data => ({
+    data: JSON.stringify(data),
     updatedBy: window._session.uid,
     updatedAt: serverTimestamp(),
-    ...extra,
-  }));
+  });
+  const ref = doc(db, ...path), fields = { ...payload(value), ...extra };
+  if (!companion) return syncTrack(setDoc(ref, fields));
+  const batch = writeBatch(db);
+  batch.set(ref, fields);
+  batch.set(doc(db, ...companion.path), payload(companion.value));
+  return syncTrack(batch.commit());
 }
 // Leitura segura de um documento { data: "<JSON>" }: dado ilegível ou fora do formato esperado
 // não pode quebrar a tela de todos (devolve null e registra só o tipo do erro).
@@ -2783,13 +2788,15 @@ window.addEventListener('online', () => {
 // salva quando o servidor confirma (ou quando o snapshot do servidor passa a ser o nosso estado).
 // O autosave só grava se houver revisão ainda não salva — aba esquecida aberta não regrava nada.
 let stateRev = 0, stateSavedRev = 0;
-function saveState() {
+function saveState(planClient = null) {
   if (!window._session) return;
   localStorage.setItem('fluxo_tasks', JSON.stringify(tasks));
+  if (planClient) hsPersist();
   const rev = ++stateRev;
   // Sincroniza com Firebase se disponível
   if (window._fbReady) {
-    fbWrite(['fluxo', 'tasks'], tasks).then(saved => { if (saved && rev > stateSavedRev) stateSavedRev = rev; });
+    const companion = planClient && { path:['fluxo_clients', String(planClient.id)], value:planClient };
+    fbWrite(['fluxo', 'tasks'], tasks, {}, companion).then(saved => { if (saved && rev > stateSavedRev) stateSavedRev = rev; });
   }
 }
 function autosaveTick() { if (window._session && stateRev > stateSavedRev) saveState(); }
