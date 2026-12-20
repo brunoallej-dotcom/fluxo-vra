@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { userByKey } from '../fixtures/users.ts';
 import { loginAs } from './support/app.ts';
-import { resetEmulators, seedAll } from './support/emulator.ts';
-import { makeClientWithPlan, seedClient, seedTasks } from './support/tasks.ts';
+import { readStoredDoc, resetEmulators, seedAll } from './support/emulator.ts';
+import { makeClientWithPlan, makeTask, plan, readTasks, seedClient, seedTasks } from './support/tasks.ts';
 
 test.use({ timezoneId: 'America/Sao_Paulo' });
 test.beforeEach(async ({ page }) => {
@@ -131,4 +131,248 @@ test('PAE03 limita ações e ignora duplicatas', async ({ page }) => {
   expect(result.many.skipped).toBe(1);
   expect(result.long.skipped).toBe(1);
   expect(result.repeated.actions).toEqual(['Fazer']);
+});
+
+const clientId = 9301, meetingId = 9401;
+const first = 'Enviar fotos — Responsável: Cliente (cobrar: Júlia) — Prazo: amanhã (sugerido) — Pronto quando: fotos no grupo — Loja norte — Álbum 2';
+const second = 'Revisar fotos — Responsável: Bruno — Prazo: 20/12/2026';
+const nav = (page: Page, name: string) => page.locator('.sidebar .nav-item[data-page="' + name + '"]').click();
+async function openMeetings(page: Page, actions?: string[]) {
+  await seedTasks([]);
+  await seedClient(makeClientWithPlan({ id: clientId, name: 'Loja Aurora', meetingId, meetingDate: '2026-12-18', actions }));
+  await page.reload();
+  await nav(page, 'health');
+  await page.locator('.hs-card').filter({ hasText: 'Loja Aurora' }).click();
+  await page.locator('.ul-tabs button').getByText('Reuniões', { exact: true }).click();
+}
+async function processPlan(page: Page, actions: string[], transcript = 'Registro da loja') {
+  await openMeetings(page);
+  await page.getByRole('button', { name: '＋ Nova reunião', exact: true }).click();
+  await page.locator('#hsMtDate').fill('2026-12-18');
+  await page.locator('#hsMtTitle').fill('Fotos de dezembro');
+  await page.locator('#hsMtTranscript').fill(transcript);
+  await page.locator('#hsMtPlanRaw').fill(actions.map((text, i) => (i + 1) + '. ' + text).join('\n'));
+  await page.getByRole('button', { name: '⚙ Processar plano' }).click();
+  await expect(plan(page, 'review-modal')).toBeVisible();
+}
+async function storedMeetings() {
+  const doc = await readStoredDoc('fluxo_clients/' + clientId);
+  return (JSON.parse(doc!.data) as ReturnType<typeof makeClientWithPlan>).meetings;
+}
+
+test('PAE05 confere a reunião e cria tarefas com os campos revisados', async ({ page }) => {
+  await processPlan(page, [first, second]);
+  const head = plan(page, 'review-head'), row = plan(page, 'review-row').first();
+  await expect(head).toContainText('Loja Aurora');
+  await expect(head).toContainText('2 ações da reunião de 18 dez 2026');
+  await expect(row.getByTestId('review-include')).toBeChecked();
+  await expect(row.getByTestId('review-title')).toHaveValue('Enviar fotos');
+  await expect(row.getByTestId('review-owner')).toHaveValue('Julia');
+  await expect(row.getByTestId('review-owner')).not.toContainText('Pessoa Inativa');
+  await expect(row.getByTestId('review-date')).toHaveValue('2026-12-19');
+  await expect(row.getByTestId('review-client')).toBeChecked();
+  await expect(row).toContainText('Pronto quando: fotos no grupo');
+  await expect(row).toContainText('prazo sugerido pela IA');
+  await expect(row).toContainText('prazo já passou');
+  await expect(plan(page, 'review-client').last()).not.toBeChecked();
+  await row.getByTestId('review-title').fill('Cobrar as fotos');
+  await expect(plan(page, 'review-confirm')).toHaveText('Criar 2 tarefas');
+  await plan(page, 'review-confirm').click();
+  await expect(page.locator('.toast')).toHaveText('2 tarefas criadas');
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect(page.locator('#hsMeetingModal')).toBeHidden();
+  await expect(page.locator('.hsm-head h2')).toHaveText('Fotos de dezembro');
+  await expect.poll(storedMeetings).toHaveLength(1);
+  const [meeting] = await storedMeetings();
+  expect(meeting).toMatchObject({ date: '2026-12-18', title: 'Fotos de dezembro', transcript: 'Registro da loja',
+    actionPlan: [{ text: first, added: true }, { text: second, added: true }] });
+  await expect.poll(readTasks).toHaveLength(2);
+  const tasks = await readTasks();
+  const taskDoc = await readStoredDoc('fluxo/tasks'), clientDoc = await readStoredDoc('fluxo_clients/' + clientId);
+  expect(taskDoc!.updatedBy).toBe(userByKey('ceo').uid);
+  expect(clientDoc!.updatedBy).toBe(userByKey('ceo').uid);
+  expect(taskDoc!.updatedAt).toBe(clientDoc!.updatedAt);
+  const common = { clientId, fromMeetingId: meeting!.id, category: 'Sucesso do Cliente', priority: 'medium', done: false, time: '', duration: '' };
+  expect(tasks[0]).toMatchObject({ ...common, title: 'Cobrar as fotos', desc: 'Pronto quando: fotos no grupo\nLoja norte\nÁlbum 2',
+    date: '2026-12-19', owner: 'Julia', fromPlanText: first, waitingClient: true });
+  expect(tasks[1]).toMatchObject({ ...common, title: 'Revisar fotos', desc: '', date: '2026-12-20', owner: 'Bruno', fromPlanText: second });
+  expect(tasks[1]).not.toHaveProperty('waitingClient');
+});
+
+test('PAE06 destaca e foca os campos em branco antes de gravar qualquer ação', async ({ page }) => {
+  await processPlan(page, ['Conferir — Responsável: Dra. Lua — Prazo: A definir', first, second]);
+  const owner = plan(page, 'review-owner').first(), date = plan(page, 'review-date').first(), title = plan(page, 'review-title').nth(1);
+  await expect(owner).toHaveValue('');
+  await expect(date).toHaveValue('');
+  await expect(plan(page, 'review-row').first()).toContainText('A IA escreveu: Dra. Lua');
+  await title.fill('  ');
+  await plan(page, 'review-confirm').click();
+  await expect(owner).toBeFocused();
+  for (const input of [owner, date, title]) await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(plan(page, 'review-error')).toHaveAttribute('role', 'alert');
+  await expect(plan(page, 'review-error')).toContainText('2 ações');
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+  await owner.selectOption('Julia');
+  await expect(date).toHaveAttribute('aria-invalid', 'true');
+  await date.fill('2026-12-22');
+  await title.fill('Solicitar fotos');
+  await plan(page, 'review-confirm').press('Enter');
+  await expect.poll(readTasks).toHaveLength(3);
+  expect((await readTasks())[0]).toMatchObject({ owner: 'Julia', date: '2026-12-22' });
+});
+
+test('PAE07 cancelar preserva o rascunho e a bolinha inclui a ação deixada para depois', async ({ page }) => {
+  await processPlan(page, [first, second]);
+  await page.mouse.click(3, 3);
+  await expect(plan(page, 'review-modal')).toBeVisible();
+  await plan(page, 'review-cancel').click();
+  await expect(page.locator('#hsMtPlanList .hs-row')).toHaveCount(2);
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+  await page.locator('#hsMtTldv').fill('link inválido');
+  const addAll = page.getByRole('button', { name: '＋ Adicionar todos às tarefas' });
+  await addAll.click();
+  await plan(page, 'review-confirm').click();
+  await expect(plan(page, 'review-error')).toContainText('TLDV');
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+  await plan(page, 'review-cancel').click();
+  await page.locator('#hsMtTldv').fill('https://example.org/reuniao');
+  await addAll.click();
+  await plan(page, 'review-include').last().uncheck();
+  await expect(plan(page, 'review-confirm')).toHaveText('Criar 1 tarefa');
+  await plan(page, 'review-confirm').click();
+  await expect(page.locator('.toast')).toHaveText('1 tarefa criada');
+  await expect.poll(readTasks).toHaveLength(1);
+  await expect.poll(storedMeetings).toHaveLength(1);
+  expect((await storedMeetings())[0]).toMatchObject({ tldvUrl: 'https://example.org/reuniao',
+    actionPlan: [{ text: first, added: true }, { text: second, added: false }] });
+  const circle = page.locator('.hsm-item .dt-check.off');
+  await circle.click();
+  await expect(plan(page, 'review-row')).toHaveCount(1);
+  await plan(page, 'review-cancel').click();
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  expect(await readTasks()).toHaveLength(1);
+  await circle.click();
+  await plan(page, 'review-confirm').click();
+  await expect.poll(readTasks).toHaveLength(2);
+  expect((await readTasks())[1]!.fromPlanText).toBe(second);
+  await page.locator('.hsm-item .dt-check').first().click();
+  await expect.poll(async () => (await readTasks())[0]!.done).toBe(true);
+  await page.locator('.hsm-actions').getByText('Editar').click();
+  const dialog = page.waitForEvent('dialog');
+  const deletion = page.locator('#hsMtDeleteBtn').click();
+  const prompt = await dialog;
+  const message = prompt.message();
+  await prompt.accept();
+  await deletion;
+  expect(message).toContain('1 tarefa pendente');
+  await expect.poll(storedMeetings).toEqual([]);
+  expect(await readTasks()).toHaveLength(2);
+});
+
+test('PAE08 aguarda as duas cargas e não duplica com atualização remota e clique duplo', async ({ page }) => {
+  await openMeetings(page, [first, second]);
+  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click();
+  await expect(plan(page, 'review-row')).toHaveCount(2);
+  for (const flag of ['_tasksLoaded', '_clientsLoaded']) {
+    await page.evaluate(flag + ' = false');
+    await plan(page, 'review-confirm').click();
+    await expect(plan(page, 'review-error')).not.toBeEmpty();
+    await expect(plan(page, 'review-modal')).toBeVisible();
+    expect(await readTasks()).toEqual([]);
+    expect((await storedMeetings())[0]!.actionPlan.every(p => !p.added)).toBe(true);
+    await page.evaluate(flag + ' = true');
+  }
+  const remote = makeTask({ id: 78, title: 'Outra sessão', clientId, fromMeetingId: meetingId, fromPlanText: first });
+  await seedTasks([remote]);
+  await expect(page.locator('.hsm-item .dt-check.off')).toHaveCount(1);
+  await plan(page, 'review-confirm').evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  await expect(page.locator('.toast')).toHaveText('1 tarefa criada');
+  await expect.poll(readTasks).toHaveLength(2);
+  expect(await readTasks()).toEqual([remote, expect.objectContaining({ fromPlanText: second })]);
+});
+
+test('PAE08 consulta o cliente novamente e bloqueia a gravação se ele sumiu', async ({ page }) => {
+  await processPlan(page, [second]);
+  await page.evaluate('clients = []');
+  await plan(page, 'review-confirm').click();
+  await expect(plan(page, 'review-error')).toHaveText('Este cliente não existe mais');
+  await expect(plan(page, 'review-modal')).toBeVisible();
+  expect(await storedMeetings()).toEqual([]);
+  expect(await readTasks()).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(plan(page, 'review-modal')).toBeHidden();
+  await expect(page.locator('#hsMeetingModal')).toBeVisible();
+});
+
+test('PAE09 exibe o selo só em pendências e permite corrigir a dependência no modal', async ({ page }) => {
+  await processPlan(page, [second]);
+  await plan(page, 'review-client').check();
+  await plan(page, 'review-confirm').click();
+  await expect.poll(readTasks).toHaveLength(1);
+  const badge = (name: string) => page.locator('#page-' + name).getByTestId('task-waiting');
+  await page.locator('.ul-tabs button').getByText('Tarefas & Notas').click();
+  await expect(badge('health')).toHaveText('Aguardando cliente');
+  await nav(page, 'dashboard');
+  await expect(badge('dashboard')).toBeVisible();
+  await nav(page, 'tarefas');
+  await expect(badge('tarefas')).toBeVisible();
+  const row = page.locator('.tk-row').filter({ hasText: 'Revisar fotos' });
+  await row.locator('.dt-check').click();
+  await expect(badge('tarefas')).toHaveCount(0);
+  await row.locator('.dt-check').click();
+  await expect(badge('tarefas')).toBeVisible();
+  const input = plan(page, 'task-waiting-input'), client = page.locator('#taskClientInput');
+  for (const state of ['off', 'on', 'remove']) {
+    await row.locator('.tk-main').click();
+    await expect(input).toBeChecked({ checked: state !== 'on' });
+    if (state === 'remove') {
+      await client.selectOption('');
+      await expect(input).toBeHidden();
+    } else await input.setChecked(state === 'on');
+    await page.locator('#saveTaskBtn').click();
+    await expect.poll(async () => 'waitingClient' in (await readTasks())[0]!).toBe(state === 'on');
+  }
+  expect((await readTasks())[0]!.clientId).toBeNull();
+  await page.locator('#topAction').click();
+  await expect(input).toBeHidden();
+  await client.selectOption(String(clientId));
+  await expect(input).not.toBeChecked();
+  await input.check();
+  await page.locator('#taskTitleInput').fill('Solicitar retorno');
+  await page.locator('#saveTaskBtn').click();
+  await expect.poll(readTasks).toHaveLength(2);
+  expect((await readTasks())[1]).toMatchObject({ clientId, waitingClient: true });
+  await page.locator('#topAction').click();
+  await expect(input).toBeHidden();
+  await client.selectOption(String(clientId));
+  await expect(input).not.toBeChecked();
+});
+
+test('PAE10 mantém HTML como texto na conferência, reunião e tarefas, inclusive a 360 px', async ({ page }) => {
+  const html = '"><img data-plan-test src=x onerror="document.body.dataset.injected=1">';
+  await processPlan(page, [html + ' — Responsável: ' + html + ' — Prazo: 20/12/2026 — Pronto quando: ' + html], html);
+  await expect(plan(page, 'review-title')).toHaveValue(html);
+  await expect(plan(page, 'review-row')).toContainText('A IA escreveu: ' + html);
+  await expect(plan(page, 'review-row')).toContainText('Pronto quando: ' + html);
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.evaluate("document.documentElement.dataset.theme = 'dark'");
+  const modal = plan(page, 'review-modal').locator('.modal');
+  expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 360)).toBe(true);
+  expect(await page.locator('#hsReviewRows').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await plan(page, 'review-owner').selectOption('Bruno');
+  await plan(page, 'review-confirm').click();
+  await expect(page.locator('.hsm-transcript')).toHaveText(html);
+  await expect(page.locator('.hsm-title')).toHaveText(html);
+  await expect(page.locator('.hsm-sub')).toContainText(html);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('.ul-tabs button').getByText('Tarefas & Notas').click();
+  await expect(page.locator('#healthContent .hs-row .grow')).toContainText(html);
+  await nav(page, 'tarefas');
+  await expect(page.locator('.tk-title')).toHaveText(html);
+  await nav(page, 'dashboard');
+  await expect(page.locator('.dt-title')).toHaveText(html);
+  await expect(page.locator('img[data-plan-test], body[data-injected]')).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { userByKey } from '../fixtures/users.ts';
 import { AUTH_TIMEOUT, loginAs } from './support/app.ts';
 import { resetEmulators, seedAll } from './support/emulator.ts';
-import { tk, makeTask, seedTasks, readTasks, makeClientWithPlan, seedClient } from './support/tasks.ts';
+import { tk, plan, makeTask, seedTasks, readTasks, makeClientWithPlan, seedClient } from './support/tasks.ts';
 
 const clientId = 1001;
 const meetingId = 2001;
@@ -42,7 +42,17 @@ async function seedGroups() {
 async function seedPlan() {
   await seedClient(makeClientWithPlan({ id: clientId, name: 'Alfa', meetingId, meetingDate: '2026-12-02', actions }));
 }
-async function addAll(page: Page) { await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click(); await waitCount(4); }
+async function addAll(page: Page) {
+  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click();
+  await expect(plan(page, 'review-row')).toHaveCount(4);
+  const date = plan(page, 'review-date').nth(2), owner = plan(page, 'review-owner').nth(3);
+  await expect(date).toHaveValue('');
+  await expect(owner).toHaveValue('');
+  await date.fill('2026-12-10');
+  await owner.selectOption('Bruno');
+  await plan(page, 'review-confirm').click();
+  await waitCount(4);
+}
 
 test.use({ timezoneId: 'America/Sao_Paulo', actionTimeout: AUTH_TIMEOUT });
 test.beforeEach(async () => { await resetEmulators(); await seedAll(); await seedTasks([]); });
@@ -123,7 +133,9 @@ test('TKE08 excluir devolve ação ao plano e permite adicionar novamente', asyn
   page.once('dialog', d => { void d.accept(); }); await page.locator(`#rowmenu-${task!.id} button.danger`).click(); await waitCount(3);
   await meetingPage(page); await expect(page.locator('.hsm-item').first().locator('.dt-check')).toHaveClass(/\boff\b/);
   await expect(page.getByRole('button', { name: 'Adicionar às tarefas', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click(); await waitCount(4);
+  await page.getByRole('button', { name: 'Adicionar às tarefas', exact: true }).click();
+  await expect(plan(page, 'review-row')).toHaveCount(1);
+  await plan(page, 'review-confirm').click(); await waitCount(4);
   expect((await meetingTasks()).filter(t => t.fromPlanText === actions[0])).toEqual([expect.objectContaining({ clientId, fromMeetingId: meetingId, date: '2026-12-04', owner: 'Julia' })]);
 });
 test('TKE09 renomear tarefa mantém ação adicionada', async ({ page }) => {
@@ -140,7 +152,11 @@ test('TKE10 modal adiciona ação com prazo e responsável e mostra pílula', as
   await seedPlan(); await login(page); await meetingPage(page);
   await page.locator('.hsm-actions').getByRole('button', { name: 'Editar', exact: true }).click();
   const modal = page.locator('#hsMeetingModal'); await expect(modal).toBeVisible();
-  await modal.locator('#hsMtPlanList').getByRole('button', { name: '＋ Tarefa' }).first().click(); await waitCount(1);
+  await modal.locator('#hsMtPlanList').getByRole('button', { name: '＋ Tarefa' }).first().click();
+  await expect(plan(page, 'review-row')).toHaveCount(1);
+  await plan(page, 'review-confirm').click(); await waitCount(1);
   expect((await meetingTasks())[0]).toMatchObject({ clientId, fromMeetingId: meetingId, fromPlanText: actions[0], date: '2026-12-04', owner: 'Julia' });
+  await expect(modal).toBeHidden();
+  await page.locator('.hsm-actions').getByRole('button', { name: 'Editar', exact: true }).click();
   await expect(modal.locator('#hsMtPlanList').getByText('Na tarefa').first()).toBeVisible();
 });
