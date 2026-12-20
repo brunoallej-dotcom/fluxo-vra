@@ -57,14 +57,16 @@ grande").
   aparece logo abaixo da transcrição: "A transcrição diz 18/12/2026" com o
   botão **Usar esta data**. O campo nunca muda sozinho. O aviso some quando as
   datas ficam iguais.
-- **RPA-05** — **Resposta da IA** (`hsPlanLines(raw)`): uma ação por linha
-  numerada ou com marcador. Ignora linha vazia, título, cerca de código e linha
-  terminada em `:`. Linha que começa com um rótulo conhecido (`Responsável:`,
-  `Prazo:`, `Pronto quando:`) é **continuação** da ação anterior. Texto repetido
-  não entra de novo. Vale para resposta em negrito (`**`).
+- **RPA-05** — **Resposta da IA** (`hsPlanLines(raw)`): uma ação por linha. É
+  ação a linha numerada, com marcador, ou **sem nenhum dos dois mas com
+  `Responsável:` nela** (copiar a lista de um chat costuma perder os números).
+  Ignora linha vazia, título, cerca de código e linha terminada em `:`. Linha
+  que começa com um rótulo conhecido (`Responsável:`, `Prazo:`, `Pronto
+  quando:`), **com ou sem marcador antes**, é **continuação** da ação anterior.
+  Texto repetido não entra de novo. Vale para resposta em negrito (`**`).
 - **RPA-06** — Resposta `CLIENTE TROCADO` (sem diferença de maiúsculas, com ou
-  sem pontuação) não cria ação. Aviso: "A IA achou que esta transcrição não é
-  de <cliente>. Confira o cliente e a transcrição."
+  sem pontuação, aspas ou negrito) não cria ação. Aviso: "A IA achou que esta
+  transcrição não é de <cliente>. Confira o cliente e a transcrição."
 - **RPA-07** — Limites: até 40 ações por vez e 1.000 caracteres por ação. O
   que passar fica de fora, com aviso de quantas ficaram.
 
