@@ -8313,12 +8313,12 @@ function hsPlanLines(raw) {
   String(raw || '').split('\n').forEach(line => {
     const text = line.replace(/\*\*/g, '').trim();
     if (!text || /^```/.test(text)) return;
-    if (/^#|:$/.test(text)) { flush(); return; }
+    if (text.startsWith('#')) { flush(); return; }
     const match = text.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
+    if (text.endsWith(':')) { if (match && /^\d/.test(text)) flush(); return; }
     const content = match ? match[1].trim() : text;
     if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(content)) { if (current) { if (current.length + content.length + 3 > 1000) overflow = true; else current += ' — ' + content; } return; }
-    flush();
-    if (match || content.search(/\brespons[aá]vel:/i) > 0) current = content;
+    if (match || content.search(/\brespons[aá]vel:/i) > 0) { flush(); current = content; }
   });
   flush();
   return { actions, wrongClient:false, skipped };

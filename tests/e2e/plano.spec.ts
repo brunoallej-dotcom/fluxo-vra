@@ -132,13 +132,24 @@ test('PAE03 interpreta os exemplos de ações da spec', async ({ page }) => {
   ]);
 });
 
-test('PAE03 títulos e linhas descartadas encerram a ação antes de uma continuação solta', async ({ page }) => {
+test('PAE03 mantém os rótulos da ação após texto solto ou detalhes sem numeração', async ({ page }) => {
   const actions = await page.evaluate(() => {
     const fn = (window as unknown as { hsPlanLines: (text: string) => { actions: string[] } }).hsPlanLines;
-    return ['3. Alinhar com o cliente:', '# Outra seção', 'Outro título'].map(line =>
-      fn('2. Ligar — Responsável: Julia\n' + line + '\nResponsável: Bruno\n4. Enviar fotos\nPrazo: amanhã').actions);
+    return ['Confirmar o valor combinado antes.', 'Detalhes:', '- Detalhes:', 'Outro título'].map(line =>
+      fn('1. Enviar contrato\n   ' + line + '\n   - Responsável: Bruno\n   - Prazo: 22/12/2026\n2. Ligar — Responsável: Julia').actions);
   });
-  expect(actions).toEqual(Array(3).fill(['Ligar — Responsável: Julia', 'Enviar fotos — Prazo: amanhã']));
+  expect(actions).toEqual(Array(4).fill(['Enviar contrato — Responsável: Bruno — Prazo: 22/12/2026', 'Ligar — Responsável: Julia']));
+});
+
+test('PAE03 título com # ou item numerado terminado em dois-pontos encerra a ação anterior', async ({ page }) => {
+  const actions = await page.evaluate(() => {
+    const fn = (window as unknown as { hsPlanLines: (text: string) => { actions: string[] } }).hsPlanLines;
+    return ['3. Alinhar com o cliente:', '3) Alinhar com o cliente:', '# Outra seção'].map(line => {
+      const text = '2. Ligar — Responsável: Julia\n' + line + '\nResponsável: Bruno';
+      return [fn(text).actions, fn(text + '\n4. Enviar fotos\nPrazo: amanhã').actions];
+    });
+  });
+  expect(actions).toEqual(Array(3).fill([['Ligar — Responsável: Julia'], ['Ligar — Responsável: Julia', 'Enviar fotos — Prazo: amanhã']]));
 });
 
 test('PAE03 limita ações e ignora duplicatas', async ({ page }) => {
