@@ -11,7 +11,7 @@
 <!-- Firebase -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, writeBatch, serverTimestamp, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { initializeAuth, connectAuthEmulator, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   // ── CONFIGURAÇÃO FIREBASE ─────────────────────────────────────────────────
@@ -37,7 +37,7 @@
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
-    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, serverTimestamp, orderBy, limit, updateDoc, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
+    window._fb = { auth, db, doc, getDoc, getDocs, setDoc, deleteDoc, collection, onSnapshot, query, where, documentId, runTransaction, writeBatch, serverTimestamp, orderBy, limit, updateDoc, signInWithEmailAndPassword, sendPasswordResetEmail, signOut };
     window._fbReady = true;
     document.dispatchEvent(new Event('firebase-ready'));
     onAuthStateChanged(auth, user => window.handleAuthStateChanged(user), e => window.handleFirebaseFailure(e));
@@ -1001,6 +1001,9 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); mi
 .hs-pill.warn { background:rgba(245,165,36,0.16); color:#b9770e; }
 .hs-pill.risk { background:rgba(229,72,77,0.11); color:var(--urgent); }
 [data-theme="dark"] .hs-pill.warn { color:var(--medium); }
+.hs-pill.task-waiting { margin-top:4px; padding:3px 8px; font-size:12px; color:#805000; white-space:normal; }
+#taskWaitingLabel:not([hidden]) { display:flex; margin-top:10px; }
+#taskWaitingLabel[hidden] { display:none; }
 .hs-body { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:0 22px; padding-top:16px; }
 .hs-bars { display:flex; flex-direction:column; gap:9px; }
 .hs-bar-row { display:grid; grid-template-columns:72px minmax(0,1fr) 34px; align-items:center; gap:10px; font-size:13px; color:var(--text2); }
@@ -1065,6 +1068,30 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); mi
 .hsm-title.done { text-decoration:line-through; opacity:0.5; }
 .hsm-sub { font-size:12.5px; color:var(--text3); margin-top:2px; }
 .hsm-due { font-size:12.5px; color:var(--text2); text-align:right; max-width:110px; }
+#hsReviewModal { width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; color:var(--text); background:transparent; }
+#hsReviewModal::backdrop { background:rgba(0,0,0,.55); }
+#hsReviewModal .modal { width:800px; display:flex; flex-direction:column; gap:16px; overflow-wrap:anywhere; }
+#hsReviewModal .modal-title { margin:0 0 4px; }
+#hsReviewModal .modal-actions { margin:0; flex-wrap:wrap; }
+#hsReviewRows { overflow-y:auto; min-height:0; padding:3px; }
+.hs-review-row { display:grid; gap:10px; padding:14px; border:1px solid var(--border2); border-radius:12px; background:var(--bg2); }
+.hs-review-row + .hs-review-row { margin-top:12px; }
+.hs-review-fields { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) 162px; gap:10px; }
+.hs-review-fields label { min-width:0; font-size:13px; font-weight:600; }
+.hs-review-fields .form-input { min-width:0; margin-top:5px; background:var(--surface); }
+.hs-review-checks { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.hs-check { display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; font-weight:500; }
+.hs-check input { width:17px; height:17px; accent-color:var(--accent); }
+.hs-review-detail { color:var(--text2); font-size:13px; line-height:1.5; }
+.hs-pill.hs-review-late { justify-self:start; color:#ac242b; }
+.hs-review-late[hidden] { display:none; }
+[data-theme="dark"] .hs-pill.hs-review-late { color:#ff9396; }
+[data-theme="dark"] #hsReviewModal input[type="date"] { color-scheme:dark; }
+#hsReviewModal :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#hsReviewModal [aria-invalid="true"] { border-color:var(--urgent); box-shadow:0 0 0 1px var(--urgent); }
+#hsReviewError { font-size:14px; border-left:3px solid var(--urgent); padding-left:10px; }
+#hsReviewError:empty { display:none; }
+@media (max-width:760px) { .hs-review-fields { grid-template-columns:minmax(0,1fr); } }
 .dt-check.off { border-style:dashed; }
 @media (max-width:1100px) { .hs-grid { grid-template-columns:1fr; } .hsd-grid { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:18px; } .hsd-main { grid-column:1/-1; padding-right:0; } .hsd-cell:nth-of-type(odd) { border-left:none; padding-left:0; } .hsm-grid { grid-template-columns:1fr; } }
 @media (max-width:768px) { .topbar-title { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .topbar-title .crumb-root, .topbar-title .crumb-root + .crumb-sep { display:none; } .btn-outline, .btn-primary { white-space:nowrap; } .btn-outline { padding:7px 12px; font-size:12px; } }
@@ -1995,8 +2022,9 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">Cliente</label>
-        <select class="form-input" id="taskClientInput"><option value="">Nenhum cliente</option></select>
+        <label class="form-label" for="taskClientInput">Cliente</label>
+        <select class="form-input" id="taskClientInput" onchange="updateTaskWaiting()"><option value="">Nenhum cliente</option></select>
+        <label class="hs-check" id="taskWaitingLabel" hidden><input type="checkbox" id="taskWaitingInput" data-testid="task-waiting-input">Depende do cliente</label>
       </div>
       <div class="form-group">
         <label class="form-label">Responsável</label>
@@ -2289,7 +2317,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   <div class="modal" style="width:680px;">
     <div class="modal-title" id="hsMeetingModalTitle">🎥 Reunião com cliente</div>
     <div class="form-row">
-      <div class="form-group"><label class="form-label">Data</label><input class="form-input" type="date" id="hsMtDate"></div>
+      <div class="form-group"><label class="form-label">Data</label><input class="form-input" type="date" id="hsMtDate" oninput="hsUpdateTranscriptHint()"></div>
       <div class="form-group"><label class="form-label">Título</label><input class="form-input" id="hsMtTitle" placeholder="Ex: Alinhamento mensal"></div>
     </div>
     <div class="form-row">
@@ -2299,12 +2327,14 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="form-group"><label class="form-label">Link da gravação (TLDV)</label>
       <div style="display:flex;gap:8px;"><input class="form-input" id="hsMtTldv" placeholder="https://tldv.io/app/meetings/..." style="flex:1;"><button class="btn btn-ghost" onclick="hsOpenTldv()" style="flex-shrink:0;">↗</button></div>
     </div>
-    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;"></textarea></div>
+    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;" oninput="hsUpdateTranscriptHint()"></textarea><div data-testid="plan-date-hint" id="hsMtDateHint" style="color:var(--text);font-size:12px;" hidden><span id="hsMtDateHintText"></span> <button class="btn btn-ghost" style="font-size:12px;" type="button" data-testid="plan-date-use" onclick="hsUseTranscriptDate()">Usar esta data</button></div></div>
 
     <div class="hs-section-head"><h3>🧭 Plano de ação</h3></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <button class="btn btn-ghost" style="font-size:12px;" onclick="hsCopyPrompt()">📋 Copiar prompt</button>
-      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://claude.ai/new" target="_blank" rel="noopener">↗ Abrir Claude.ai</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a>
     </div>
     <div class="form-group"><label class="form-label">Cole aqui o plano gerado</label><textarea class="form-input" id="hsMtPlanRaw" rows="4" placeholder="1. Enviar proposta até sexta&#10;2. Ajustar campanha..." style="resize:vertical;"></textarea></div>
     <button class="btn btn-ghost" style="font-size:12px;margin-bottom:12px;" onclick="hsParsePlan()">⚙ Processar plano</button>
@@ -2317,6 +2347,21 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     </div>
   </div>
 </div>
+
+<dialog class="modal-overlay" id="hsReviewModal" data-testid="review-modal" aria-labelledby="hsReviewTitle" aria-describedby="hsReviewSummary" oncancel="event.preventDefault();hsCloseReview(true)">
+  <div class="modal">
+    <div data-testid="review-head">
+      <h2 class="modal-title" id="hsReviewTitle"></h2>
+      <div class="hs-review-detail" id="hsReviewSummary"></div>
+    </div>
+    <div id="hsReviewRows" oninput="hsUpdateReview(event.target)"></div>
+    <div id="hsReviewError" data-testid="review-error" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" data-testid="review-cancel" onclick="hsCloseReview()">Cancelar</button>
+      <button class="btn btn-primary" id="hsReviewConfirm" data-testid="review-confirm" onclick="hsConfirmReview()"></button>
+    </div>
+  </div>
+</dialog>
 
 <!-- MONTH POPUP PORTAL -->
 <div id="monthPopup" class="month-popup" style="display:none;"></div>
@@ -2389,6 +2434,7 @@ function stopSession() {
   stateRev = 0; stateSavedRev = 0; setPeople([]);
   editingTaskId = null; editingMeetingId = null; editingRoutineBlock = null; addingRoutineDay = null;
   hsOpenClientId = null; hsEditingClientId = null; hsEditingDocId = null; hsSelMeetingId = null; hsMtId = null; hsMtPlan = [];
+  hsCloseReview();
   selectedOwner = ''; ceoSelected = null; window._ceoDay = null;
   weekOwnerFilter = 'all'; kanbanOwnerFilter = 'all'; kanbanPriorityFilter = 'all'; currentReportTab = 'geral'; kanbanActiveCat = null;
   Object.assign(tasksFilter, {status:'all', prio:'all', owner:'all'});
@@ -2706,14 +2752,19 @@ function syncTrack(promise, {silentError = false} = {}) {
 }
 // Única porta de escrita de dados no Firestore (RF-11, spec §3.3): sempre o documento inteiro,
 // no envelope { data, updatedBy, updatedAt } que as regras exigem. Nunca update parcial (teste X15).
-function fbWrite(path, value, extra = {}) {
-  const { db, doc, setDoc, serverTimestamp } = window._fb;
-  return syncTrack(setDoc(doc(db, ...path), {
-    data: JSON.stringify(value),
+function fbWrite(path, value, extra = {}, companion = null) {
+  const { db, doc, setDoc, serverTimestamp, writeBatch } = window._fb;
+  const payload = data => ({
+    data: JSON.stringify(data),
     updatedBy: window._session.uid,
     updatedAt: serverTimestamp(),
-    ...extra,
-  }));
+  });
+  const ref = doc(db, ...path), fields = { ...payload(value), ...extra };
+  if (!companion) return syncTrack(setDoc(ref, fields));
+  const batch = writeBatch(db);
+  batch.set(ref, fields);
+  batch.set(doc(db, ...companion.path), payload(companion.value));
+  return syncTrack(batch.commit());
 }
 // Leitura segura de um documento { data: "<JSON>" }: dado ilegível ou fora do formato esperado
 // não pode quebrar a tela de todos (devolve null e registra só o tipo do erro).
@@ -2781,14 +2832,17 @@ window.addEventListener('online', () => {
 // salva quando o servidor confirma (ou quando o snapshot do servidor passa a ser o nosso estado).
 // O autosave só grava se houver revisão ainda não salva — aba esquecida aberta não regrava nada.
 let stateRev = 0, stateSavedRev = 0;
-function saveState() {
-  if (!window._session) return;
+async function saveState(planClient = null) {
+  if (!window._session) return false;
   localStorage.setItem('fluxo_tasks', JSON.stringify(tasks));
+  if (planClient) hsPersist();
   const rev = ++stateRev;
   // Sincroniza com Firebase se disponível
-  if (window._fbReady) {
-    fbWrite(['fluxo', 'tasks'], tasks).then(saved => { if (saved && rev > stateSavedRev) stateSavedRev = rev; });
-  }
+  if (!window._fbReady) return false;
+  const companion = planClient && { path:['fluxo_clients', String(planClient.id)], value:planClient };
+  const saved = await fbWrite(['fluxo', 'tasks'], tasks, {}, companion);
+  if (saved && rev > stateSavedRev) stateSavedRev = rev;
+  return saved;
 }
 function autosaveTick() { if (window._session && stateRev > stateSavedRev) saveState(); }
 
@@ -3312,12 +3366,16 @@ function dashSub(t) {
   return [client, t.category ? escHtml(t.category) : ''].filter(Boolean).join(' · ');
 }
 
+function taskWaitingBadge(t) {
+  return t.waitingClient && !t.done ? '<span class="hs-pill warn task-waiting" data-testid="task-waiting">Aguardando cliente</span>' : '';
+}
 function buildDashTaskRow(t) {
   return `<div class="dt-row">
     <button class="dt-check${t.done?' done':''}" onclick="toggleDone(${t.id})" title="Marcar como concluída" aria-label="Concluir tarefa">✓</button>
     <div class="dt-main" onclick="editTask(${t.id})">
       <div class="dt-title${t.done?' done':''}">${escHtml(t.title)}</div>
       <div class="dt-sub">${dashSub(t) || '&nbsp;'}</div>
+      ${taskWaitingBadge(t)}
     </div>
     ${avatarHtml(t.owner)}
     <span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority] || ''}</span>
@@ -6317,7 +6375,7 @@ function buildTaskTableRow(t){
   const showTimer = isRunning || elapsed>0;
   return `<div class="tk-row${t.done?' done':''}" id="task-row-${t.id}">
     <button class="dt-check${t.done?' done':''}" onclick="toggleDone(${t.id})" title="Marcar como concluída" aria-label="Concluir tarefa">✓</button>
-    <div class="tk-main" onclick="editTask(${t.id})"><div class="tk-title">${escHtml(t.title)}</div><div class="tk-sub">${dashSub(t) || '&nbsp;'}</div></div>
+    <div class="tk-main" onclick="editTask(${t.id})"><div class="tk-title">${escHtml(t.title)}</div><div class="tk-sub">${dashSub(t) || '&nbsp;'}</div>${taskWaitingBadge(t)}</div>
     <div class="c">${avatarHtml(t.owner)}</div>
     <div><span class="prio-pill ${prioCls(t.priority)}">${PRIO_LABEL[t.priority]||''}</span></div>
     <div class="tk-due${due.late?' late':''}">${escHtml(due.text)}</div>
@@ -6404,7 +6462,7 @@ function editTask(id){
   document.getElementById('taskTimeInput').value = t.time||'';
   document.getElementById('taskDurationInput').value = t.duration||'';
   document.getElementById('taskCategoryInput').value = t.category||'';
-  fillClientSelect(t.clientId||'');
+  fillClientSelect(t.clientId||'', t.waitingClient);
   selectedPriority = t.priority;
   selectedOwner = t.owner || 'Bruno';
   document.querySelectorAll('.priority-btn').forEach(b=>b.classList.remove('selected'));
@@ -6961,11 +7019,18 @@ function rerenderCharts(){
 }
 
 // ─── MODAL ───────────────────────────────────────────────────────────────────
-function fillClientSelect(selectedId){
+function updateTaskWaiting(){
+  const hidden = !document.getElementById('taskClientInput').value;
+  document.getElementById('taskWaitingLabel').hidden = hidden;
+  if (hidden) document.getElementById('taskWaitingInput').checked = false;
+}
+function fillClientSelect(selectedId, waitingClient = false){
   const sel = document.getElementById('taskClientInput');
   const list = [...clients].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
-  sel.innerHTML = '<option value="">Nenhum cliente</option>' + list.map(c=>`<option value="${c.id}">${escHtml(c.name)}</option>`).join('');
+  sel.innerHTML = '<option value="">Nenhum cliente</option>' + list.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join('');
   sel.value = selectedId ? String(selectedId) : '';
+  document.getElementById('taskWaitingInput').checked = waitingClient;
+  updateTaskWaiting();
 }
 
 function openModal(owner){
@@ -7007,12 +7072,15 @@ function saveTask(){
   if(!title){ toast('Adicione um título para a tarefa','warning'); return; }
   const clientId = Number(document.getElementById('taskClientInput').value) || null;
   const date = document.getElementById('taskDateInput').value || (clientId ? fmt(currentDate) : '');
+  const waitingClient = clientId && document.getElementById('taskWaitingInput').checked;
   if(editingTaskId){
     const t = tasks.find(t=>t.id===editingTaskId);
     if(t){ Object.assign(t, {title, desc:document.getElementById('taskDescInput').value, date, time:document.getElementById('taskTimeInput').value, duration:document.getElementById('taskDurationInput').value, category:document.getElementById('taskCategoryInput').value, priority:selectedPriority, owner:selectedOwner, clientId}); }
+    if (t && waitingClient) t.waitingClient = true;
+    else if (t) delete t.waitingClient;
     toast('✓ Tarefa atualizada','success');
   } else {
-    tasks.push({id:nextId++, title, desc:document.getElementById('taskDescInput').value, date, time:document.getElementById('taskTimeInput').value, duration:document.getElementById('taskDurationInput').value, category:document.getElementById('taskCategoryInput').value, priority:selectedPriority, owner:selectedOwner||'Bruno', done:false, clientId});
+    tasks.push({id:nextId++, title, desc:document.getElementById('taskDescInput').value, date, time:document.getElementById('taskTimeInput').value, duration:document.getElementById('taskDurationInput').value, category:document.getElementById('taskCategoryInput').value, priority:selectedPriority, owner:selectedOwner||'Bruno', done:false, clientId, ...(waitingClient ? { waitingClient:true } : {})});
     toast('✓ Tarefa adicionada','success');
   }
   saveState(); closeModal(); renderCurrentPage();
@@ -7028,7 +7096,7 @@ function toast(msg, type='info'){
   const el = document.createElement('div');
   el.className = `toast ${type}`;
   el.textContent = msg;
-  document.body.appendChild(el);
+  (document.querySelector('dialog[open]') || document.body).appendChild(el);
   sessionTimeout(()=>el.style.opacity='0',2800);
   sessionTimeout(()=>el.remove(),3200);
 }
@@ -7056,6 +7124,7 @@ function renderCurrentPage(){
 document.addEventListener('keydown', e=>{
   if (!window._session) return;
   const taskShortcut = (e.ctrlKey || e.metaKey) && e.key === 'k';
+  if (hsReview) { if (taskShortcut) e.preventDefault(); return; }
   if (document.getElementById('cmDealModal').classList.contains('open')) {
     if (e.key === 'Escape') cmCloseDealModal();
     if (e.key === 'Escape' || taskShortcut) e.preventDefault();
@@ -7300,6 +7369,7 @@ let hsEditingClientId = null;
 let hsSelMeetingId = null; // reunião exibida na aba Reuniões
 let hsMtId = null;      // reunião aberta no modal
 let hsMtPlan = [];      // rascunho do plano de ação da reunião aberta
+let hsReview = null;
 
 // ── utilidades ──
 function escHtml(s) {
@@ -7559,7 +7629,7 @@ function hsTabHtml(c) {
       const over = !t.done && t.date && t.date < today;
       return `<div class="hs-row ${t.done ? 'done' : ''}">
         <input type="checkbox" ${t.done ? 'checked' : ''} onchange="hsToggleTask(${t.id})">
-        <div class="grow">${escHtml(t.title)}${t.fromMeetingId ? '<div class="sub">🎥 do plano de ação de reunião</div>' : ''}</div>
+        <div class="grow">${escHtml(t.title)}${t.fromMeetingId ? '<div class="sub">🎥 do plano de ação de reunião</div>' : ''} ${taskWaitingBadge(t)}</div>
         ${over ? '<span class="hs-pill risk">Atrasada</span>' : ''}
         <input class="form-input" type="date" style="width:140px;" value="${escHtml(t.date || '')}" onchange="hsSetTaskDue(${t.id},this.value)">
         <button class="hs-icon-btn" title="Editar" onclick="editTask(${t.id})">✏️</button>
@@ -7593,14 +7663,18 @@ function hsSelMeeting(c) {
 function hsSelectMeeting(id) { hsSelMeetingId = id; renderHealth(); }
 // "Ação — Responsável: Bruno — Prazo sugerido: sexta" → { title, who, due, sub }
 function hsParseAction(text) {
-  const parts = String(text || '').split(/\s+[—–]\s+/);
-  const r = { title: (parts.shift() || '').trim(), who: '', due: '', sub: [] };
+  const parts = String(text || '').split(/\s+[—–]\s+|\s+-\s+(?=respons[aá]vel:|prazo(?:\s+[a-zà-ú]+)?:|pronto quando:)/i);
+  const clean = value => value.trim().replace(/\.$/, '');
+  const r = { title: clean(parts.shift() || ''), who: '', due: '', doneWhen: '', sub: [], client: false, suggested: false };
   parts.forEach(p => {
     let m;
-    if ((m = p.match(/^respons[aá]vel:\s*(.+)$/i))) r.who = m[1].trim();
-    else if ((m = p.match(/^prazo(?:\s+[a-zà-ú]+)?:\s*(.+)$/i))) r.due = m[1].trim();
-    else if (p.trim()) r.sub.push(p.trim());
+    if ((m = p.match(/^respons[aá]vel:\s*(.+)$/i))) r.who = clean(m[1]);
+    else if ((m = p.match(/^prazo(?:\s+[a-zà-ú]+)?:\s*(.+)$/i))) r.due = clean(m[1]);
+    else if ((m = p.match(/^pronto quando:\s*(.+)$/i))) r.doneWhen = clean(m[1]);
+    else if (p.trim()) r.sub.push(clean(p));
   });
+  r.client = /^cliente\b/i.test(r.who);
+  r.suggested = /\(sugerido\)/i.test(r.due);
   return r;
 }
 function hsPlanDueDate(dueText, refDate, today) {
@@ -7677,16 +7751,132 @@ function hsWhoKey(who) {
 function hsPlanTask(c, m, p) {
   return tasks.find(t => t.clientId === c.id && t.fromMeetingId === m.id && (t.fromPlanText === p.text || t.title === p.text));
 }
-function hsCreatePlanTasks(c, m, plan, i) {
-  const items = i < 0 ? plan : [plan[i]];
-  const today = hsToday();
+function hsOpenReview(clientId, meeting, texts, source) {
+  const c = hsGet(clientId);
+  if (!c) { toast('Este cliente não existe mais', 'warning'); return; }
+  const pending = [...new Set(texts)].filter(text => !hsPlanTask(c, meeting, { text }));
+  if (!pending.length) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
+  const today = hsToday(), date = meeting.date || today, people = activePeople();
+  document.getElementById('hsReviewTitle').textContent = 'Conferir plano · ' + c.name;
+  document.getElementById('hsReviewSummary').textContent = pending.length + (pending.length === 1 ? ' ação' : ' ações') + ' da reunião de ' + hsFmtLong(date);
+  document.getElementById('hsReviewRows').innerHTML = pending.map((text, i) => {
+    const a = hsParseAction(text), owner = hsWhoKey(a.who), due = hsPlanDueDate(a.due, date, '');
+    const details = [
+      a.doneWhen && 'Pronto quando: ' + a.doneWhen, ...a.sub,
+      a.who && !owner && 'A IA escreveu: ' + a.who,
+      a.suggested && 'prazo sugerido pela IA'
+    ].filter(Boolean);
+    return `<div class="hs-review-row" data-testid="review-row" role="group" aria-label="Ação ${i + 1}">
+      <div class="hs-review-checks">
+        <label class="hs-check"><input type="checkbox" name="include" data-testid="review-include" checked>Incluir</label>
+        <label class="hs-check"><input type="checkbox" name="client" data-testid="review-client" ${a.client ? 'checked' : ''}>Depende do cliente</label>
+      </div>
+      <div class="hs-review-fields">
+        <label>Ação<input class="form-input" name="title" data-testid="review-title" value="${escHtml(a.title)}"></label>
+        <label>Quem faz<select class="form-input" name="owner" data-testid="review-owner">
+          <option value="">Escolha…</option>
+          ${people.map(p => `<option value="${escHtml(p.id)}" ${owner === p.id ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('')}
+        </select></label>
+        <label>Até quando<input class="form-input" name="date" data-testid="review-date" type="date" value="${escHtml(due)}"></label>
+      </div>
+      ${details.length ? `<div class="hs-review-detail">${details.map(escHtml).join('<br>')}</div>` : ''}
+      <span class="hs-pill risk hs-review-late" ${due && due < today ? '' : 'hidden'}>Prazo já passou</span>
+    </div>`;
+  }).join('');
+  hsUpdateReview();
+  const dialog = document.getElementById('hsReviewModal');
+  dialog.showModal();
+  hsReview = { clientId, meetingId:meeting.id, texts:pending, source, changed:false };
+  hsOpenModal('hsReviewModal');
+  dialog.querySelector('[name=include]').focus();
+}
+function hsCloseReview(ask = false) {
+  if (ask && hsReview?.changed && !confirm('Descartar o que você conferiu?')) return;
+  hsReview = null;
+  document.getElementById('hsReviewModal').close();
+  hsCloseModal('hsReviewModal');
+  document.getElementById('hsReviewRows').replaceChildren();
+}
+function hsReviewInvalid(field) {
+  return !field.value.trim() || !field.validity.valid || (field.name === 'owner' && !activePerson(field.value));
+}
+function hsReviewMissing() {
+  const invalid = document.querySelectorAll('#hsReviewRows [aria-invalid]');
+  const missing = new Set([...invalid].map(el => el.closest('.hs-review-row'))).size;
+  document.getElementById('hsReviewError').textContent = missing ? 'Preencha ação, pessoa e data em ' + missing + (missing === 1 ? ' ação.' : ' ações.') : '';
+  return invalid[0];
+}
+function hsUpdateReview(input) {
+  const list = document.getElementById('hsReviewRows');
+  if (input) {
+    hsReview.changed = true;
+    const row = input.closest('.hs-review-row');
+    if (input.name === 'date') row.querySelector('.hs-review-late').hidden = !input.value || input.value >= hsToday();
+    if (input.name === 'include') row.querySelectorAll('[name]:not([name=include])').forEach(el => el.disabled = !input.checked);
+  }
+  list.querySelectorAll('[aria-invalid]').forEach(el => {
+    if (el.disabled || !hsReviewInvalid(el)) el.removeAttribute('aria-invalid');
+  });
+  hsReviewMissing();
+  const count = list.querySelectorAll('[name=include]:checked').length;
+  const button = document.getElementById('hsReviewConfirm');
+  button.textContent = 'Criar ' + count + (count === 1 ? ' tarefa' : ' tarefas');
+  button.disabled = !count;
+}
+function hsConfirmReview() {
+  if (!hsReview || !window._session) return;
+  const { clientId, meetingId, texts, source } = hsReview;
+  const error = document.getElementById('hsReviewError');
+  if (!_tasksLoaded || !_clientsLoaded) { error.textContent = 'Aguarde o carregamento das tarefas e dos clientes.'; return; }
+  const c = hsGet(clientId);
+  if (!c) { error.textContent = 'Este cliente não existe mais'; return; }
+  const fromModal = source === 'modal';
+  const meeting = fromModal ? { id:meetingId, actionPlan:hsMtPlan } : c.meetings.find(m => m.id === meetingId);
+  if (!meeting) { error.textContent = 'Esta reunião não existe mais'; return; }
+  const rows = [];
+  document.querySelectorAll('#hsReviewRows [aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+  document.querySelectorAll('#hsReviewRows .hs-review-row').forEach((row, i) => {
+    const field = name => row.querySelector('[name=' + name + ']');
+    if (!field('include').checked) return;
+    const p = (meeting.actionPlan || []).find(item => item.text === texts[i]);
+    if (!p || hsPlanTask(c, meeting, p)) return;
+    const title = field('title'), owner = field('owner'), date = field('date');
+    const invalid = [title, owner, date].filter(hsReviewInvalid);
+    if (invalid.length) {
+      invalid.forEach(el => el.setAttribute('aria-invalid', 'true'));
+      return;
+    }
+    rows.push({ p, title:title.value.trim(), owner:owner.value, date:date.value, waitingClient:field('client').checked });
+  });
+  const firstInvalid = hsReviewMissing();
+  if (firstInvalid) { firstInvalid.focus(); return; }
+  if (fromModal && !hsMeetingLinkValid()) {
+    error.textContent = 'O link do TLDV precisa começar com http. Cancele a conferência para corrigi-lo.'; return;
+  }
+  if (document.getElementById('hsReviewConfirm').disabled) return;
+  hsReview = null; // impede uma segunda confirmação
+  if (fromModal) hsCommitMeeting(c);
+  const n = hsCreatePlanTasks(c, meeting, rows);
+  if (n) {
+    const session = window._session;
+    saveState(c).then(saved => {
+      if (!saved && session === window._session) toast('As tarefas não foram salvas. Confira a conexão e tente de novo.', 'warning');
+    });
+  } else if (fromModal) saveClient(c);
+  hsCloseReview();
+  if (fromModal) hsCloseModal('hsMeetingModal');
+  hsOpenClientId = c.id; hsTab = 'reunioes'; hsSelMeetingId = meetingId;
+  renderHealth();
+  if (!n) toast('Todas as ações já estão nas tarefas', 'info');
+  else toast(n === 1 ? '1 tarefa criada' : n + ' tarefas criadas', 'success');
+}
+function hsCreatePlanTasks(c, m, rows) {
   let n = 0;
-  items.forEach(p => {
-    if (!p || hsPlanTask(c, m, p)) return;
+  rows.forEach(({ p, title, owner, date, waitingClient }) => {
+    if (hsPlanTask(c, m, p)) return;
     const action = hsParseAction(p.text);
-    const owner = hsWhoKey(action.who);
-    const date = hsPlanDueDate(action.due, m.date, today);
-    tasks.push(hsNewTask(c, p.text, date, { fromMeetingId:m.id, fromPlanText:p.text, ...(owner ? { owner } : {}) }));
+    const desc = [action.doneWhen && 'Pronto quando: ' + action.doneWhen, ...action.sub].filter(Boolean).join('\n');
+    tasks.push(hsNewTask(c, title, date, { owner, desc, fromMeetingId:m.id, fromPlanText:p.text, ...(waitingClient ? { waitingClient:true } : {}) }));
     p.added = true; n++;
   });
   return n;
@@ -7704,7 +7894,7 @@ function hsMeetingsTab(c) {
   const items = plan.map((p, i) => {
     const a = hsParseAction(p.text), lt = hsPlanTask(c, m, p), who = hsWhoKey(a.who);
     const done = lt ? lt.done : false;
-    const sub = a.sub.join(' · ');
+    const sub = [...a.sub, ...(a.doneWhen ? ['Pronto quando: ' + a.doneWhen] : [])].join(' · ');
     return `<div class="hsm-item">
       <button class="dt-check${done ? ' done' : ''}${lt ? '' : ' off'}" onclick="hsPlanCircle(${m.id},${i})" title="${lt ? (done ? 'Reabrir tarefa' : 'Concluir tarefa') : 'Adicionar às tarefas'}" aria-label="Status da ação">✓</button>
       <div class="hsm-main"><div class="hsm-title${done ? ' done' : ''}">${escHtml(a.title)}</div>${sub ? `<div class="hsm-sub">${escHtml(sub)}</div>` : ''}</div>
@@ -7737,10 +7927,8 @@ function hsMeetingsTab(c) {
 function hsAddPlanTaskInline(mid, i) {
   const c = hsCur(); if (!c) return;
   const m = c.meetings.find(x => x.id === mid); if (!m) return;
-  const n = hsCreatePlanTasks(c, m, m.actionPlan || [], i);
-  if (!n) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
-  saveState(); saveClient(c); renderHealth();
-  toast(n + ' tarefa(s) adicionada(s) ao cliente', 'success');
+  const plan = m.actionPlan || [];
+  hsOpenReview(c.id, m, (i < 0 ? plan : plan.slice(i, i + 1)).map(p => p.text), 'tab');
 }
 function hsPlanCircle(mid, i) {
   const c = hsCur(); if (!c) return;
@@ -7983,6 +8171,7 @@ function hsOpenMeeting(id) {
   document.getElementById('hsMtEnd').value = m ? (m.end || '') : '';
   document.getElementById('hsMtTldv').value = m ? (m.tldvUrl || '') : '';
   document.getElementById('hsMtTranscript').value = m ? (m.transcript || '') : '';
+  hsUpdateTranscriptHint();
   document.getElementById('hsMtPlanRaw').value = '';
   document.getElementById('hsMtDeleteBtn').style.display = m ? '' : 'none';
   hsRenderPlan();
@@ -7993,8 +8182,8 @@ function hsOpenTldv() {
   if (u) window.open(u, '_blank', 'noopener'); else toast('Cole um link válido do TLDV', 'warning');
 }
 // Lê o formulário e grava a reunião no cliente (insere ou atualiza)
-function hsCommitMeeting() {
-  const c = hsCur(); if (!c) return null;
+function hsCommitMeeting(c = hsCur()) {
+  if (!c) return null;
   const tl = document.getElementById('hsMtTldv').value.trim();
   const data = {
     id: hsMtId,
@@ -8011,54 +8200,148 @@ function hsCommitMeeting() {
   document.getElementById('hsMtDeleteBtn').style.display = '';
   return c;
 }
-function hsSaveMeeting() {
+function hsMeetingLinkValid() {
   const tl = document.getElementById('hsMtTldv').value.trim();
-  if (tl && !hsSafeUrl(tl)) { toast('O link do TLDV precisa começar com http', 'warning'); return; }
+  return !tl || !!hsSafeUrl(tl);
+}
+function hsSaveMeeting() {
+  if (!hsMeetingLinkValid()) { toast('O link do TLDV precisa começar com http', 'warning'); return; }
   const c = hsCommitMeeting(); if (!c) return;
   hsSelMeetingId = hsMtId;
   saveClient(c); hsCloseModal('hsMeetingModal'); renderHealth();
   toast('Reunião salva', 'success');
 }
 function hsDeleteMeeting() {
-  const c = hsCur(); if (!c || !confirm('Excluir esta reunião?')) return;
+  const c = hsCur(); if (!c) return;
+  const n = tasks.filter(t => t.clientId === c.id && t.fromMeetingId === hsMtId && !t.done).length;
+  const notice = n ? ' ' + n + (n === 1 ? ' tarefa pendente continuará' : ' tarefas pendentes continuarão') + ' na lista.' : '';
+  if (!confirm('Excluir esta reunião?' + notice)) return;
   c.meetings = c.meetings.filter(x => x.id !== hsMtId);
   saveClient(c); hsCloseModal('hsMeetingModal'); renderHealth();
+}
+function hsBuildPlanPrompt({ name, segment, date, team, notes, open, transcript }) {
+  const names = team.length > 1 ? team.slice(0, -1).join(', ') + ' e ' + team[team.length - 1] : (team[0] || '');
+  const fmt = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('/') : (d || '');
+  const blocks = [];
+  if (notes) blocks.push('O QUE JÁ SABEMOS DO CLIENTE\n' + notes);
+  if (open && open.length) blocks.push('O QUE JÁ É TAREFA (não repita; só inclua se algo mudou nesta reunião)\n' + open.map(x => '- ' + x.title + ' (responsável ' + x.owner + ', prazo ' + fmt(x.date) + ')').join('\n'));
+  return `Você é o gestor de Customer Success de uma agência de marketing e automação. Sua tarefa é transformar o registro de uma reunião em um plano de ação que a equipe consiga executar sem reler a reunião.
+
+CLIENTE: ${name}${segment ? ' (' + segment + ')' : ''}
+DATA DA REUNIÃO: ${fmt(date)}
+NOSSA EQUIPE: ${names}. Quem não está nessa lista é do cliente ou de fora.
+
+${blocks.length ? blocks.join('\n\n') + '\n\n' : ''}COMO LER O REGISTRO
+O registro são anotações automáticas do Gemini, com Resumo, Decisões, Próximas etapas e Detalhes.
+- "Próximas etapas" é só um rascunho. Confira cada item com os "Detalhes" e procure o que ficou de fora: promessas, pedidos, preocupações e datas citadas na conversa.
+- "[All]" e "[Unassigned]" não são responsáveis. Indique uma pessoa.
+- As anotações podem errar nomes e valores. Se algo se contradiz, crie uma ação para confirmar.
+- Ignore conversa informal e a pesquisa de satisfação do final.
+
+COMO MONTAR O PLANO
+- Junte ações repetidas ou pequenas que têm o mesmo dono e o mesmo objetivo. Busque entre 8 e 15 ações.
+- Cada ação tem um só responsável. Para ação do cliente, escreva: Cliente (cobrar: NOME DA NOSSA EQUIPE).
+- Inclua ações para os riscos: desânimo ou insatisfação, pagamento, contrato, falta de tempo, atrasos.
+- Cada decisão em aberto vira uma ação para fechar a decisão.
+- Prazo sempre em DD/MM/AAAA, contado da data da reunião. Se não foi falado, sugira um realista e escreva (sugerido).
+- Ordene por prazo e, no mesmo dia, primeiro o que destrava as outras ações.
+- Não invente fatos, valores nem combinados.
+
+RESPOSTA
+Se o registro não for desse cliente, responda apenas: CLIENTE TROCADO.
+Caso contrário, responda SOMENTE com a lista numerada, sem título, introdução ou comentário. Uma ação por linha, curta, começando com um verbo, neste formato:
+1. [ação] — Responsável: [nome] — Prazo: [DD/MM/AAAA] — Pronto quando: [resultado que dá para conferir]
+Não use o travessão (—) dentro dos textos, só para separar os campos.
+
+REGISTRO DA REUNIÃO
+"""
+${transcript}
+"""`;
+}
+function hsTranscriptDate(text) {
+  const months = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const english = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const monthNumber = name => months.findIndex((pt, i) => [pt, pt.slice(0, 3), english[i], english[i].slice(0, 3)].includes(name)) + 1;
+  const lines = String(text || '').split('\n', 10);
+  for (const line of lines) {
+    const normalized = line.slice(0, 300).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let day, month, year, m;
+    if ((m = normalized.match(/\b(\d{4})([/-])(\d{1,2})\2(\d{1,2})\b/))) {
+      year = +m[1]; month = +m[3]; day = +m[4];
+    } else if ((m = normalized.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/))) {
+      day = +m[1]; month = +m[2]; year = +m[3];
+    } else if ((m = normalized.match(/\b(\d{1,2}) de ([a-z]+)\.? de (\d{4})\b/))) {
+      day = +m[1]; month = monthNumber(m[2]); year = +m[3];
+    } else if ((m = normalized.match(/\b([a-z]+)\.?\s+(\d{1,2}),\s*(\d{4})\b/))) {
+      month = monthNumber(m[1]); day = +m[2]; year = +m[3];
+    }
+    if (year && month && day) { const d = new Date(year, month - 1, day, 12); if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day) return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'); }
+  }
+  return '';
+}
+function hsUpdateTranscriptHint() {
+  const date = hsTranscriptDate(document.getElementById('hsMtTranscript').value);
+  document.getElementById('hsMtDateHint').hidden = !date || date === document.getElementById('hsMtDate').value;
+  document.getElementById('hsMtDateHintText').textContent = date ? 'A transcrição diz ' + date.split('-').reverse().join('/') : '';
+}
+function hsUseTranscriptDate() {
+  const date = hsTranscriptDate(document.getElementById('hsMtTranscript').value);
+  if (date) document.getElementById('hsMtDate').value = date;
+  hsUpdateTranscriptHint();
 }
 function hsCopyPrompt(inline) {
   const c = hsCur(); if (!c) return;
   let transcript, date;
-  if (inline) { const m = hsSelMeeting(c).m; transcript = ((m && m.transcript) || '').trim(); date = hsFmtDate(m && m.date); }
-  else { transcript = document.getElementById('hsMtTranscript').value.trim(); date = hsFmtDate(document.getElementById('hsMtDate').value); }
+  if (inline) { const m = hsSelMeeting(c).m; transcript = ((m && m.transcript) || '').trim(); date = m && m.date; }
+  else { transcript = document.getElementById('hsMtTranscript').value.trim(); date = document.getElementById('hsMtDate').value; }
   if (!transcript) { toast('Cole a transcrição antes de copiar o prompt', 'warning'); return; }
-  const prompt = `Você é um gestor de Customer Success de uma agência de marketing e automação. Abaixo está a transcrição de uma reunião com o cliente "${c.name}"${c.segment ? ' (segmento: ' + c.segment + ')' : ''}, realizada em ${date}.
-${c.notes ? '\nAnotações importantes sobre o cliente:\n' + c.notes + '\n' : ''}
-Com base na reunião, gere um plano de ação com ações concretas e objetivas.
-Os prazos devem ser datas a partir de ${date}, a data da reunião.
-Responda SOMENTE com uma lista numerada, uma ação por linha, neste formato:
-1. [ação] — Responsável: [nome] — Prazo sugerido: [DD/MM/AAAA; se for algo recorrente, escreva a frequência, como "Semanalmente"]
-
-Transcrição:
-"""
-${transcript}
-"""`;
+  const prompt = hsBuildPlanPrompt({ name:c.name, segment:c.segment, date, team:activePeople().map(p => p.name), notes:c.notes, open:[], transcript });
   hsCopyText(prompt).then(
-    () => toast('Prompt copiado — cole no Claude.ai', 'success'),
+    () => toast('Prompt copiado — cole na IA que preferir', 'success'),
     () => toast('Não foi possível copiar automaticamente', 'warning')
   );
 }
+function hsPlanLines(raw) {
+  const actions = [], seen = new Set();
+  let skipped = 0, current = '', overflow = false;
+  const flush = () => {
+    if (!current) return;
+    if (!seen.has(current)) { seen.add(current); if (overflow || current.length > 1000 || actions.length >= 40) skipped++; else actions.push(current); }
+    current = ''; overflow = false;
+  };
+  if (/^[\s\p{P}\p{S}]*cliente\s+trocado[\s\p{P}\p{S}]*$/iu.test(String(raw || ''))) return { actions, wrongClient:true, skipped };
+  String(raw || '').split('\n').forEach(line => {
+    const text = line.replace(/\*\*/g, '').trim();
+    if (!text || /^```/.test(text)) return;
+    if (text.startsWith('#')) { flush(); return; }
+    const match = text.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
+    if (text.endsWith(':')) { if (match && /^\d/.test(text)) flush(); return; }
+    const content = match ? match[1].trim() : text;
+    if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(content)) { if (current) { if (current.length + content.length + 3 > 1000) overflow = true; else current += ' — ' + content; } return; }
+    if (match || content.search(/\brespons[aá]vel:/i) > 0) { flush(); current = content; }
+  });
+  flush();
+  return { actions, wrongClient:false, skipped };
+}
 function hsParsePlan() {
   const raw = document.getElementById('hsMtPlanRaw').value;
+  const result = hsPlanLines(raw);
+  if (result.wrongClient) { toast('A IA achou que esta transcrição não é de ' + hsCur().name + '. Confira o cliente e a transcrição.', 'warning'); return; }
+  if (!result.actions.length) { toast(result.skipped ? result.skipped + ' ação(ões) ficaram de fora' : 'Nenhuma ação encontrada. Peça à IA a lista numerada.', 'warning'); return; }
   const known = new Set(hsMtPlan.map(p => p.text));
-  let added = 0;
-  raw.split('\n').forEach(line => {
-    if (/^\s*\*\*[^*]+\*\*:?\s*$/.test(line) || /:\s*$/.test(line)) return; // títulos como "**Plano**" ou "Ações:"
-    const text = line.replace(/\*\*/g, '').replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim();
-    if (!text || text.startsWith('#') || known.has(text)) return;
-    hsMtPlan.push({ text, added:false }); known.add(text); added++;
+  const added = [];
+  result.actions.forEach(text => {
+    if (known.has(text)) return;
+    hsMtPlan.push({ text, added:false }); known.add(text); added.push(text);
   });
   document.getElementById('hsMtPlanRaw').value = '';
   hsRenderPlan();
-  toast(added ? added + ' ação(ões) no plano' : 'Nenhuma ação nova encontrada', added ? 'success' : 'warning');
+  if (added.length) hsAddPlanTask(-1, added);
+  if (result.skipped) {
+    const message = result.skipped + ' ação(ões) ficaram de fora';
+    if (hsReview) document.getElementById('hsReviewSummary').textContent += ' · ' + message;
+    else toast(message, 'warning');
+  } else if (!added.length) toast('Nenhuma ação nova encontrada', 'warning');
 }
 function hsRenderPlan() {
   const el = document.getElementById('hsMtPlanList');
@@ -8076,16 +8359,11 @@ function hsRenderPlan() {
     }).join('');
 }
 function hsRemovePlanItem(i) { hsMtPlan.splice(i, 1); hsRenderPlan(); }
-function hsAddPlanTask(i) {
+function hsAddPlanTask(i, texts) {
   const c = hsCur(); if (!c) return;
+  if (!hsMeetingLinkValid()) { toast('O link do TLDV precisa começar com http', 'warning'); return; }
   const m = { id:hsMtId, date:document.getElementById('hsMtDate').value };
-  const n = hsCreatePlanTasks(c, m, hsMtPlan, i);
-  if (!n) { toast('Todas as ações já estão nas tarefas', 'info'); return; }
-  hsCommitMeeting();   // grava reunião + tarefas juntas, para o plano não se perder
-  saveState();
-  saveClient(c);
-  hsRenderPlan();
-  toast('Tarefa(s) adicionada(s) ao cliente', 'success');
+  hsOpenReview(c.id, m, texts || (i < 0 ? hsMtPlan : hsMtPlan.slice(i, i + 1)).map(p => p.text), 'modal');
 }
 
 // ─── MOBILE HELPERS ───────────────────────────────────────────────────────────

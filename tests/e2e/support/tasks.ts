@@ -4,6 +4,31 @@ import { readStoredDoc, seedStoredDoc } from './emulator.ts';
 export const TASK_TEST_IDS = ['tk-client-filter', 'tk-group', 'tk-group-head', 'tk-group-count'] as const;
 export type TaskTestId = (typeof TASK_TEST_IDS)[number];
 export const tk = (page: Page, id: TaskTestId) => page.getByTestId(id);
+export const PLAN_TEST_IDS = [
+  'plan-date-hint',
+  'plan-date-use',
+  'review-modal',
+  'review-head',
+  'review-row',
+  'review-include',
+  'review-title',
+  'review-owner',
+  'review-date',
+  'review-client',
+  'review-error',
+  'review-confirm',
+  'review-cancel',
+  'task-waiting',
+  'task-waiting-input',
+  'plan-progress',
+  'plan-previous',
+  'hs-card-plans',
+  'ceo-plans',
+  'ceo-plans-row',
+  'month-client-meeting',
+] as const;
+export type PlanTestId = (typeof PLAN_TEST_IDS)[number];
+export const plan = (page: Page, id: PlanTestId) => page.getByTestId(id);
 
 export interface Task {
   id: number;
@@ -20,6 +45,7 @@ export interface Task {
   dealId?: string;
   fromMeetingId?: number;
   fromPlanText?: string;
+  waitingClient?: true;
 }
 
 export function makeTask(partial: Partial<Task> & { id: number; title: string }): Task {
@@ -52,13 +78,16 @@ export function makeClientWithPlan(o: {
   meetingId?: number;
   meetingDate?: string;
   actions?: string[];
+  segment?: string;
+  notes?: string;
+  transcript?: string;
 }) {
   return {
     id: o.id,
     name: o.name,
-    segment: '',
+    segment: o.segment ?? '',
     createdAt: '2026-10-01',
-    notes: '',
+    notes: o.notes ?? '',
     contracts: [],
     payments: [],
     tasks: [],
@@ -72,7 +101,7 @@ export function makeClientWithPlan(o: {
             start: '',
             end: '',
             tldvUrl: '',
-            transcript: '',
+            transcript: o.transcript ?? '',
             actionPlan: o.actions.map((text) => ({ text, added: false })),
           },
         ]

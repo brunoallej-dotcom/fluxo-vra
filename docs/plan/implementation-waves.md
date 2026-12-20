@@ -5,8 +5,9 @@
 > (V1–V5, C1), [`docs/specs/kanban-comercial.md`](../specs/kanban-comercial.md) (K0–K6),
 > [`docs/specs/social-media.md`](../specs/social-media.md) (SM0–SM10),
 > [`docs/specs/semana-do-cliente.md`](../specs/semana-do-cliente.md) (CW0–CW9),
-> [`docs/specs/tarefas-por-cliente-e-prazos.md`](../specs/tarefas-por-cliente-e-prazos.md) (TK0–TK6)
-> e [`docs/specs/leads-meta.md`](../specs/leads-meta.md) (LD0–LD14).
+> [`docs/specs/tarefas-por-cliente-e-prazos.md`](../specs/tarefas-por-cliente-e-prazos.md) (TK0–TK6),
+> [`docs/specs/leads-meta.md`](../specs/leads-meta.md) (LD0–LD14)
+> e [`docs/specs/plano-de-acao-integrado.md`](../specs/plano-de-acao-integrado.md) (PA0–PA10).
 > Este arquivo é a fonte da verdade do roadmap de ondas; a tabela do
 > `NOTES.md` espelha a coluna Status.
 
@@ -770,6 +771,37 @@ regras; contrato 1.9.0.
 | A | Cartão ganho → cliente no Health Score; próximo passo → tarefa da Julia | ✅ (#64, no ar) |
 | B | Funil do mês na CEO View | ✅ (#64, no ar) |
 | C | Cartão ganho → tarefa de onboarding (RCI-15) | ✅ (#65, no ar) |
+
+## Plano de ação integrado (2026-12-20)
+
+> Spec: [`docs/specs/plano-de-acao-integrado.md`](../specs/plano-de-acao-integrado.md).
+> Spec e plano aprovados pelo usuário em 2026-12-20.
+> Execução pelos workers no perfil definido pelo usuário: `wk1` (cruza várias
+> partes), `wk2` (tarefa mastigada), `wk3` (só ajuste pequeno e isolado). **O
+> manager revisa toda entrega**, relendo o diff e rodando os testes ele mesmo.
+> Cada onda numa worktree própria, criada pelo manager. Sem mudança de regras:
+> a publicação é só do Hosting, com confirmação do usuário.
+
+### Entrega 1 — do registro à tarefa certa
+
+| Onda | Entrega | Executor (por quê) | Revisão | Depende de | Paralela com | Status |
+|------|---------|--------------------|---------|------------|--------------|--------|
+| PA0 | Spec, contrato 1.10.0 (`Task.waitingClient`), este plano | Manager | Usuário | — | — | ✅ (aprovada em 2026-12-20) |
+| PA1 | Prompt novo, três links de IA, aviso de data e leitura da resposta (§2.1, §4.1, §4.2): `hsBuildPlanPrompt`, `hsTranscriptDate`, `hsPlanLines`, `hsParseAction`; testes PAE01–PAE04 | `wk2` (texto, funções puras e casos já escritos na spec) | Manager | PA0 | PA2 | ✅ (`79352a8`) |
+| PA2 | Helpers de teste: `waitingClient` e datas em `tests/e2e/support/tasks.ts`; seletores da §9 | `wk3` (um arquivo pequeno e isolado; só edita) | Manager | PA0 | PA1 | ✅ (`02b1afa`) |
+| PA3 | Tela de conferência e criação das tarefas, selo "Aguardando cliente" e caixa no modal de tarefa (§2.2, §2.3); testes PAE05–PAE10; TKE06–TKE10 pela conferência | `wk1` (cruza reunião, cliente, lista de tarefas, Dashboard e modal de tarefa) | Manager + agente `code-reviewer` | PA1, PA2 | — | ✅ (`94dfdd0`) |
+| PA4 | Integração: `check`, regras e E2E inteiro verdes, prints (claro, escuro, celular), PR com CI verde, squash merge | Manager (+ `wk3` para ajuste pequeno de teste) | — | PA3 | — | 🟡 tudo verde localmente (E2E 125, regras 74, hosting 6, hooks 46); falta o PR |
+| PA5 | Publicar o Hosting e testar com uma reunião real | Usuário confirma e testa | — | PA4 | — | ⏳ |
+
+### Entrega 2 — o plano aparece no resto do Fluxo
+
+| Onda | Entrega | Executor (por quê) | Revisão | Depende de | Paralela com | Status |
+|------|---------|--------------------|---------|------------|--------------|--------|
+| PA6 | Andamento na reunião, "Ficou da última vez", pendências no prompt, linha na carteira e bloco na CEO View (§2.4); testes PAE20–PAE23 | `wk1` (cruza Health Score, tarefas, prompt e CEO View) | Manager | PA5 | PA7 | ⏳ |
+| PA7 | Reunião do cliente na Agenda Mensal e no calendário do Dashboard (§2.5); teste PAE24 | `wk2` (quatro funções apontadas na spec, só leitura) | Manager | PA5 | PA6 | ⏳ |
+| PA8 | Integração: suíte inteira, prints, PR com CI verde, squash merge | Manager (+ `wk3`) | `code-reviewer` | PA6, PA7 | — | ⏳ |
+| PA9 | Publicar o Hosting | Usuário confirma | — | PA8 | — | ⏳ |
+| PA10 | Uma semana de uso: ajustar o prompt com o que a equipe perceber; `NOTES.md` | Manager + usuário | — | PA9 | — | ⏳ |
 
 ## Notas de execução
 
