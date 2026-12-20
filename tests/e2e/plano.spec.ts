@@ -193,7 +193,13 @@ test('PAE05 confere a reunião e cria tarefas com os campos revisados', async ({
   await expect(row.getByTestId('review-client')).toBeChecked();
   await expect(row).toContainText('Pronto quando: fotos no grupo');
   await expect(row).toContainText('prazo sugerido pela IA');
-  await expect(row).toContainText('prazo já passou');
+  const late = row.locator('.hs-review-late.hs-pill.risk');
+  await expect(late).toHaveText('Prazo já passou');
+  await expect(late).toBeVisible();
+  await row.getByTestId('review-date').fill('2026-12-20');
+  await expect(late).toBeHidden();
+  await row.getByTestId('review-date').fill('2026-12-19');
+  await expect(late).toBeVisible();
   await expect(plan(page, 'review-client').last()).not.toBeChecked();
   await row.getByTestId('review-title').fill('Cobrar as fotos');
   await expect(plan(page, 'review-confirm')).toHaveText('Criar 2 tarefas');
@@ -500,6 +506,7 @@ test('PAE10 mantém HTML como texto na conferência, reunião e tarefas, inclusi
   await expect(plan(page, 'review-row')).toContainText('Pronto quando: ' + html);
   await page.setViewportSize({ width: 360, height: 720 });
   await page.evaluate("document.documentElement.dataset.theme = 'dark'");
+  await expect(plan(page, 'review-date')).toHaveCSS('color-scheme', 'dark');
   const modal = plan(page, 'review-modal').locator('.modal');
   expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 360)).toBe(true);
   expect(await page.locator('#hsReviewRows').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

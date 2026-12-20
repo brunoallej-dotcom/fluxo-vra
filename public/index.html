@@ -1083,6 +1083,10 @@ body { font-family:var(--font-body); background:var(--bg); color:var(--text); mi
 .hs-check { display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; font-weight:500; }
 .hs-check input { width:17px; height:17px; accent-color:var(--accent); }
 .hs-review-detail { color:var(--text2); font-size:13px; line-height:1.5; }
+.hs-pill.hs-review-late { justify-self:start; color:#ac242b; }
+.hs-review-late[hidden] { display:none; }
+[data-theme="dark"] .hs-pill.hs-review-late { color:#ff9396; }
+[data-theme="dark"] #hsReviewModal input[type="date"] { color-scheme:dark; }
 #hsReviewModal :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 #hsReviewModal [aria-invalid="true"] { border-color:var(--urgent); box-shadow:0 0 0 1px var(--urgent); }
 #hsReviewError { font-size:14px; border-left:3px solid var(--urgent); padding-left:10px; }
@@ -7776,7 +7780,7 @@ function hsOpenReview(clientId, meeting, texts, source) {
         <label>Até quando<input class="form-input" name="date" data-testid="review-date" type="date" value="${escHtml(due)}"></label>
       </div>
       ${details.length ? `<div class="hs-review-detail">${details.map(escHtml).join('<br>')}</div>` : ''}
-      <div class="hs-review-detail hs-review-late" ${due && due < today ? '' : 'hidden'}>prazo já passou</div>
+      <span class="hs-pill risk hs-review-late" ${due && due < today ? '' : 'hidden'}>Prazo já passou</span>
     </div>`;
   }).join('');
   hsUpdateReview();
