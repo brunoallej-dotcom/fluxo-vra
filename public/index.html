@@ -2289,7 +2289,7 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
   <div class="modal" style="width:680px;">
     <div class="modal-title" id="hsMeetingModalTitle">🎥 Reunião com cliente</div>
     <div class="form-row">
-      <div class="form-group"><label class="form-label">Data</label><input class="form-input" type="date" id="hsMtDate"></div>
+      <div class="form-group"><label class="form-label">Data</label><input class="form-input" type="date" id="hsMtDate" oninput="hsUpdateTranscriptHint()"></div>
       <div class="form-group"><label class="form-label">Título</label><input class="form-input" id="hsMtTitle" placeholder="Ex: Alinhamento mensal"></div>
     </div>
     <div class="form-row">
@@ -2299,12 +2299,14 @@ body[data-role="staff"] .sm-decision-actions { display:none; }
     <div class="form-group"><label class="form-label">Link da gravação (TLDV)</label>
       <div style="display:flex;gap:8px;"><input class="form-input" id="hsMtTldv" placeholder="https://tldv.io/app/meetings/..." style="flex:1;"><button class="btn btn-ghost" onclick="hsOpenTldv()" style="flex-shrink:0;">↗</button></div>
     </div>
-    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;"></textarea></div>
+    <div class="form-group"><label class="form-label">Transcrição</label><textarea class="form-input" id="hsMtTranscript" rows="8" placeholder="Cole aqui a transcrição da reunião..." style="resize:vertical;" oninput="hsUpdateTranscriptHint()"></textarea><div data-testid="plan-date-hint" id="hsMtDateHint" style="color:var(--text);font-size:12px;" hidden><span id="hsMtDateHintText"></span> <button class="btn btn-ghost" style="font-size:12px;" type="button" data-testid="plan-date-use" onclick="hsUseTranscriptDate()">Usar esta data</button></div></div>
 
     <div class="hs-section-head"><h3>🧭 Plano de ação</h3></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <button class="btn btn-ghost" style="font-size:12px;" onclick="hsCopyPrompt()">📋 Copiar prompt</button>
-      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://claude.ai/new" target="_blank" rel="noopener">↗ Abrir Claude.ai</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>
+      <a class="btn btn-ghost" style="font-size:12px;text-decoration:none;" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a>
     </div>
     <div class="form-group"><label class="form-label">Cole aqui o plano gerado</label><textarea class="form-input" id="hsMtPlanRaw" rows="4" placeholder="1. Enviar proposta até sexta&#10;2. Ajustar campanha..." style="resize:vertical;"></textarea></div>
     <button class="btn btn-ghost" style="font-size:12px;margin-bottom:12px;" onclick="hsParsePlan()">⚙ Processar plano</button>
@@ -7593,14 +7595,18 @@ function hsSelMeeting(c) {
 function hsSelectMeeting(id) { hsSelMeetingId = id; renderHealth(); }
 // "Ação — Responsável: Bruno — Prazo sugerido: sexta" → { title, who, due, sub }
 function hsParseAction(text) {
-  const parts = String(text || '').split(/\s+[—–]\s+/);
-  const r = { title: (parts.shift() || '').trim(), who: '', due: '', sub: [] };
+  const parts = String(text || '').split(/\s+[—–]\s+|\s+-\s+(?=respons[aá]vel:|prazo(?:\s+[a-zà-ú]+)?:|pronto quando:)/i);
+  const clean = value => value.trim().replace(/\.$/, '');
+  const r = { title: clean(parts.shift() || ''), who: '', due: '', doneWhen: '', sub: [], client: false, suggested: false };
   parts.forEach(p => {
     let m;
-    if ((m = p.match(/^respons[aá]vel:\s*(.+)$/i))) r.who = m[1].trim();
-    else if ((m = p.match(/^prazo(?:\s+[a-zà-ú]+)?:\s*(.+)$/i))) r.due = m[1].trim();
-    else if (p.trim()) r.sub.push(p.trim());
+    if ((m = p.match(/^respons[aá]vel:\s*(.+)$/i))) r.who = clean(m[1]);
+    else if ((m = p.match(/^prazo(?:\s+[a-zà-ú]+)?:\s*(.+)$/i))) r.due = clean(m[1]);
+    else if ((m = p.match(/^pronto quando:\s*(.+)$/i))) r.doneWhen = clean(m[1]);
+    else if (p.trim()) r.sub.push(clean(p));
   });
+  r.client = /^cliente\b/i.test(r.who);
+  r.suggested = /\(sugerido\)/i.test(r.due);
   return r;
 }
 function hsPlanDueDate(dueText, refDate, today) {
@@ -7704,7 +7710,7 @@ function hsMeetingsTab(c) {
   const items = plan.map((p, i) => {
     const a = hsParseAction(p.text), lt = hsPlanTask(c, m, p), who = hsWhoKey(a.who);
     const done = lt ? lt.done : false;
-    const sub = a.sub.join(' · ');
+    const sub = [...a.sub, ...(a.doneWhen ? ['Pronto quando: ' + a.doneWhen] : [])].join(' · ');
     return `<div class="hsm-item">
       <button class="dt-check${done ? ' done' : ''}${lt ? '' : ' off'}" onclick="hsPlanCircle(${m.id},${i})" title="${lt ? (done ? 'Reabrir tarefa' : 'Concluir tarefa') : 'Adicionar às tarefas'}" aria-label="Status da ação">✓</button>
       <div class="hsm-main"><div class="hsm-title${done ? ' done' : ''}">${escHtml(a.title)}</div>${sub ? `<div class="hsm-sub">${escHtml(sub)}</div>` : ''}</div>
@@ -7983,6 +7989,7 @@ function hsOpenMeeting(id) {
   document.getElementById('hsMtEnd').value = m ? (m.end || '') : '';
   document.getElementById('hsMtTldv').value = m ? (m.tldvUrl || '') : '';
   document.getElementById('hsMtTranscript').value = m ? (m.transcript || '') : '';
+  hsUpdateTranscriptHint();
   document.getElementById('hsMtPlanRaw').value = '';
   document.getElementById('hsMtDeleteBtn').style.display = m ? '' : 'none';
   hsRenderPlan();
@@ -8024,41 +8031,117 @@ function hsDeleteMeeting() {
   c.meetings = c.meetings.filter(x => x.id !== hsMtId);
   saveClient(c); hsCloseModal('hsMeetingModal'); renderHealth();
 }
-function hsCopyPrompt(inline) {
-  const c = hsCur(); if (!c) return;
-  let transcript, date;
-  if (inline) { const m = hsSelMeeting(c).m; transcript = ((m && m.transcript) || '').trim(); date = hsFmtDate(m && m.date); }
-  else { transcript = document.getElementById('hsMtTranscript').value.trim(); date = hsFmtDate(document.getElementById('hsMtDate').value); }
-  if (!transcript) { toast('Cole a transcrição antes de copiar o prompt', 'warning'); return; }
-  const prompt = `Você é um gestor de Customer Success de uma agência de marketing e automação. Abaixo está a transcrição de uma reunião com o cliente "${c.name}"${c.segment ? ' (segmento: ' + c.segment + ')' : ''}, realizada em ${date}.
-${c.notes ? '\nAnotações importantes sobre o cliente:\n' + c.notes + '\n' : ''}
-Com base na reunião, gere um plano de ação com ações concretas e objetivas.
-Os prazos devem ser datas a partir de ${date}, a data da reunião.
-Responda SOMENTE com uma lista numerada, uma ação por linha, neste formato:
-1. [ação] — Responsável: [nome] — Prazo sugerido: [DD/MM/AAAA; se for algo recorrente, escreva a frequência, como "Semanalmente"]
+function hsBuildPlanPrompt({ name, segment, date, team, notes, open, transcript }) {
+  const names = team.length > 1 ? team.slice(0, -1).join(', ') + ' e ' + team[team.length - 1] : (team[0] || '');
+  const fmt = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('/') : (d || '');
+  const blocks = [];
+  if (notes) blocks.push('O QUE JÁ SABEMOS DO CLIENTE\n' + notes);
+  if (open && open.length) blocks.push('O QUE JÁ É TAREFA (não repita; só inclua se algo mudou nesta reunião)\n' + open.map(x => '- ' + x.title + ' (responsável ' + x.owner + ', prazo ' + fmt(x.date) + ')').join('\n'));
+  return `Você é o gestor de Customer Success de uma agência de marketing e automação. Sua tarefa é transformar o registro de uma reunião em um plano de ação que a equipe consiga executar sem reler a reunião.
 
-Transcrição:
+CLIENTE: ${name}${segment ? ' (' + segment + ')' : ''}
+DATA DA REUNIÃO: ${fmt(date)}
+NOSSA EQUIPE: ${names}. Quem não está nessa lista é do cliente ou de fora.
+
+${blocks.length ? blocks.join('\n\n') + '\n\n' : ''}COMO LER O REGISTRO
+O registro são anotações automáticas do Gemini, com Resumo, Decisões, Próximas etapas e Detalhes.
+- "Próximas etapas" é só um rascunho. Confira cada item com os "Detalhes" e procure o que ficou de fora: promessas, pedidos, preocupações e datas citadas na conversa.
+- "[All]" e "[Unassigned]" não são responsáveis. Indique uma pessoa.
+- As anotações podem errar nomes e valores. Se algo se contradiz, crie uma ação para confirmar.
+- Ignore conversa informal e a pesquisa de satisfação do final.
+
+COMO MONTAR O PLANO
+- Junte ações repetidas ou pequenas que têm o mesmo dono e o mesmo objetivo. Busque entre 8 e 15 ações.
+- Cada ação tem um só responsável. Para ação do cliente, escreva: Cliente (cobrar: NOME DA NOSSA EQUIPE).
+- Inclua ações para os riscos: desânimo ou insatisfação, pagamento, contrato, falta de tempo, atrasos.
+- Cada decisão em aberto vira uma ação para fechar a decisão.
+- Prazo sempre em DD/MM/AAAA, contado da data da reunião. Se não foi falado, sugira um realista e escreva (sugerido).
+- Ordene por prazo e, no mesmo dia, primeiro o que destrava as outras ações.
+- Não invente fatos, valores nem combinados.
+
+RESPOSTA
+Se o registro não for desse cliente, responda apenas: CLIENTE TROCADO.
+Caso contrário, responda SOMENTE com a lista numerada, sem título, introdução ou comentário. Uma ação por linha, curta, começando com um verbo, neste formato:
+1. [ação] — Responsável: [nome] — Prazo: [DD/MM/AAAA] — Pronto quando: [resultado que dá para conferir]
+Não use o travessão (—) dentro dos textos, só para separar os campos.
+
+REGISTRO DA REUNIÃO
 """
 ${transcript}
 """`;
+}
+function hsTranscriptDate(text) {
+  const months = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const lines = String(text || '').split('\n', 10);
+  for (const line of lines) {
+    const normalized = line.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let day, month, year, m = normalized.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+    if (m) { day = +m[1]; month = +m[2]; year = +m[3]; }
+    else {
+      m = normalized.match(/\b(\d{1,2}) de ([a-z]+)\.? de (\d{4})\b/);
+      if (m) { day = +m[1]; month = months.findIndex(x => x === m[2] || x.slice(0, 3) === m[2]) + 1; year = +m[3]; }
+      else { m = normalized.match(/\b([a-z]+)\.?\s+(\d{1,2}),\s*(\d{4})\b/); if (m) { month = months.findIndex(x => x === m[1] || x.slice(0, 3) === m[1]) + 1; day = +m[2]; year = +m[3]; } }
+    }
+    if (year && month && day) { const d = new Date(year, month - 1, day, 12); if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day) return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0'); }
+  }
+  return '';
+}
+function hsUpdateTranscriptHint() {
+  const date = hsTranscriptDate(document.getElementById('hsMtTranscript').value);
+  document.getElementById('hsMtDateHint').hidden = !date || date === document.getElementById('hsMtDate').value;
+  document.getElementById('hsMtDateHintText').textContent = date ? 'A transcrição diz ' + date.split('-').reverse().join('/') : '';
+}
+function hsUseTranscriptDate() {
+  const date = hsTranscriptDate(document.getElementById('hsMtTranscript').value);
+  if (date) document.getElementById('hsMtDate').value = date;
+  hsUpdateTranscriptHint();
+}
+function hsCopyPrompt(inline) {
+  const c = hsCur(); if (!c) return;
+  let transcript, date;
+  if (inline) { const m = hsSelMeeting(c).m; transcript = ((m && m.transcript) || '').trim(); date = m && m.date; }
+  else { transcript = document.getElementById('hsMtTranscript').value.trim(); date = document.getElementById('hsMtDate').value; }
+  if (!transcript) { toast('Cole a transcrição antes de copiar o prompt', 'warning'); return; }
+  const prompt = hsBuildPlanPrompt({ name:c.name, segment:c.segment, date, team:activePeople().map(p => p.name), notes:c.notes, open:[], transcript });
   hsCopyText(prompt).then(
-    () => toast('Prompt copiado — cole no Claude.ai', 'success'),
+    () => toast('Prompt copiado — cole na IA que preferir', 'success'),
     () => toast('Não foi possível copiar automaticamente', 'warning')
   );
 }
+function hsPlanLines(raw) {
+  const actions = [], seen = new Set();
+  let skipped = 0, current = '', overflow = false;
+  const flush = () => {
+    if (!current) return;
+    if (!seen.has(current)) { seen.add(current); if (overflow || current.length > 1000 || actions.length >= 40) skipped++; else actions.push(current); }
+    current = ''; overflow = false;
+  };
+  if (/^[\s\p{P}\p{S}]*cliente\s+trocado[\s\p{P}\p{S}]*$/iu.test(String(raw || ''))) return { actions, wrongClient:true, skipped };
+  String(raw || '').split('\n').forEach(line => {
+    const text = line.replace(/\*\*/g, '').trim();
+    if (!text || /^```/.test(text) || /^#/.test(text) || /:\s*$/.test(text)) return;
+    const match = text.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
+    const content = match ? match[1].trim() : text;
+    if (/^(respons[aá]vel|prazo(?:\s+[a-zà-ú]+)?|pronto quando):/i.test(content)) { if (current) { if (current.length + content.length + 3 > 1000) overflow = true; else current += ' — ' + content; } return; }
+    if (match || content.search(/\brespons[aá]vel:/i) > 0) { flush(); current = content; }
+  });
+  flush();
+  return { actions, wrongClient:false, skipped };
+}
 function hsParsePlan() {
   const raw = document.getElementById('hsMtPlanRaw').value;
+  const result = hsPlanLines(raw);
+  if (result.wrongClient) { toast('A IA achou que esta transcrição não é de ' + hsCur().name + '. Confira o cliente e a transcrição.', 'warning'); return; }
+  if (!result.actions.length) { toast(result.skipped ? result.skipped + ' ação(ões) ficaram de fora' : 'Nenhuma ação encontrada. Peça à IA a lista numerada.', 'warning'); return; }
   const known = new Set(hsMtPlan.map(p => p.text));
   let added = 0;
-  raw.split('\n').forEach(line => {
-    if (/^\s*\*\*[^*]+\*\*:?\s*$/.test(line) || /:\s*$/.test(line)) return; // títulos como "**Plano**" ou "Ações:"
-    const text = line.replace(/\*\*/g, '').replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim();
-    if (!text || text.startsWith('#') || known.has(text)) return;
+  result.actions.forEach(text => {
+    if (known.has(text)) return;
     hsMtPlan.push({ text, added:false }); known.add(text); added++;
   });
   document.getElementById('hsMtPlanRaw').value = '';
   hsRenderPlan();
-  toast(added ? added + ' ação(ões) no plano' : 'Nenhuma ação nova encontrada', added ? 'success' : 'warning');
+  toast(result.skipped ? result.skipped + ' ação(ões) ficaram de fora' : added ? added + ' ação(ões) no plano' : 'Nenhuma ação nova encontrada', result.skipped || !added ? 'warning' : 'success');
 }
 function hsRenderPlan() {
   const el = document.getElementById('hsMtPlanList');
